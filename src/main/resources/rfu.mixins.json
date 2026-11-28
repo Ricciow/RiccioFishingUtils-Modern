@@ -49,6 +49,8 @@
     "SquidRenderStateMixin",
     "ClientLanguageMixin",
     "StringSplitterMixin",
+    "MultilineTextFieldMixin",
+    "screen.AbstractSignEditScreenMixin",
     "screen.PackSelectionScreenMixin",
     "ItemModelResolverMixin",
     "CommandSuggestionsMixin",

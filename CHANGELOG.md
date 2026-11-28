@@ -6,5 +6,6 @@
 
 ### Fixes
 - Fixed Baby Yeti pets being detected as Yeti sea creatures.
+- Fixed emoji rendering bypassing sign line length limits when editing signs.
 
 ### Backend
