@@ -157,11 +157,18 @@ object AchievementWindow : BaseWindow() {
             height = FillConstraint()
         } childOf useableArea effect ScissorEffect()
 
-        val scrollbar = UIRoundedRectangle(5f).constrain {
+        val scrollBarContainer = UIContainer().constrain {
             x = 0.pixels(true)
+            y = UIScheme.pfSmallSpacing.pixels()
             width = 3.pixels()
-            color = UIScheme.pfTitleText.toConstraint()
+            height = 100.percent() - UIScheme.pfSmallSpacing.pixels()
         } childOf scrollContainer
+
+        val scrollbar = UIRoundedRectangle(1.5f).constrain {
+            x = 0.pixels()
+            width = 100.percent()
+            color = UIScheme.pfTitleText.toConstraint()
+        } childOf scrollBarContainer
 
         scrollArea = ScrollComponent().constrain {
             x = 0.pixels()

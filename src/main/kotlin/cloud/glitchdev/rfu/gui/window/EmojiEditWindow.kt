@@ -71,12 +71,19 @@ class EmojiEditWindow(private val parentScreen: Screen? = null) : BaseWindow(tru
             height = 100.percent() - 6.pixels()
         } childOf sidebar
 
-        val categoryScrollbar = UIRoundedRectangle(2f).constrain {
+        val categoryScrollBarContainer = UIContainer().constrain {
             x = 2.pixels(true)
+            y = 3.pixels()
             width = 3.pixels()
+            height = 100.percent() - 6.pixels()
+        } childOf sidebar
+
+        val categoryScrollbar = UIRoundedRectangle(1.5f).constrain {
+            x = 0.pixels()
+            width = 100.percent()
             height = 100.percent()
             color = UIScheme.secondaryColor.toConstraint()
-        } childOf sidebar
+        } childOf categoryScrollBarContainer
         categoryList.setVerticalScrollBarComponent(categoryScrollbar, hideWhenUseless = true)
 
         for (category in categories.keys) {
@@ -137,7 +144,7 @@ class EmojiEditWindow(private val parentScreen: Screen? = null) : BaseWindow(tru
             width = 100.percent() - 6.pixels()
             height = 100.percent()
         } childOf emojiArea
-        val scrollbar = UIRoundedRectangle(2f).constrain {
+        val scrollbar = UIRoundedRectangle(1.5f).constrain {
             x = 0.pixels(true)
             width = 3.pixels()
             height = 100.percent()

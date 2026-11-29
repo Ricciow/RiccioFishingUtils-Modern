@@ -47,13 +47,20 @@ class UISeaCreatureList(val onSelect: (SeaCreatures) -> Unit) : UIRoundedRectang
             height = 100.percent() - 28.pixels()
         } childOf this
 
-        val scrollbar = UIRoundedRectangle(2f).constrain {
+        val scrollBarContainer = UIContainer().constrain {
             x = 0.pixels(true)
-            y = 0.pixels()
+            y = 28.pixels()
             width = 3.pixels()
+            height = 100.percent() - 28.pixels()
+        } childOf this
+
+        val scrollbar = UIRoundedRectangle(1.5f).constrain {
+            x = 0.pixels()
+            y = 0.pixels()
+            width = 100.percent()
             height = 100.percent()
             color = UIScheme.secondaryColor.toConstraint()
-        } childOf this
+        } childOf scrollBarContainer
 
         scrollArea.setScrollBarComponent(scrollbar, hideWhenUseless = true, isHorizontal = false)
 
