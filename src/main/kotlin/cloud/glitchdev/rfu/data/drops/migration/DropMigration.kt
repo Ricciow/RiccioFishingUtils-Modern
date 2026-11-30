@@ -4,9 +4,7 @@ import cloud.glitchdev.rfu.constants.fishing.IRareDrop
 import cloud.glitchdev.rfu.constants.fishing.RareDrops
 import cloud.glitchdev.rfu.constants.skyblock.Dyes
 import cloud.glitchdev.rfu.data.catches.CatchTracker.catchHistory
-import cloud.glitchdev.rfu.utils.BackupManager
 import cloud.glitchdev.rfu.utils.RFULogger
-import com.google.gson.GsonBuilder
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 
@@ -17,13 +15,6 @@ object DropMigration {
     fun runMigrations(root: JsonObject) {
         val currentVersion = root[VERSION_KEY]?.asInt ?: 0
         if (currentVersion >= CURRENT_VERSION) return
-
-        try {
-            val original = GsonBuilder().setPrettyPrinting().create().toJson(root)
-            BackupManager.saveGzBackup("data/drops.json.gz", original)
-        } catch (e: Exception) {
-            RFULogger.warn("[DropMigration] Failed to save backup before drops migration: ${e.message}")
-        }
 
         RFULogger.info("[DropMigration] Migrating drops data from version $currentVersion to $CURRENT_VERSION")
         processVersionChain(root, currentVersion)

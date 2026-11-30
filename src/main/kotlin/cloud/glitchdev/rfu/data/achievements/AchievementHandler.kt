@@ -14,7 +14,8 @@ object AchievementHandler {
             defaultFactory = { AchievementsData(version = AchievementMigration.CURRENT_VERSION) },
             onSave = { AchievementManager.saveAll() },
             onReload = { AchievementManager.reloadAll() },
-            revertOnAlpha = true
+            revertOnAlpha = true,
+            migrateOnLoad = { AchievementMigration.migrate(it) }
         )
     }
     

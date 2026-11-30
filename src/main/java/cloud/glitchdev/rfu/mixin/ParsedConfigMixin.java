@@ -14,14 +14,12 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.io.File;
 import java.util.function.Consumer;
 
 @Mixin(value = ParsedConfig.class, remap = false)
 public abstract class ParsedConfigMixin {
     @Shadow public abstract String id();
     @Shadow public abstract int version();
-    @Shadow private File getConfigFile() { throw new AssertionError(); }
     @Unique
     private final String rfu$settingsName = "rfu/settings";
 
@@ -33,12 +31,9 @@ public abstract class ParsedConfigMixin {
         try {
             ResourcefulConfig self = (ResourcefulConfig) this;
             String content = Writer.save(self).toString();
-            File configFile = getConfigFile();
-
-            BackupManager.INSTANCE.saveGzBackup("settings.jsonc.gz", content);
-            BackupManager.INSTANCE.writeAtomically(configFile, content);
+            BackupManager.INSTANCE.saveSettings(content);
         } catch (Exception e) {
-            RFULogger.warn("Failed to save config file " + id() + ".json", e);
+            RFULogger.warn("Failed to save config file " + id() + ".jsonc", e);
         }
     }
 
@@ -47,22 +42,12 @@ public abstract class ParsedConfigMixin {
         if (!rfu$settingsName.equals(this.id())) return;
         ci.cancel();
 
-        File file = getConfigFile();
         ParsedConfig self = (ParsedConfig) (Object) this;
 
         BackupManager.INSTANCE.loadOrRestoreSettings(
-            file,
-            id(),
             version(),
             handler,
-            json -> {
-                Loader.loadConfig(self, json);
-                return null;
-            }
+            json -> Loader.loadConfig(self, json)
         );
-
-        if (file.getName().endsWith(".json") && !file.delete()) {
-            RFULogger.warn("Failed to delete old config file " + id() + ".json");
-        }
     }
 }

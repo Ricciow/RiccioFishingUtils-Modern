@@ -21,8 +21,10 @@ object SeaCreatureSettingsMigration {
             val version = root["version"]?.asInt ?: 0
             if (version >= CURRENT_VERSION) return false
 
-            BackupManager.saveGzBackup("repo/sc-config.json.gz", original)
-
+            val file = configFile.toFile()
+            BackupManager.backUpBeforeMigration(file, "repo/sc-config.json.gz", original) {
+                JsonParser.parseString(it).asJsonObject
+            }
             for (currentVersion in version until CURRENT_VERSION) {
                 when (currentVersion) {
                     0 -> migrateV0toV1(root)
@@ -30,7 +32,8 @@ object SeaCreatureSettingsMigration {
             }
             root.addProperty("version", CURRENT_VERSION)
 
-            BackupManager.writeAtomically(configFile.toFile(), GsonBuilder().setPrettyPrinting().create().toJson(root))
+            val content = GsonBuilder().setPrettyPrinting().create().toJson(root)
+            BackupManager.savePrimary(file, content)
             RFULogger.info("Migrated Sea Creature settings from version $version to $CURRENT_VERSION")
             true
         } catch (e: Exception) {
