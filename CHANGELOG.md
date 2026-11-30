@@ -12,3 +12,4 @@
 - Fixed scrollbar rendering artifacts and alignment.
 
 ### Backend
+- Made bobbin time be detected through item data instead of lore, hopefully it fixes the dyed armors
