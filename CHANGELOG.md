@@ -4,6 +4,7 @@
 
 ### Changes
 - Made backups run in the background on their own schedule and keep 2 backup files.
+- Lootshare messages now show the enchantment name for enchanted books instead of "Enchanted Book".
 
 ### Fixes
 - Fixed Baby Yeti pets being detected as Yeti sea creatures.
