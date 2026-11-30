@@ -1,23 +1,19 @@
-<h1 align="center">
-  RiccioFishingUtils
+<div align="center">
+  <h1>RiccioFishingUtils</h1>
 
 Minecraft Mod for Hypixel SkyBlock
 
 ![rfu](https://raw.githubusercontent.com/Ricciow/RiccioFishingUtils-Modern/refs/heads/main/src/main/resources/assets/rfu/icon.png)
-</h1>
-
-<div align="center">
-
-[![Discord](https://img.shields.io/discord/1210734539186376774?label=discord&color=7289da&logo=discord&style=for-the-badge)](https://discord.gg/JfrXm6TqXz)
-[![Modrinth](https://img.shields.io/modrinth/dt/rfu?style=for-the-badge&logo=Modrinth&color=17ad56)](https://modrinth.com/mod/rfu)
 </div>
 
 ## What it does
 
-RiccioFishingUtils is a Fabric Mod for Minecraft 26.1.x and 26.2 that adds many useful features to [Hypixel SkyBlock](https://wiki.hypixel.net/Fishing) focused mostly on fishing.
+RiccioFishingUtils is a Fabric Mod for Minecraft 26.1.x, 26.2 and 26.3 that adds many useful features to [Hypixel SkyBlock](https://wiki.hypixel.net/Fishing) focused mostly on fishing.
 
 * **Party Finder:** Get parties for your fishing duties!
 * **Lootshare Range** See the range of lootshare on your mobs!
+* **Boss Healthbars** Easily see your Jawbus HP!
+* **Achievements** Goals for all the sweaty fishers out there!
 * **And much more!**
 
 ## Join the Discord!
