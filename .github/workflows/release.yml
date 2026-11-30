@@ -12,6 +12,8 @@ jobs:
   build_and_publish:
     name: Build and publish to Modrinth
     runs-on: ubuntu-latest
+    outputs:
+      curseforge_matrix: ${{ steps.curseforge.outputs.matrix }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v7.0.1
@@ -53,13 +55,55 @@ jobs:
           echo "$BODY" >> $GITHUB_OUTPUT
           echo "$DELIMITER" >> $GITHUB_OUTPUT
 
-      - name: Build and Publish
+      - name: Check CurseForge token
+        env:
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+        run: |
+          if [[ -z "$CURSEFORGE_TOKEN" ]]; then
+            echo "::error::CURSEFORGE_TOKEN is missing. Add the CurseForge author API token to the repository's Actions secrets."
+            exit 1
+          fi
+
+      - name: Build primary versions
         run: |
           chmod +x gradlew
-          # Build all primary versions
           ./gradlew buildPrimary
-          # Publish all primary version subprojects to Modrinth. 
-          ./gradlew publishModrinth
+
+      - name: Prepare CurseForge upload matrix
+        id: curseforge
+        shell: python
+        run: |
+          import json
+          import os
+          import tomllib
+          from pathlib import Path
+
+          config = tomllib.loads(Path("stonecutter.properties.toml").read_text(encoding="utf-8"))
+          mod = config["mod"]
+          jar_prefix = f'{mod["id"]}-{mod["version"]}+'
+          builds = {}
+          for jar in sorted(Path("build/libs").glob(f"{jar_prefix}*.jar")):
+              minecraft = jar.stem.removeprefix(jar_prefix)
+              builds[minecraft] = {"jar": jar.name, "minecraft": minecraft, "game_versions": [minecraft]}
+
+          if not builds:
+              raise SystemExit(f"No release JARs found for RFU {mod['version']}")
+
+          for minecraft, properties in config.items():
+              if not isinstance(properties, dict):
+                  continue
+              target = properties.get("stonecutter", {}).get("redirect")
+              if target:
+                  if target not in builds:
+                      raise SystemExit(f"Missing primary JAR for Minecraft {minecraft} (redirects to {target})")
+                  builds[target]["game_versions"].append(minecraft)
+
+          matrix = {"include": list(builds.values())}
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              print(f"matrix={json.dumps(matrix)}", file=output)
+
+      - name: Publish to Modrinth
+        run: ./gradlew publishModrinth
         env:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
           MODRINTH_PROJECT_ID: ${{ secrets.MODRINTH_PROJECT_ID }}
@@ -74,9 +118,65 @@ jobs:
           retention-days: 30
           overwrite: true
 
+  publish_curseforge:
+    name: Publish to CurseForge (${{ matrix.minecraft }})
+    needs: build_and_publish
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.build_and_publish.outputs.curseforge_matrix) }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Download release artifacts
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: release-jars
+          path: build/libs
+
+      - name: Upload release to CurseForge
+        env:
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          CURSEFORGE_PROJECT_ID: '1841565'
+          JAR_NAME: ${{ matrix.jar }}
+          MINECRAFT_VERSIONS: ${{ toJSON(matrix.game_versions) }}
+        shell: bash
+        run: |
+          jar="build/libs/$JAR_NAME"
+          display_name="${JAR_NAME#rfu-}"
+          metadata="$RUNNER_TEMP/curseforge-metadata.json"
+          jq -n \
+            --arg displayName "${display_name%.jar}" \
+            --arg changelog "$(tail -n +2 CHANGELOG.md | tr -d '\r')" \
+            --argjson versions "$MINECRAFT_VERSIONS" \
+            '{
+              displayName: $displayName,
+              changelog: $changelog,
+              changelogType: "markdown",
+              releaseType: "release",
+              gameVersionNames: ($versions + ["Fabric", "Client"]),
+              relations: {projects: [
+                {slug: "fabric-api", type: "requiredDependency"},
+                {slug: "fabric-language-kotlin", type: "requiredDependency"}
+              ]}
+            }' > "$metadata"
+
+          response=$(curl --fail-with-body --silent --show-error --connect-timeout 15 --max-time 180 \
+            --header "X-Api-Token: $CURSEFORGE_TOKEN" \
+            --form "metadata=<$metadata;type=application/json" \
+            --form "file=@$jar;type=application/java-archive" \
+            "https://minecraft.curseforge.com/api/projects/$CURSEFORGE_PROJECT_ID/upload-file") || {
+              printf '::error::CurseForge upload failed for %s\n' "$JAR_NAME"
+              printf '%s\n' "$response"
+              exit 1
+            }
+          file_id=$(jq -er '.id | numbers' <<< "$response")
+          printf 'Uploaded %s to CurseForge (file ID %s)\n' "$JAR_NAME" "$file_id"
+
   github_release:
     name: Create GitHub release
-    needs: build_and_publish
+    needs: [build_and_publish, publish_curseforge]
     runs-on: ubuntu-latest
     permissions:
       contents: write
