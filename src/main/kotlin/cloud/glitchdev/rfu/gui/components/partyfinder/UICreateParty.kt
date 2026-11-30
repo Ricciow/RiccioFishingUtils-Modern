@@ -1,6 +1,5 @@
 package cloud.glitchdev.rfu.gui.components.partyfinder
 
-import cloud.glitchdev.rfu.config.categories.DevSettings
 import cloud.glitchdev.rfu.constants.fishing.FishingIslands
 import cloud.glitchdev.rfu.constants.skyblock.Skills
 import cloud.glitchdev.rfu.data.party.PartyPresetsManager
@@ -516,19 +515,10 @@ class UICreateParty : UIContainer() {
                 submitButton.disabled = false
             }
 
-            if (DevSettings.devMode && DevSettings.isInSkyblock) {
-                PartyWebSocket.submitParty(party)
-            } else {
-                Party.requestPartyInfo {
-                    if (Party.inParty && !Party.isLeader) {
-                        popup.showWarning("You must be the party leader to do this!")
-                        submitButton.disabled = false
-                    } else {
-                        party.players.current = if (Party.inParty) maxOf(Party.effectiveMemberCount, 1) else 1
-                        PartyWebSocket.submitParty(party)
-                    }
-                }
-            }
+            PartyWebSocket.submitParty(party, onError = { message ->
+                popup.showWarning(message)
+                submitButton.disabled = false
+            })
 
         }.constrain {
             x = SiblingConstraint(6f)

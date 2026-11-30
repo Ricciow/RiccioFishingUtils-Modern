@@ -263,7 +263,7 @@ object PartyWebSocket : RegisteredEvent {
         }
     }
 
-    fun publishParty(party: FishingParty) {
+    private fun publishParty(party: FishingParty) {
         party.normalizeListing()
         party.profileId = User.profileId
         lastParty = party.deepCopy()
@@ -277,11 +277,25 @@ object PartyWebSocket : RegisteredEvent {
         WebSocketClient.send("/app/party/edit", party.copy(level = party.level.coerceAtMost(50), overflow = party.requiredOverflow()))
     }
 
-    fun submitParty(party: FishingParty) {
-        if (myParty == null) {
-            publishParty(party)
+    fun submitParty(party: FishingParty, onError: (String) -> Unit, onSubmitted: () -> Unit = {}) {
+        val submitListing = {
+            if (Party.inParty && !Party.isLeader) {
+                onError("You must be the party leader to do this!")
+            } else {
+                party.players.current = if (Party.inParty) maxOf(Party.effectiveMemberCount, 1) else 1
+                if (myParty == null) {
+                    publishParty(party)
+                } else {
+                    editParty(party)
+                }
+                onSubmitted()
+            }
+        }
+
+        if (!World.isConnectedToHypixel && DevSettings.devMode && DevSettings.isInSkyblock) {
+            submitListing()
         } else {
-            editParty(party)
+            Party.requestPartyInfo(submitListing)
         }
     }
 
@@ -330,7 +344,6 @@ object PartyWebSocket : RegisteredEvent {
 
         party.profileId = User.profileId
         party.user = User.getUsername()
-        party.players.current = if (Party.inParty) maxOf(Party.effectiveMemberCount, 1) else 1
 
         val validation = PartyRequirementsManager.canCreateParty(party)
         if (!validation.isSuccess) {
@@ -346,21 +359,11 @@ object PartyWebSocket : RegisteredEvent {
             return
         }
 
-        if (DevSettings.devMode && DevSettings.isInSkyblock) {
-            lastSubmitTime = now
-            submitParty(party)
+        submitParty(party, onError = { message ->
+            Chat.sendMessage(TextUtils.rfupfLiteral(message, TextColor.LIGHT_RED))
+        }) {
+            lastSubmitTime = System.currentTimeMillis()
             Chat.sendMessage(TextUtils.rfupfLiteral("Party requeued!", TextColor.LIGHT_GREEN))
-        } else {
-            Party.requestPartyInfo {
-                if (Party.inParty && !Party.isLeader) {
-                    Chat.sendMessage(TextUtils.rfupfLiteral("You must be the party leader to do this!", TextColor.LIGHT_RED))
-                } else {
-                    lastSubmitTime = System.currentTimeMillis()
-                    party.players.current = if (Party.inParty) maxOf(Party.effectiveMemberCount, 1) else 1
-                    submitParty(party)
-                    Chat.sendMessage(TextUtils.rfupfLiteral("Party requeued!", TextColor.LIGHT_GREEN))
-                }
-            }
         }
     }
 

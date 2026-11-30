@@ -12,6 +12,7 @@
 - Fixed dye drop detection for lootshared dyes.
 - Brain Food can now be validated from the XP Guide too.
 - Fixed scrollbar rendering artifacts and alignment.
+- Party Finder now tells you when you need to be the party leader before publishing or requeueing a listing.
 
 ### Backend
 - Made bobbin time be detected through item data instead of lore, hopefully it fixes the dyed armors
