@@ -196,7 +196,7 @@ object DailyStreakWindow : BaseWindow(false) {
             height = FillConstraint() - smallSpacing.pixels * 2
         } childOf background effect ScissorEffect()
 
-        val scrollbar = UIRoundedRectangle(5f).constrain {
+        val scrollbar = UIRoundedRectangle(1.5f).constrain {
             x = 0.pixels(true)
             width = 3.pixels()
             color = UIScheme.pfScrollBar.toConstraint()

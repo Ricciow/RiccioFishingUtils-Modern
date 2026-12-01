@@ -5,11 +5,12 @@ import cloud.glitchdev.rfu.achievement.AchievementCategory
 import cloud.glitchdev.rfu.achievement.AchievementDifficulty
 import cloud.glitchdev.rfu.achievement.AchievementType
 import cloud.glitchdev.rfu.achievement.BaseAchievement
+import cloud.glitchdev.rfu.constants.skyblock.Dyes
 import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.events.managers.chat.registerGameEvent
+import cloud.glitchdev.rfu.events.managers.loot.DropEvents
 import cloud.glitchdev.rfu.utils.dsl.isUser
 import cloud.glitchdev.rfu.utils.dsl.removeRankTag
-import cloud.glitchdev.rfu.utils.dsl.toExactRegex
 
 @Achievement
 object JealousFisherAchievement : BaseAchievement() {
@@ -20,15 +21,13 @@ object JealousFisherAchievement : BaseAchievement() {
     override val difficulty: AchievementDifficulty = AchievementDifficulty.HARD
     override val category: AchievementCategory = AchievementCategory.SPECIAL
 
-    private val DYE_REGEX = """WOW! (.+) found (?:an? )?(Carmine|Aquamarine|Treasure|Midnight|Iceberg) Dye!\s*""".toExactRegex()
+    private val fishingDyes = setOf(Dyes.CARMINE, Dyes.AQUAMARINE, Dyes.TREASURE, Dyes.MIDNIGHT, Dyes.ICEBERG)
 
     override fun setupListeners(scope: EventScope) {
-        scope.registerGameEvent(filter = DYE_REGEX) { _, _, matches ->
-            if (matches != null) {
-                val username = matches.groupValues[1].removeRankTag()
-                if (!username.isUser()) {
-                    complete()
-                }
+        scope.registerGameEvent(filter = DropEvents.DYE_REGEX) { _, _, matches ->
+            val (_, username, dropName) = matches?.groupValues ?: return@registerGameEvent
+            if (Dyes.getRelatedDye(dropName) in fishingDyes && !username.removeRankTag().isUser()) {
+                complete()
             }
         }
     }

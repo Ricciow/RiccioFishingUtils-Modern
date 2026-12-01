@@ -23,6 +23,7 @@ import kotlin.time.Instant
 @AutoRegister
 object PartyRequirementsManager : RegisteredEvent {
     private val JOIN_REFRESH_COOLDOWN = 5.minutes
+    private val expertGuideTitle = Regex("""(?:\(\d+/\d+\) )?Guide ➜ Expert""")
     private var playerRequisites: PlayerRequisitesResult? = null
     var lastRequisitesFetchTime: Instant? = null
         private set
@@ -41,7 +42,7 @@ object PartyRequirementsManager : RegisteredEvent {
             return when (this) {
                 is Success -> ""
                 is Invalid -> failures.joinToString("\n\n") { it.getErrorMessage() }
-                is MissingBrainFood -> "You must have 5 Brain Food!\n${TextColor.GRAY}If you already have it, open\n${TextColor.GRAY}Sb Menu->Skyblock Leveling->Ways to Level Up->Consumable Tasks"
+                is MissingBrainFood -> "You must eat 5 Brain Food!\n${TextColor.GRAY}If you already have, open the Expert Guide in /skyblockxp and find Consumables."
                 is MissingRequisite -> "You do not meet the requirement: $requisiteName!"
             }
         }
@@ -75,20 +76,30 @@ object PartyRequirementsManager : RegisteredEvent {
 
     override fun register(scope: EventScope) {
         scope.registerContainerOpenEvent { containerName, _, items ->
-            if (containerName == "Tasks ➜ Consumables") {
-                val brainFoodItem = items.find { it.hoverName.toUnformattedString().contains("Brain Food", ignoreCase = true) }
-                    ?: return@registerContainerOpenEvent
-                val lore = brainFoodItem[DataComponents.LORE] ?: return@registerContainerOpenEvent
-                for (line in lore.lines()) {
-                    val plainText = line.toUnformattedString()
-                    if (plainText.contains("Total Progress: 100%", ignoreCase = true)) {
-                        if (!hasBrainFood) {
-                            hasBrainFood = true
-                        }
-                        break
+            if (hasBrainFood) return@registerContainerOpenEvent
+
+            val completed = when {
+                containerName == "Tasks ➜ Consumables" -> {
+                    val brainFoodItem = items.find {
+                        it.hoverName.toUnformattedString().contains("Brain Food", ignoreCase = true)
                     }
+                    brainFoodItem?.get(DataComponents.LORE)?.lines()?.any {
+                        it.toUnformattedString().contains("Total Progress: 100%", ignoreCase = true)
+                    } == true
                 }
+                containerName == "Expert ➜ Consumables" -> items.any {
+                    it.hoverName.toUnformattedString() == "✔ Consume Brain Food"
+                }
+                expertGuideTitle.matches(containerName) -> items.any { item ->
+                    val name = item.hoverName.toUnformattedString().removePrefix("✔ ").removePrefix("✖ ")
+                    name == "Consumables" && item[DataComponents.LORE]?.lines()?.any {
+                        it.toUnformattedString().trim() == "✔ Consume Brain Food"
+                    } == true
+                }
+                else -> false
             }
+
+            if (completed) hasBrainFood = true
         }
     }
 

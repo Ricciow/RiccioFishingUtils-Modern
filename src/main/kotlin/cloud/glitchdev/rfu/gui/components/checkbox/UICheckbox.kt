@@ -44,12 +44,7 @@ class UICheckbox(
     var isEnabled = true
         set(value) {
             field = value
-            checkbox.constrain {
-                color = (if (value) primaryColor else UIScheme.disabledColor.toConstraint())
-            }
-            textComponent.constrain {
-                color = (if (value) textColor else UIScheme.disabledTextColor.toConstraint())
-            }
+            refreshColors()
         }
     lateinit var checkmark : UIText
     lateinit var checkbox : UIRoundedRectangle
@@ -105,8 +100,10 @@ class UICheckbox(
     }
 
     override fun refreshColors() {
-        if (::checkbox.isInitialized) checkbox.constrain { color = primaryColor }
-        if (::checkmark.isInitialized) checkmark.constrain { color = textColor }
-        if (::textComponent.isInitialized) textComponent.constrain { color = textColor }
+        val boxColor = if (isEnabled) primaryColor else UIScheme.disabledColor.toConstraint()
+        val contentColor = if (isEnabled) textColor else UIScheme.disabledTextColor.toConstraint()
+        if (::checkbox.isInitialized) checkbox.constrain { color = boxColor }
+        if (::checkmark.isInitialized) checkmark.constrain { color = contentColor }
+        if (::textComponent.isInitialized) textComponent.constrain { color = contentColor }
     }
 }

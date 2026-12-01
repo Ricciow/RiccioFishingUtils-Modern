@@ -82,11 +82,18 @@ class AnnouncementWindow(val announcement: Announcement) : BaseWindow() {
             height = 100.percent() - UIScheme.pfSmallSpacing.pixels()
         } childOf contentWrapper
 
-        val scrollBar = UIRoundedRectangle(5f).constrain {
+        val scrollBarContainer = UIContainer().constrain {
             x = 0.pixels(true)
+            y = UIScheme.pfSmallSpacing.pixels()
             width = 3.pixels()
-            color = UIScheme.pfScrollBar.toConstraint()
+            height = 100.percent() - UIScheme.pfSmallSpacing.pixels()
         } childOf contentWrapper
+
+        val scrollBar = UIRoundedRectangle(1.5f).constrain {
+            x = 0.pixels()
+            width = 100.percent()
+            color = UIScheme.pfScrollBar.toConstraint()
+        } childOf scrollBarContainer
 
         scrollArea.setScrollBarComponent(scrollBar, hideWhenUseless = true, isHorizontal = false)
 

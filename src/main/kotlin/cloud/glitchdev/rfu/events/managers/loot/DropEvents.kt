@@ -23,7 +23,7 @@ object DropEvents : RegisteredEvent {
     }.toExactRegex()
 
     val DYE_REGEX = buildString {
-        append("WOW! (.+) found (?:an? )?(")
+        append("(?:SUPER )?WOW! (.+) (?:found|lootshared) (?:an? )?(")
         append(Dyes.entries.joinToString("|") { it.toString().escapeForRegex() })
         append(""")!\s*""")
     }.toExactRegex()
@@ -55,8 +55,7 @@ object DropEvents : RegisteredEvent {
             }
 
             DYE_REGEX.find(string)?.groupValues?.let { (_, username, dropName) ->
-                if (!username.removeRankTag().isUser()) return@let
-                currentDye = Dyes.getRelatedDye(dropName) ?: return@let
+                currentDye = if (username.removeRankTag().isUser()) Dyes.getRelatedDye(dropName) else null
                 dyeTimestamp = System.currentTimeMillis()
             }
 

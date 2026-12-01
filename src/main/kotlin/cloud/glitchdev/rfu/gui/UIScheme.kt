@@ -63,6 +63,9 @@ object UIScheme {
     val contentBackground = Color(40, 40, 40, 150)
     val selectedTextColor = Color.YELLOW
 
+    //Emoji Window
+    val emojiReplacementTextColor = Color(140, 140, 140)
+
     //Party Finder Window
     val pfWindowBackground = Color(30, 30, 30, 220)
     val pfWindowSeparator: Color = SeasonalColor(Color(100, 128, 255), Color(160, 100, 230))

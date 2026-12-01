@@ -184,7 +184,7 @@ object OtherSettings : Category("Other") {
                 //~}
             },
             "Edit Emojis",
-            "Choose which emojis are enabled.",
+            "Choose which emojis are enabled and which shortcuts are replaced when sent.",
             "Edit"
         )
     }

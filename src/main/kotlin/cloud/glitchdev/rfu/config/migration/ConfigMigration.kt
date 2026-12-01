@@ -10,7 +10,6 @@ import org.slf4j.LoggerFactory
 import java.nio.file.Path
 import kotlin.io.path.exists
 import kotlin.io.path.readText
-import kotlin.io.path.writeText
 import kotlin.math.roundToInt
 
 object ConfigMigration {
@@ -22,30 +21,26 @@ object ConfigMigration {
     fun runMigrations(configFile: Path) {
         if (!configFile.exists()) return
 
-        val root = try {
-            readJsonc(configFile).asJsonObject
-        } catch (e: Exception) {
-            logger.warn("[RFU] Failed to read config for migration: ${e.message}")
-            return
-        }
-
-        val currentVersion = root[VERSION_KEY]?.asInt ?: 0
-        if (currentVersion >= CURRENT_VERSION) return
-
         try {
-            BackupManager.saveGzBackup("settings.jsonc.gz", configFile.readText())
+            val original = configFile.readText()
+            val root = readJsonc(original).asJsonObject
+            if (migrate(root)) {
+                BackupManager.backUpBeforeMigration(configFile.toFile(), "settings.jsonc.gz", original, ::readJsonc)
+                val content = GsonBuilder().setPrettyPrinting().create().toJson(root)
+                BackupManager.savePrimary(configFile.toFile(), content)
+            }
         } catch (e: Exception) {
-            logger.warn("[RFU] Failed to save backup before config migration: ${e.message}")
+            logger.warn("[RFU] Failed to migrate config: ${e.message}")
         }
+    }
+
+    fun migrate(root: JsonObject): Boolean {
+        val currentVersion = root[VERSION_KEY]?.asInt ?: 0
+        if (currentVersion >= CURRENT_VERSION) return false
 
         processVersionChain(root, currentVersion)
         root.addProperty(VERSION_KEY, CURRENT_VERSION)
-
-        try {
-            writeJson(configFile, root)
-        } catch (e: Exception) {
-            logger.warn("[RFU] Failed to write migrated config: ${e.message}")
-        }
+        return true
     }
 
     private fun processVersionChain(json: JsonObject, from: Int) {
@@ -356,12 +351,5 @@ object ConfigMigration {
         return sb.toString()
     }
 
-    private fun readJsonc(path: Path): JsonElement {
-        val stripped = stripJsoncComments(path.readText())
-        return JsonParser.parseString(stripped)
-    }
-
-    private fun writeJson(path: Path, json: JsonElement) {
-        path.writeText(GsonBuilder().setPrettyPrinting().create().toJson(json))
-    }
+    private fun readJsonc(content: String): JsonObject = JsonParser.parseString(stripJsoncComments(content)).asJsonObject
 }

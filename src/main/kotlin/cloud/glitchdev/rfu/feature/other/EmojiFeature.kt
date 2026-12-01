@@ -18,9 +18,11 @@ import net.minecraft.util.FormattedCharSink
 import net.minecraft.util.StringDecomposer
 import net.minecraft.util.StringUtil
 import java.util.Optional
+import java.util.function.Supplier
 
 @RFUFeature
 object EmojiFeature : Feature {
+    private val rawMeasurementDepth = ThreadLocal.withInitial { 0 }
     private val colonTriggers = Emoji.COLON_TRIGGERS.mapKeys { it.key.lowercase() }
     private val otherTriggers = Emoji.CUSTOM_TRIGGERS.mapKeys { it.key.lowercase() }
     private val outgoingTrigger = Emoji.MESSAGE_REPLACEMENTS.keys
@@ -47,14 +49,31 @@ object EmojiFeature : Feature {
         scope.registerModifyChatEvent { message ->
             if (!OtherSettings.emojis) return@registerModifyChatEvent message
             val expanded = expandOutgoing(message)
-            if (StringUtil.trimChatMessage(expanded) == expanded) expanded else message
+            if (isValidOutgoingMessage(expanded)) expanded else message
         }
 
         scope.registerModifyCommandEvent { command ->
             if (!OtherSettings.emojis) return@registerModifyCommandEvent command
             val messageStart = chatCommandMessageStart(command) ?: return@registerModifyCommandEvent command
             val expanded = command.substring(0, messageStart) + expandOutgoing(command.substring(messageStart))
-            if (StringUtil.trimChatMessage(expanded) == expanded) expanded else command
+            if (isValidOutgoingMessage(expanded)) expanded else command
+        }
+    }
+
+    private fun isValidOutgoingMessage(message: String): Boolean =
+        StringUtil.trimChatMessage(message) == message && message.all { StringUtil.isAllowedChatCharacter(it.code) }
+
+    @JvmStatic
+    fun isMeasuringRawText(): Boolean = rawMeasurementDepth.get() > 0
+
+    @JvmStatic
+    fun <T> measureRawText(block: Supplier<T>): T {
+        val depth = rawMeasurementDepth.get()
+        rawMeasurementDepth.set(depth + 1)
+        return try {
+            block.get()
+        } finally {
+            if (depth == 0) rawMeasurementDepth.remove() else rawMeasurementDepth.set(depth)
         }
     }
 
@@ -62,6 +81,7 @@ object EmojiFeature : Feature {
         return outgoingTrigger?.replace(message) { match ->
             Emoji.MESSAGE_REPLACEMENTS[match.value.lowercase()]
                 ?.takeIf(EmojiPreferences::isEnabled)
+                ?.takeIf(EmojiPreferences::isMessageReplacementEnabled)
                 ?.messageReplacement ?: match.value
         } ?: message
     }
@@ -100,7 +120,7 @@ object EmojiFeature : Feature {
     data class EmojiMatch(val start: Int, val end: Int, val emoji: EmojiData)
 
     fun findEmojiMatches(text: String): List<EmojiMatch> {
-        if (!OtherSettings.emojis || !hasPossibleEmoji(text)) return emptyList()
+        if (!OtherSettings.emojis || isMeasuringRawText() || !hasPossibleEmoji(text)) return emptyList()
         val matches = mutableListOf<EmojiMatch>()
         var searchIndex = 0
         while (searchIndex < text.length) {
@@ -196,7 +216,7 @@ object EmojiFeature : Feature {
     /** Replace logical text before wrapping and bidi ordering; keep unstyled access to the original text. */
     @JvmStatic
     fun replaceEmojisInText(text: FormattedText): FormattedText {
-        if (!OtherSettings.emojis) return text
+        if (!OtherSettings.emojis || isMeasuringRawText()) return text
         return object : FormattedText {
             override fun <T : Any> visit(output: FormattedText.ContentConsumer<T>): Optional<T> = text.visit(output)
 
@@ -225,7 +245,7 @@ object EmojiFeature : Feature {
     /** Used for input formatters and callers that already supply a character sequence. */
     @JvmStatic
     fun replaceEmojisInCharSequence(input: FormattedCharSequence): FormattedCharSequence {
-        if (!OtherSettings.emojis) return input
+        if (!OtherSettings.emojis || isMeasuringRawText()) return input
         val chars = mutableListOf<StyledChar>()
         val text = StringBuilder()
         input.accept { _, style, codepoint ->

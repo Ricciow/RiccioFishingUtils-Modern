@@ -27,6 +27,17 @@ object HotSpotSettings : Category("Hot Spots") {
         condition = { highlightHotSpots }
     }
 
+    var hideHotspotText by reloadableBoolean(false) {
+        name = Literal("Hide Hotspot Text")
+        description = Literal("Hides the hotspot texts.")
+    }
+
+    var hideHotspotTextWhenInside by boolean(false) {
+        name = Literal("Only When Inside")
+        description = Literal("Only hides a hotspot's text while you are inside it.")
+        condition = { hideHotspotText }
+    }
+
     var hotspotPointer by reloadableBoolean(false) {
         name = Literal("Hotspot Pointer")
         description = Literal(

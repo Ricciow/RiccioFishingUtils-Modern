@@ -155,7 +155,7 @@ abstract class UIAbstractDropdown(
             height = 0.pixels()
         } childOf background
 
-        scrollbar = UIRoundedRectangle(radiusProps / 2).constrain {
+        scrollbar = UIRoundedRectangle((radiusProps / 2).coerceAtMost(1.5f)).constrain {
             x = 0.pixels(true)
             width = 3.pixels()
             height = 100.percent()

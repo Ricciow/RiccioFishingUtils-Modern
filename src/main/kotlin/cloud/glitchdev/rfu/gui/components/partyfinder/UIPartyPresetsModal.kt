@@ -235,7 +235,7 @@ class UIPartyPresetsModal(
             height = 100.percent()
         } childOf listContainer
 
-        val scrollBar = UIRoundedRectangle(3f).constrain {
+        val scrollBar = UIRoundedRectangle(1.5f).constrain {
             x = 0.pixels(true)
             width = 3.pixels()
             height = 100.percent()

@@ -4,13 +4,11 @@ import cloud.glitchdev.rfu.utils.BackupManager
 import cloud.glitchdev.rfu.utils.RFULogger
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonArray
-import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.nio.file.Path
 import kotlin.io.path.exists
 import kotlin.io.path.readText
-import kotlin.io.path.writeText
 
 object AchievementMigration {
     const val CURRENT_VERSION = 1
@@ -19,33 +17,32 @@ object AchievementMigration {
     fun runMigrations(achievementsFile: Path) {
         if (!achievementsFile.exists()) return
 
-        val root = try {
-            readJson(achievementsFile).asJsonObject
-        } catch (e: Exception) {
-            RFULogger.warn("[AchievementMigration] Failed to read achievements file for migration: ${e.message}")
-            return
-        }
-
-        val currentVersion = root[VERSION_KEY]?.asInt ?: 0
-        if (currentVersion >= CURRENT_VERSION) return
-
         try {
-            BackupManager.saveGzBackup("data/achievements.json.gz", achievementsFile.readText())
+            val original = achievementsFile.readText()
+            val root = JsonParser.parseString(original).asJsonObject
+            if (migrate(root)) {
+                val file = achievementsFile.toFile()
+                BackupManager.backUpBeforeMigration(file, "data/achievements.json.gz", original) {
+                    JsonParser.parseString(it).asJsonObject
+                }
+                val content = GsonBuilder().setPrettyPrinting().create().toJson(root)
+                BackupManager.savePrimary(file, content)
+            }
         } catch (e: Exception) {
-            RFULogger.warn("[AchievementMigration] Failed to save backup before achievements migration: ${e.message}")
+            RFULogger.error("[AchievementMigration] Failed to migrate achievements config: ${e.message}", e)
         }
+    }
+
+    fun migrate(root: JsonObject): Boolean {
+        val currentVersion = root[VERSION_KEY]?.asInt ?: 0
+        if (currentVersion >= CURRENT_VERSION) return false
 
         RFULogger.info("[AchievementMigration] Migrating achievements data from version $currentVersion to $CURRENT_VERSION")
 
         processVersionChain(root, currentVersion)
         root.addProperty(VERSION_KEY, CURRENT_VERSION)
 
-        try {
-            writeJson(achievementsFile, root)
-            RFULogger.info("[AchievementMigration] Successfully migrated achievements data to version $CURRENT_VERSION")
-        } catch (e: Exception) {
-            RFULogger.error("[AchievementMigration] Failed to write migrated achievements config: ${e.message}", e)
-        }
+        return true
     }
 
     private fun processVersionChain(json: JsonObject, from: Int) {
@@ -125,13 +122,5 @@ object AchievementMigration {
         val achievementObj = achievements.getAsJsonObject(id) ?: return
         val progressData = achievementObj.getAsJsonObject("progressData") ?: return
         transform(progressData)
-    }
-
-    private fun readJson(path: Path): JsonElement {
-        return JsonParser.parseString(path.readText())
-    }
-
-    private fun writeJson(path: Path, json: JsonElement) {
-        path.writeText(GsonBuilder().setPrettyPrinting().create().toJson(json))
     }
 }

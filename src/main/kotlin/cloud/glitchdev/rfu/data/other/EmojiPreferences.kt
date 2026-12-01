@@ -28,8 +28,22 @@ object EmojiPreferences : Feature {
         preferences.save()
     }
 
+    fun isMessageReplacementEnabled(emoji: EmojiData): Boolean =
+        file?.data?.disabledMessageReplacements?.contains(emoji.id) != true
+
+    fun setMessageReplacementEnabled(emoji: EmojiData, enabled: Boolean) {
+        val preferences = checkNotNull(file)
+        val disabled = preferences.data.disabledMessageReplacements
+        val updated = if (enabled) disabled - emoji.id else disabled + emoji.id
+        if (updated == disabled) return
+        preferences.data.disabledMessageReplacements = updated
+        preferences.save()
+    }
+
     private class Data {
         @Volatile
         var disabled: Set<String> = emptySet()
+        @Volatile
+        var disabledMessageReplacements: Set<String> = emptySet()
     }
 }

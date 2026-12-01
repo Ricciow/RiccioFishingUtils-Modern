@@ -66,7 +66,7 @@ class UISeaCreatureEditor : UIContainer() {
             height = 100.percent()
         } childOf scrollBarContainer
 
-        val scrollbar = UIRoundedRectangle(2f).constrain {
+        val scrollbar = UIRoundedRectangle(1.5f).constrain {
             x = 0.pixels(true)
             y = 0.pixels()
             width = 3.pixels()

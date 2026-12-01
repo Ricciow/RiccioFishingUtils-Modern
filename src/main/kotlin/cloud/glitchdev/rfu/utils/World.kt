@@ -32,9 +32,11 @@ object  World : RegisteredEvent {
     var isOnAlpha: Boolean = false
         private set
 
-    var isOnHypixel: Boolean = false
+    var isConnectedToHypixel: Boolean = false
         private set
-        get() = DevSettings.bypassHypixelCheck || field
+
+    val isOnHypixel: Boolean
+        get() = DevSettings.bypassHypixelCheck || isConnectedToHypixel
 
     private var spookyFestivalDay = -1L
     private var fishingFestivalDay = -1L
@@ -123,7 +125,7 @@ object  World : RegisteredEvent {
                     isOnAlpha = false
                 }
 
-                isOnHypixel = host != null && listOf("hypixel.net", "hypixel.fast").any {
+                isConnectedToHypixel = host != null && listOf("hypixel.net", "hypixel.fast").any {
                     host == it || host.endsWith(".$it")
                 }
             }
@@ -137,7 +139,7 @@ object  World : RegisteredEvent {
                 JsonFile.reloadAll()
             }
             isOnAlpha = false
-            isOnHypixel = false
+            isConnectedToHypixel = false
         }
     }
 }

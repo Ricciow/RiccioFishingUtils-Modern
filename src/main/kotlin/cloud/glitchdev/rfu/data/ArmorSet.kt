@@ -5,6 +5,7 @@ import gg.essential.universal.utils.toUnformattedString
 import net.minecraft.core.component.DataComponents
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.contents.PlainTextContents
+import net.minecraft.util.StringDecomposer
 import net.minecraft.world.entity.EquipmentSlot
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
@@ -48,15 +49,17 @@ data class ArmorSet(
 
     val hasBobbinTimeArmor: Boolean by lazy { bobbinTimeRate > 0.0 }
 
+    private val bobbinTimeLevels: List<Int> by lazy { items.map(::getBobbinTimeLevel) }
+
     val bobbinTimeRate: Double by lazy {
-        var rateSum = 0.0
-        for (armorPiece in items) {
-            val rate = getBobbinTimeRate(armorPiece)
-            if (rate != null) {
-                rateSum += rate
+        bobbinTimeLevels.sumOf { level ->
+            when (level) {
+                3 -> 0.006
+                4 -> 0.008
+                5 -> 0.01
+                else -> 0.0
             }
         }
-        rateSum
     }
 
     val isWearingBlazeArmorSet: Boolean by lazy {
@@ -124,15 +127,7 @@ data class ArmorSet(
         if (hasFullSet) minTier else 0
     }
 
-    fun getValidBobbinCount(minLevel: Int): Int {
-        return items.count { piece ->
-            if (piece.isEmpty) return@count false
-            val lore = piece[DataComponents.LORE] ?: return@count false
-            lore.lines.any { lineComponent ->
-                getBobbinLevelFromString(lineComponent.string) >= minLevel
-            }
-        }
-    }
+    fun getValidBobbinCount(minLevel: Int): Int = bobbinTimeLevels.count { it > 0 && it >= minLevel }
 
     operator fun get(slot: EquipmentSlot): ItemStack = when (slot) {
         EquipmentSlot.HEAD -> head
@@ -174,7 +169,7 @@ data class ArmorSet(
             "Sea Creature Chance"
         )
 
-        private val bobbinRegex = Regex("""Bobbin'\s*Time\s+(III|IV|V|3|4|5)""", RegexOption.IGNORE_CASE)
+        private val bobbinRegex = Regex("""\bBobbin['’]\s*Time\s+(III|IV|V|3|4|5)\b""", RegexOption.IGNORE_CASE)
         private const val STAR_COLOR = 0xFF55FF
         private const val STAR_STRING = "✪✪✪✪✪"
 
@@ -188,26 +183,25 @@ data class ArmorSet(
             )
         }
 
-        private fun getBobbinTimeRate(itemStack: ItemStack): Double? {
-            if (itemStack.isEmpty) return null
-            val lore = itemStack[DataComponents.LORE] ?: return null
-            for (line in lore.lines) {
-                val plainText = line.toUnformattedString()
-                if (plainText.contains("Bobbin' Time V") || plainText.contains("Bobbin' Time 5")) return 0.01
-                if (plainText.contains("Bobbin' Time IV") || plainText.contains("Bobbin' Time 4")) return 0.008
-                if (plainText.contains("Bobbin' Time III") || plainText.contains("Bobbin' Time 3")) return 0.006
-            }
-            return null
-        }
+        private fun getBobbinTimeLevel(itemStack: ItemStack): Int {
+            if (itemStack.isEmpty) return 0
 
-        private fun getBobbinLevelFromString(text: String): Int {
-            val match = bobbinRegex.find(text) ?: return 0
-            return when (val numeral = match.groupValues[1].uppercase()) {
-                "III" -> 3
-                "IV" -> 4
-                "V" -> 5
-                else -> numeral.toIntOrNull() ?: 0
+            val tag = itemStack[DataComponents.CUSTOM_DATA]?.copyTag()
+            val attributes = tag?.getCompound("ExtraAttributes")?.orElse(tag)
+            val enchantments = attributes?.getCompound("enchantments")?.orElse(null)
+            val dataLevel = enchantments?.getInt("ultimate_bobbin_time")?.orElse(null)
+            if (dataLevel != null && dataLevel in 3..5) return dataLevel
+
+            val lore = itemStack[DataComponents.LORE] ?: return 0
+            for (line in lore.lines) {
+                val match = bobbinRegex.find(StringDecomposer.getPlainText(line)) ?: continue
+                return when (match.groupValues[1].uppercase()) {
+                    "III", "3" -> 3
+                    "IV", "4" -> 4
+                    else -> 5
+                }
             }
+            return 0
         }
 
         private fun is10Starred(component: Component): Boolean {

@@ -7,10 +7,8 @@ import cloud.glitchdev.rfu.events.managers.lifecycle.registerShutdownEvent
 import cloud.glitchdev.rfu.events.managers.lifecycle.registerTickEvent
 import cloud.glitchdev.rfu.RiccioFishingUtils.CONFIG_DIR
 import cloud.glitchdev.rfu.RiccioFishingUtils.MOD_ID
-import cloud.glitchdev.rfu.constants.text.TextColor
 import com.google.gson.*
 import java.io.File
-import java.io.FileReader
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.time.Instant
 
@@ -27,6 +25,7 @@ class JsonFile<T : Any>(
     private val onReload: () -> Unit = {},
     builder : (GsonBuilder) -> Gson = { it.create() },
     private val revertOnAlpha: Boolean = false,
+    private val migrateOnLoad: ((JsonObject) -> Unit)? = null,
     ) {
     private val gson: Gson = builder(
         GsonBuilder()
@@ -47,6 +46,7 @@ class JsonFile<T : Any>(
 
     init {
         instances.add(this)
+        BackupManager.registerSource(file, backupFileName, ::parse)
         load(triggerOnReload = false)
 
         EventScopes.withStartupScope { scope ->
@@ -69,52 +69,13 @@ class JsonFile<T : Any>(
     }
 
     fun load(triggerOnReload: Boolean = true) {
-        var loadedData: T? = null
         val hadFile = file.exists()
-
-        if (hadFile) {
-            try {
-                FileReader(file).use { reader ->
-                    loadedData = gson.fromJson(reader, type)
-                }
-            } catch (e: Exception) {
-                RFULogger.warn("[$filename] Failed to parse primary JSON file. Attempting recovery...", e)
-            }
-        }
-
+        val loadedData = BackupManager.loadOrRestore(file, backupFileName, ::parseForLoad)
         if (loadedData != null) {
             data = loadedData
         } else {
-            val backupContent = BackupManager.readGzBackup(backupFileName)
-            var backupData: T? = null
-
-            if (backupContent != null) {
-                try {
-                    backupData = gson.fromJson(backupContent, type)
-                } catch (e: Exception) {
-                    RFULogger.warn("[$filename] Backup GZ file $backupFileName was also corrupted.", e)
-                }
-            }
-
-            if (backupData != null) {
-                data = backupData
-                try {
-                    val jsonString = gson.toJson(data)
-                    BackupManager.writeAtomically(file) { writer -> writer.write(jsonString) }
-                } catch (e: Exception) {
-                    RFULogger.warn("[$filename] Failed to write restored backup back to primary file", e)
-                }
-                BackupManager.queueNotification("${TextColor.LIGHT_RED}Corrupted ${TextColor.YELLOW}${filename}${TextColor.LIGHT_RED} detected. Restored successfully from ${TextColor.LIGHT_GREEN}backups/$backupFileName${TextColor.LIGHT_RED}.")
-                RFULogger.info("[$filename] Successfully restored from backup $backupFileName")
-            } else {
-                data = defaultFactory()
-                if (hadFile) {
-                    BackupManager.quarantineCorruptFile(file)
-                    BackupManager.queueNotification("${TextColor.LIGHT_RED}Failed to load ${TextColor.YELLOW}${filename}${TextColor.LIGHT_RED} and its backup. Initialized defaults. Corrupted file saved to corrupted folder.")
-                } else {
-                    save(false)
-                }
-            }
+            data = defaultFactory()
+            if (!hadFile) save(false)
         }
 
         if (triggerOnReload) {
@@ -126,19 +87,25 @@ class JsonFile<T : Any>(
         }
     }
 
+    private fun parse(content: String): T? = gson.fromJson(content, type)
+
+    private fun parseForLoad(content: String): T? {
+        val migrate = migrateOnLoad ?: return parse(content)
+        val root = gson.fromJson(content, JsonObject::class.java) ?: return null
+        migrate(root)
+        return gson.fromJson(root, type)
+    }
+
     fun save(triggerOnSave: Boolean = true) {
-        if (revertOnAlpha && World.isOnAlpha) {
-            RFULogger.dev("[$filename] Skipping save: currently on alpha server.")
-            return
-        }
-        if (triggerOnSave) onSave()
         try {
-            RFULogger.dev("Saved to ${file.absolutePath}")
-            val jsonString = gson.toJson(data)
-            BackupManager.saveGzBackup(backupFileName, jsonString)
-            BackupManager.writeAtomically(file) { writer ->
-                writer.write(jsonString)
+            if (revertOnAlpha && World.isOnAlpha) {
+                RFULogger.dev("[$filename] Skipping save: currently on alpha server.")
+                return
             }
+            if (triggerOnSave) onSave()
+            val jsonString = gson.toJson(data)
+            BackupManager.savePrimary(file, jsonString)
+            RFULogger.dev("Saved to ${file.absolutePath}")
         } catch (e: Exception) {
             RFULogger.warn("[$filename] Failed to save json file.", e)
         }

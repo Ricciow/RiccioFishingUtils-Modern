@@ -30,9 +30,8 @@ object DropManager : RegisteredEvent {
             builder.registerTypeAdapter(DropHistory::class.java,
                 JsonDeserializer { json, _, context ->
                     val root = json.asJsonObject
-                    DropMigration.runMigrations(root)
                     DropHistory().apply {
-                        version = root[DropMigration.VERSION_KEY].asInt
+                        version = root[DropMigration.VERSION_KEY]?.asInt ?: 0
                         drops = root["drops"]?.takeIf { it.isJsonArray }?.asJsonArray
                             ?.mapNotNull { context.deserialize<DropHistory.DropEntry>(it, DropHistory.DropEntry::class.java) }
                             ?.toMutableList() ?: mutableListOf()
@@ -83,7 +82,8 @@ object DropManager : RegisteredEvent {
                 }
             ).create()
         },
-        revertOnAlpha = true
+        revertOnAlpha = true,
+        migrateOnLoad = DropMigration::runMigrations
     )
 
     val dropHistory: DropHistory get() = dropsFile.data
