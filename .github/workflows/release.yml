@@ -84,7 +84,7 @@ jobs:
           builds = {}
           for jar in sorted(Path("build/libs").glob(f"{jar_prefix}*.jar")):
               minecraft = jar.stem.removeprefix(jar_prefix)
-              builds[minecraft] = {"jar": jar.name, "minecraft": minecraft, "game_versions": [minecraft]}
+              builds[minecraft] = {"minecraft": minecraft, "game_versions": [minecraft]}
 
           if not builds:
               raise SystemExit(f"No release JARs found for RFU {mod['version']}")
@@ -139,15 +139,22 @@ jobs:
         env:
           CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
           CURSEFORGE_PROJECT_ID: '1841565'
-          JAR_NAME: ${{ matrix.jar }}
+          MINECRAFT_VERSION: ${{ matrix.minecraft }}
           MINECRAFT_VERSIONS: ${{ toJSON(matrix.game_versions) }}
         shell: bash
         run: |
+          MOD_ID=$(grep '^mod\.id' stonecutter.properties.toml | head -n 1 | cut -d'=' -f2 | tr -d '" \r')
+          VERSION=$(grep '^mod\.version' stonecutter.properties.toml | head -n 1 | cut -d'=' -f2 | tr -d '" \r')
+          JAR_NAME="${MOD_ID}-${VERSION}+${MINECRAFT_VERSION}.jar"
           jar="build/libs/$JAR_NAME"
-          display_name="${JAR_NAME#rfu-}"
+          if [[ ! -f "$jar" ]]; then
+            printf '::error::Expected release JAR not found: %s\n' "$jar"
+            exit 1
+          fi
+          display_name="${VERSION}+${MINECRAFT_VERSION}"
           metadata="$RUNNER_TEMP/curseforge-metadata.json"
           jq -n \
-            --arg displayName "${display_name%.jar}" \
+            --arg displayName "$display_name" \
             --arg changelog "$(tail -n +2 CHANGELOG.md | tr -d '\r')" \
             --argjson versions "$MINECRAFT_VERSIONS" \
             '{
