@@ -81,6 +81,7 @@ object EmojiFeature : Feature {
         return outgoingTrigger?.replace(message) { match ->
             Emoji.MESSAGE_REPLACEMENTS[match.value.lowercase()]
                 ?.takeIf(EmojiPreferences::isEnabled)
+                ?.takeIf(EmojiPreferences::isMessageReplacementEnabled)
                 ?.messageReplacement ?: match.value
         } ?: message
     }

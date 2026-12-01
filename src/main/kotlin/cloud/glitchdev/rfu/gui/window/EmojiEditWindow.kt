@@ -6,6 +6,7 @@ import cloud.glitchdev.rfu.constants.text.EmojiData
 import cloud.glitchdev.rfu.data.other.EmojiPreferences
 import cloud.glitchdev.rfu.gui.UIScheme
 import cloud.glitchdev.rfu.gui.components.checkbox.UICheckbox
+import cloud.glitchdev.rfu.gui.components.colors
 import cloud.glitchdev.rfu.gui.components.elementa.UIEmoji
 import cloud.glitchdev.rfu.gui.components.elementa.UIVanillaTooltip
 import cloud.glitchdev.rfu.gui.components.textinput.UIDecoratedTextInput
@@ -18,9 +19,11 @@ import gg.essential.elementa.components.UIText
 import gg.essential.elementa.constraints.CenterConstraint
 import gg.essential.elementa.constraints.CramSiblingConstraint
 import gg.essential.elementa.constraints.FillConstraint
+import gg.essential.elementa.constraints.ScaledTextConstraint
 import gg.essential.elementa.constraints.SiblingConstraint
 import gg.essential.elementa.constraints.TextAspectConstraint
 import gg.essential.elementa.dsl.basicWidthConstraint
+import gg.essential.elementa.dsl.basicXConstraint
 import gg.essential.elementa.dsl.childOf
 import gg.essential.elementa.dsl.constrain
 import gg.essential.elementa.dsl.min
@@ -37,6 +40,12 @@ class EmojiEditWindow(private val parentScreen: Screen? = null) : BaseWindow(tru
         const val SEARCH_RESULT_LIMIT = 150
         const val MIN_CARD_WIDTH = 94f
         const val CARD_GAP = 4f
+        const val CARD_HEIGHT = 50f
+        const val EMOJI_ROW_HEIGHT = 34f
+        const val REPLACEMENT_ROW_HEIGHT = CARD_HEIGHT - EMOJI_ROW_HEIGHT
+        const val REPLACEMENT_CHECKBOX_SIZE = 8f
+        const val REPLACEMENT_GAP = 3f
+        const val REPLACEMENT_TEXT_SCALE = 0.85f
     }
 
     private val catalog = Emoji.EMOJIS.sortedBy { it.displayName.lowercase() }
@@ -244,6 +253,7 @@ class EmojiEditWindow(private val parentScreen: Screen? = null) : BaseWindow(tru
     }
 
     private fun addEmoji(emoji: EmojiData) {
+        val hasReplacement = emoji.messageReplacement != null
         val card = UIRoundedRectangle(3f).constrain {
             x = CramSiblingConstraint(CARD_GAP)
             y = CramSiblingConstraint(CARD_GAP)
@@ -253,7 +263,7 @@ class EmojiEditWindow(private val parentScreen: Screen? = null) : BaseWindow(tru
                 val cardWidth = (availableWidth - (columns - 1) * CARD_GAP) / columns
                 UIComponent.guiHint(cardWidth, roundDown = true)
             }
-            height = 35.pixels()
+            height = CARD_HEIGHT.pixels()
             color = UIScheme.contentBackground.toConstraint()
         } childOf emojiList
 
@@ -267,16 +277,11 @@ class EmojiEditWindow(private val parentScreen: Screen? = null) : BaseWindow(tru
             height = 100.percent()
         } childOf card
 
-        val shortcut = emoji.customTriggers.firstOrNull().takeIf { emoji.messageReplacement != null }
+        val shortcut = emoji.customTriggers.firstOrNull().takeIf { hasReplacement }
         val name = shortcut?.let { "${emoji.displayName} ($it)" } ?: emoji.displayName
-        val checkbox = UICheckbox(name, EmojiPreferences.isEnabled(emoji)) {
-            EmojiPreferences.setEnabled(emoji, it)
-            //~ if >=26.2 'gui.chat' -> 'gui.hud.chat' {
-            mc.gui.hud.chat.rescaleChat()
-            //~}
-        }.constrain {
+        val checkbox = UICheckbox(name, EmojiPreferences.isEnabled(emoji)).constrain {
             width = 100.percent()
-            height = 100.percent()
+            height = if (hasReplacement) EMOJI_ROW_HEIGHT.pixels() else 100.percent()
         } childOf tooltip
 
         checkbox.checkbox.constrain {
@@ -285,15 +290,51 @@ class EmojiEditWindow(private val parentScreen: Screen? = null) : BaseWindow(tru
         }
         checkbox.textComponent.constrain {
             x = CenterConstraint()
-            y = 22.pixels()
+            y = (if (hasReplacement) 19 else 28).pixels()
             width = min(TextAspectConstraint(), 100.percent() - 8.pixels())
         }
 
         val preview = if (emoji.font != null) UIEmoji(emoji) else UIText(emoji.text)
         preview.constrain {
             x = CenterConstraint()
-            y = 8.pixels()
+            y = (if (hasReplacement) 6 else 14).pixels()
         } childOf checkbox
+
+        val replacementCheckbox = if (hasReplacement) {
+            val control = UICheckbox("Replace on send", EmojiPreferences.isMessageReplacementEnabled(emoji)) {
+                EmojiPreferences.setMessageReplacementEnabled(emoji, it)
+            }.constrain {
+                y = SiblingConstraint()
+                width = 100.percent()
+                height = REPLACEMENT_ROW_HEIGHT.pixels()
+            }.colors {
+                primaryColor = UIScheme.secondaryColorDisabledOpaque.toConstraint()
+                hoverColor = UIScheme.secondaryColorDisabled.toConstraint()
+                textColor = UIScheme.emojiReplacementTextColor.toConstraint()
+            } childOf tooltip
+            control.checkbox.constrain {
+                x = basicXConstraint {
+                    val contentWidth = control.checkbox.getWidth() + REPLACEMENT_GAP + control.textComponent.getWidth()
+                    control.getLeft() + ((control.getWidth() - contentWidth) / 2f).coerceAtLeast(5f)
+                }
+                height = REPLACEMENT_CHECKBOX_SIZE.pixels()
+            }
+            control.textComponent.constrain {
+                x = SiblingConstraint(REPLACEMENT_GAP)
+                width = min(TextAspectConstraint(), 100.percent() - 21.pixels())
+                height = ScaledTextConstraint(REPLACEMENT_TEXT_SCALE)
+            }
+            control.isEnabled = checkbox.state
+            control
+        } else null
+
+        checkbox.onChange = { enabled ->
+            EmojiPreferences.setEnabled(emoji, enabled)
+            replacementCheckbox?.isEnabled = enabled
+            //~ if >=26.2 'gui.chat' -> 'gui.hud.chat' {
+            mc.gui.hud.chat.rescaleChat()
+            //~}
+        }
     }
 
     override fun onWindowClose() {

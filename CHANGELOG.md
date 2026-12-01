@@ -2,6 +2,7 @@
 
 ### Features
 - Added an option to hide the hotspot texts.
+- Added a per emoji toggle for the sent text replacement in /rfuemojis.
 
 ### Changes
 - Made backups run in the background on their own schedule and keep 2 backup files.
