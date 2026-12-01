@@ -1,6 +1,7 @@
 # v1.21.1 - Minor
 
 ### Features
+- Added an option to hide the hotspot texts.
 
 ### Changes
 - Made backups run in the background on their own schedule and keep 2 backup files.

@@ -53,6 +53,7 @@ import net.minecraft.world.phys.Vec3
 object HotSpotEvents : RegisteredEvent {
     private val hotspots = ConcurrentHashMap<UUID, Hotspot>()
     private val virtualUuids = mutableSetOf<UUID>()
+    private val activeLabelIds = ConcurrentHashMap.newKeySet<Int>()
 
     private data class HotspotParticle(
         val pos: Vec3,
@@ -203,6 +204,12 @@ object HotSpotEvents : RegisteredEvent {
 
     fun getAllHotspots(): Collection<Hotspot> = hotspots.values
 
+    fun isHotspotTextEntity(entity: Entity): Boolean {
+        if (entity !is ArmorStand || entity.isRemoved) return false
+        if (entity.level() !== RiccioFishingUtils.mc.level) return false
+        return entity.id in activeLabelIds || (entity.id - 1) in activeLabelIds
+    }
+
     fun addExternalHotspot(pos: Vec3, type: HotspotType, rawBuff: String = type.displayName) : Boolean {
         val buffName = if (rawBuff.isNotBlank() && rawBuff != "Unknown") rawBuff else type.displayName
         val existing = getHotspotAt(pos)
@@ -253,6 +260,7 @@ object HotSpotEvents : RegisteredEvent {
         !isRemoved && customName?.toUnformattedString()?.contains("HOTSPOT") == true
 
     private fun markHotspotVirtual(label: ArmorStand) {
+        activeLabelIds.remove(label.id)
         val hotspot = hotspots[label.uuid] ?: return
         if (hotspot.entityId != label.id || !virtualUuids.add(label.uuid)) return
         if (hotspot.type != HotspotType.UNKNOWN) {
@@ -293,6 +301,7 @@ object HotSpotEvents : RegisteredEvent {
     }
 
     private fun trackHotspot(label: ArmorStand, world: ClientLevel) {
+        activeLabelIds.add(label.id)
         val buff = (world.getEntity(label.id + 1) as? ArmorStand)?.customName?.toUnformattedString()
             ?.takeIf { HotspotType.fromBuff(it) != HotspotType.UNKNOWN }
         val uuid = label.uuid
@@ -401,6 +410,7 @@ object HotSpotEvents : RegisteredEvent {
     }
 
     private fun clearHotspots() {
+        activeLabelIds.clear()
         virtualUuids.clear()
         if (hotspots.isEmpty()) return
         hotspots.clear()
