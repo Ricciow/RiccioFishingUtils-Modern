@@ -19,17 +19,17 @@ public class EntityRenderDispatcherMixin {
     )
     private <E extends Entity> void onShouldRender(
             E entity,
-            Frustum frustum,
-            double x,
-            double y,
-            double z,
+            Frustum culler,
+            double camX,
+            double camY,
+            double camZ,
             //? if >=26.3 {
             float partialTicks,
             //?}
             CallbackInfoReturnable<Boolean> cir
     ) {
-        boolean isVisible = frustum.isVisible(entity.getBoundingBox());
+        if (!EntityRenderEvents.INSTANCE.hasTasks()) return;
         Cancelable<Boolean> cancelWrapper = new Cancelable<>(cir, false);
-        EntityRenderEvents.INSTANCE.getRunTasks().invoke(entity, isVisible, cancelWrapper);
+        EntityRenderEvents.INSTANCE.getRunTasks().invoke(entity, culler, cancelWrapper);
     }
 }
