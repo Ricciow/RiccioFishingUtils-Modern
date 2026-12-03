@@ -1,75 +1,110 @@
 package cloud.glitchdev.rfu.gui.window
 
 import gg.essential.elementa.renderer.ElementaRenderer
+import gg.essential.universal.UGraphics
+import gg.essential.universal.UScreen
 import gg.essential.universal.render.UGpuFormat
 import gg.essential.universal.render.UGpuTexture
 import gg.essential.universal.render.UGpuTextureView
-import gg.essential.universal.UGraphics
-import gg.essential.universal.UScreen
 
 class HudMultiPassRenderer : UScreen.Renderer {
     private val elementaRenderer = ElementaRenderer()
     private var lastWidth = 0
     private var lastHeight = 0
-    private val textures = mutableListOf<UGpuTextureView>()
-    private var textureIndex = 0
+    private var hudTexture: UGpuTextureView? = null
+    private val overlayTextures = mutableListOf<UGpuTextureView>()
+    private var overlayIndex = 0
 
     fun onFrameStart() {
-        textureIndex = 0
+        overlayIndex = 0
+    }
+
+    fun hasCachedHudTexture(): Boolean = hudTexture != null
+
+    private fun ensureSize(width: Int, height: Int) {
+        if (lastWidth == width && lastHeight == height) return
+        lastWidth = width
+        lastHeight = height
+        hudTexture?.let {
+            it.texture.close()
+            it.close()
+        }
+        hudTexture = null
+        for (tv in overlayTextures) {
+            tv.texture.close()
+            tv.close()
+        }
+        overlayTextures.clear()
+        overlayIndex = 0
+    }
+
+    private fun createTextureView(width: Int, height: Int): UGpuTextureView {
+        val device = UGraphics.getDevice()
+        val texture = device.createTexture(
+            null,
+            UGpuTexture.Usage.TEXTURE_BINDING + UGpuTexture.Usage.RENDER_ATTACHMENT,
+            UGpuFormat.DEFAULT_RGBA,
+            width,
+            height,
+            1,
+        )
+        return device.createTextureView(texture, 0, 1)
     }
 
     override fun render(state: UScreen.RenderState): UGpuTextureView {
         state as HudMultiPassRenderState
 
-        val width = if (state.renderState.screenWidth > 0) state.renderState.screenWidth else 1
-        val height = if (state.renderState.screenHeight > 0) state.renderState.screenHeight else 1
+        if (state.pass == HudWindow.RenderPass.HUD) {
+            val renderState = state.renderState ?: return checkNotNull(hudTexture) { "Cached HUD texture missing" }
+            val width = if (renderState.screenWidth > 0) renderState.screenWidth else 1
+            val height = if (renderState.screenHeight > 0) renderState.screenHeight else 1
+            ensureSize(width, height)
 
-        if (lastWidth != width || lastHeight != height) {
-            lastWidth = width
-            lastHeight = height
-            for (tv in textures) {
-                tv.texture.close()
-                tv.close()
-            }
-            textures.clear()
-            textureIndex = 0
-        }
-
-        val textureView = if (textureIndex < textures.size) {
-            textures[textureIndex]
-        } else {
-            val device = UGraphics.getDevice()
-            val texture = device.createTexture(
-                null,
-                UGpuTexture.Usage.TEXTURE_BINDING + UGpuTexture.Usage.RENDER_ATTACHMENT,
-                UGpuFormat.DEFAULT_RGBA,
-                width,
-                height,
-                1,
+            val textureView = hudTexture ?: createTextureView(width, height).also { hudTexture = it }
+            elementaRenderer.renderToTexture(
+                textureView,
+                0, 0,
+                0, 0,
+                width, height,
+                renderState,
             )
-            val tv = device.createTextureView(texture, 0, 1)
-            textures.add(tv)
-            tv
+            return textureView
         }
-        textureIndex++
+
+        val renderState = checkNotNull(state.renderState) { "Non-HUD pass requires an ElementaRenderState" }
+        val width = if (renderState.screenWidth > 0) renderState.screenWidth else 1
+        val height = if (renderState.screenHeight > 0) renderState.screenHeight else 1
+        ensureSize(width, height)
+
+        val textureView = if (overlayIndex < overlayTextures.size) {
+            overlayTextures[overlayIndex]
+        } else {
+            createTextureView(width, height).also { overlayTextures.add(it) }
+        }
+        overlayIndex++
 
         elementaRenderer.renderToTexture(
             textureView,
             0, 0,
             0, 0,
             width, height,
-            state.renderState
+            renderState,
         )
 
         return textureView
     }
 
     override fun close() {
-        for (tv in textures) {
+        hudTexture?.let {
+            it.texture.close()
+            it.close()
+        }
+        hudTexture = null
+        for (tv in overlayTextures) {
             tv.texture.close()
             tv.close()
         }
-        textures.clear()
+        overlayTextures.clear()
         elementaRenderer.close()
     }
 }

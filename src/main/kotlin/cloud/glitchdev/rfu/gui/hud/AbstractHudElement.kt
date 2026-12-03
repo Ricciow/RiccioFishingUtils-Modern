@@ -404,6 +404,7 @@ abstract class AbstractHudElement(val id: String) : UIBlock() {
             this.setHidden(isHidden)
 
             onUpdateState()
+            HudWindow.markHudDirty()
         }
     }
 

@@ -25,21 +25,25 @@ object RodTimer : Feature {
                 timer = null
             }
 
-            RodTimerDisplay.rodTime = if(timer?.name?.string == "!!!") {
+            val newRodTime = if(timer?.name?.string == "!!!") {
                 0f
             } else {
                 timer?.name?.string?.toFloatOrNull() ?: -1f
             }
 
-            RodTimerDisplay.maxTime = if (RodTimerDisplay.rodTime < 0) {
+            val newMaxTime = if (newRodTime < 0) {
                 RodTimerDisplay.DEFAULT_MAX_TIME
             } else {
-                maxOf(RodTimerDisplay.maxTime, RodTimerDisplay.rodTime)
+                maxOf(RodTimerDisplay.maxTime, newRodTime)
             }
 
             isHoldingRod = mc.player?.mainHandItem?.item?.descriptionId == "item.minecraft.fishing_rod"
 
-            RodTimerDisplay.updateState()
+            if (newRodTime != RodTimerDisplay.rodTime || newMaxTime != RodTimerDisplay.maxTime) {
+                RodTimerDisplay.rodTime = newRodTime
+                RodTimerDisplay.maxTime = newMaxTime
+                RodTimerDisplay.updateState()
+            }
         }
 
         scope.registerEntityRenderEvent { entity, _, event ->

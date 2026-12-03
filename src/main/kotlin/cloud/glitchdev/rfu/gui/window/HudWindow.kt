@@ -36,6 +36,8 @@ import gg.essential.elementa.dsl.percent
 import gg.essential.elementa.dsl.pixels
 import gg.essential.elementa.dsl.toConstraint
 import cloud.glitchdev.rfu.config.categories.OtherSettings
+import cloud.glitchdev.rfu.data.other.EmojiPreferences
+import gg.essential.universal.UResolution
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import java.awt.Color
@@ -87,17 +89,69 @@ object HudWindow : BaseWindow(false) {
     var currentRenderPass: RenderPass = RenderPass.NONE
         private set
 
+    private const val HUD_CACHE_SAFETY_REFRESH_MS = 1000L
+
     private var multiPassRenderer: HudMultiPassRenderer? = null
+
+    @Volatile
+    private var hudDirty = true
+    private var lastHudRenderMs = 0L
+    private var lastHudWindowWidth = 0
+    private var lastHudWindowHeight = 0
+    private var lastHudScaleFactor = 0.0
+    private var lastEmojisEnabled = false
+    private var lastEmojiVersion = -1L
+    private var lastTextBleed = false
+    private var lastSkyOceanPatch = false
+
+    fun markHudDirty() {
+        hudDirty = true
+    }
+
+    private fun canReuseCachedHud(): Boolean {
+        if (hudDirty) return false
+        val renderer = multiPassRenderer ?: return false
+        if (!renderer.hasCachedHudTexture()) return false
+        if (UResolution.windowWidth != lastHudWindowWidth || UResolution.windowHeight != lastHudWindowHeight) return false
+        if (UResolution.scaleFactor != lastHudScaleFactor) return false
+        if (OtherSettings.emojis != lastEmojisEnabled) return false
+        if (EmojiPreferences.disabledVersion != lastEmojiVersion) return false
+        if (OtherSettings.patchElementaTextBleed != lastTextBleed) return false
+        if (OtherSettings.patchSkyOceanTextWidth != lastSkyOceanPatch) return false
+        if (System.currentTimeMillis() - lastHudRenderMs >= HUD_CACHE_SAFETY_REFRESH_MS) return false
+        return true
+    }
+
+    private fun recordHudRendered() {
+        hudDirty = false
+        lastHudRenderMs = System.currentTimeMillis()
+        lastHudWindowWidth = UResolution.windowWidth
+        lastHudWindowHeight = UResolution.windowHeight
+        lastHudScaleFactor = UResolution.scaleFactor
+        lastEmojisEnabled = OtherSettings.emojis
+        lastEmojiVersion = EmojiPreferences.disabledVersion
+        lastTextBleed = OtherSettings.patchElementaTextBleed
+        lastSkyOceanPatch = OtherSettings.patchSkyOceanTextWidth
+    }
 
     override fun uCreateRenderer(): Renderer {
         val renderer = HudMultiPassRenderer()
         multiPassRenderer = renderer
+        markHudDirty()
         return renderer
     }
 
     override fun uExtractRenderState(mouseX: Int, mouseY: Int, partialTicks: Float): RenderState {
+        val pass = currentRenderPass
+        if (pass == RenderPass.HUD && !isEditingOpen && canReuseCachedHud()) {
+            return HudMultiPassRenderState(renderState = null, pass = RenderPass.HUD)
+        }
         window.prepareFrame()
-        return HudMultiPassRenderState(window.extractRenderState())
+        val extracted = window.extractRenderState()
+        if (pass == RenderPass.HUD && !isEditingOpen) {
+            recordHudRendered()
+        }
+        return HudMultiPassRenderState(renderState = extracted, pass = pass)
     }
     fun onFrameExtractionStart() {
         multiPassRenderer?.onFrameStart()
@@ -213,6 +267,7 @@ object HudWindow : BaseWindow(false) {
         for (element in hudElements) {
             element.updateState()
         }
+        markHudDirty()
     }
 
     fun onInventoryClosed() {
@@ -225,6 +280,7 @@ object HudWindow : BaseWindow(false) {
         for (element in hudElements) {
             element.updateState()
         }
+        markHudDirty()
     }
 
     fun renderOnInventory(context: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, deltaTicks: Float) {
@@ -378,6 +434,7 @@ object HudWindow : BaseWindow(false) {
         if (::resetButton.isInitialized) resetButton.setHidden(isExportMode)
         if (::bottomControls.isInitialized) bottomControls.setHidden(!isEditingOpen)
         if (::fakeInventory.isInitialized) fakeInventory.setHidden(!isEditingOpen || currentEditTarget != EditTarget.INVENTORY)
+        markHudDirty()
     }
 
     fun showSnapLines(x: Float?, y: Float?) {
@@ -570,10 +627,12 @@ object HudWindow : BaseWindow(false) {
                 element.scale = 1f
             }
         }
+        markHudDirty()
     }
 
     internal fun unregisterHudElement(element: AbstractHudElement) {
         hudElements.remove(element)
         window.removeChild(element)
+        markHudDirty()
     }
 }
