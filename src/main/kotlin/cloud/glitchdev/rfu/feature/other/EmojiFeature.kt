@@ -18,13 +18,20 @@ import net.minecraft.util.FormattedCharSink
 import net.minecraft.util.StringDecomposer
 import net.minecraft.util.StringUtil
 import java.util.Optional
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.function.Supplier
 
 @RFUFeature
 object EmojiFeature : Feature {
+    private class VersionedMatcher(val version: Long, val matcher: EmojiMatcher)
+
+    private val rawMeasurementActive = AtomicInteger(0)
     private val rawMeasurementDepth = ThreadLocal.withInitial { 0 }
     private val colonTriggers = Emoji.COLON_TRIGGERS.mapKeys { it.key.lowercase() }
     private val otherTriggers = Emoji.CUSTOM_TRIGGERS.mapKeys { it.key.lowercase() }
+    @Volatile
+    private var matcherSnapshot: VersionedMatcher? = null
+    private val matcherLock = Any()
     private val outgoingTrigger = Emoji.MESSAGE_REPLACEMENTS.keys
         .sortedByDescending { it.length }
         .joinToString("|") { trigger ->
@@ -64,16 +71,18 @@ object EmojiFeature : Feature {
         StringUtil.trimChatMessage(message) == message && message.all { StringUtil.isAllowedChatCharacter(it.code) }
 
     @JvmStatic
-    fun isMeasuringRawText(): Boolean = rawMeasurementDepth.get() > 0
+    fun isMeasuringRawText(): Boolean = rawMeasurementActive.get() > 0 && rawMeasurementDepth.get() > 0
 
     @JvmStatic
     fun <T> measureRawText(block: Supplier<T>): T {
+        rawMeasurementActive.incrementAndGet()
         val depth = rawMeasurementDepth.get()
         rawMeasurementDepth.set(depth + 1)
         return try {
             block.get()
         } finally {
             if (depth == 0) rawMeasurementDepth.remove() else rawMeasurementDepth.set(depth)
+            rawMeasurementActive.decrementAndGet()
         }
     }
 
@@ -111,56 +120,34 @@ object EmojiFeature : Feature {
         return null
     }
 
-    private fun hasPossibleEmoji(text: String): Boolean = text.contains(':') ||
-        otherTriggers.keys.any { text.contains(it, ignoreCase = true) }
+    private fun currentMatcher(): EmojiMatcher {
+        val version = EmojiPreferences.disabledVersion
+        val current = matcherSnapshot
+        if (current != null && current.version == version) return current.matcher
+        return synchronized(matcherLock) {
+            val latestVersion = EmojiPreferences.disabledVersion
+            val latest = matcherSnapshot
+            if (latest != null && latest.version == latestVersion) {
+                latest.matcher
+            } else {
+                val rebuilt = EmojiMatcher.build(colonTriggers, otherTriggers, EmojiPreferences::isEnabled)
+                matcherSnapshot = VersionedMatcher(latestVersion, rebuilt)
+                rebuilt
+            }
+        }
+    }
 
     @JvmStatic
-    fun hasEmojis(text: String): Boolean = findEmojiMatches(text).isNotEmpty()
+    fun hasEmojis(text: String): Boolean {
+        if (!OtherSettings.emojis || isMeasuringRawText()) return false
+        return currentMatcher().hasMatches(text)
+    }
 
     data class EmojiMatch(val start: Int, val end: Int, val emoji: EmojiData)
 
     fun findEmojiMatches(text: String): List<EmojiMatch> {
-        if (!OtherSettings.emojis || isMeasuringRawText() || !hasPossibleEmoji(text)) return emptyList()
-        val matches = mutableListOf<EmojiMatch>()
-        var searchIndex = 0
-        while (searchIndex < text.length) {
-            val start = text.indexOf(':', searchIndex)
-            if (start == -1) break
-            val end = text.indexOf(':', start + 1)
-            if (end == -1) break
-            val trigger = text.substring(start, end + 1).lowercase()
-            val emoji = colonTriggers[trigger]?.takeIf(EmojiPreferences::isEnabled)
-            if (emoji != null) matches.add(EmojiMatch(start, end + 1, emoji))
-            searchIndex = if (emoji != null) end + 1 else start + 1
-        }
-        for ((trigger, emoji) in otherTriggers) {
-            if (!EmojiPreferences.isEnabled(emoji)) continue
-            val wordOnly = trigger.all { it.isLetterOrDigit() }
-            val messageShortcut = emoji.messageReplacement != null && !trigger.equals(emoji.messageReplacement, ignoreCase = true)
-            var index = text.indexOf(trigger, ignoreCase = true)
-            while (index != -1) {
-                val end = index + trigger.length
-                val bounded = when {
-                    messageShortcut -> (index == 0 || text[index - 1].isWhitespace()) &&
-                        (end == text.length || text[end].isWhitespace())
-                    wordOnly -> (index == 0 || !text[index - 1].isLetterOrDigit() || (index >= 2 && text[index - 2] == '§')) &&
-                        (end == text.length || !text[end].isLetterOrDigit())
-                    else -> true
-                }
-                val replacement = emoji.textReplacement.orEmpty()
-                val triggerOffset = replacement.indexOf(trigger, ignoreCase = true)
-                val alreadyExpanded = triggerOffset >= 0 && text.regionMatches(
-                    index - triggerOffset, replacement, 0, replacement.length, ignoreCase = true
-                )
-                if (bounded && !alreadyExpanded) matches.add(EmojiMatch(index, end, emoji))
-                index = text.indexOf(trigger, end, ignoreCase = true)
-            }
-        }
-        matches.sortBy { it.start }
-        var lastEnd = 0
-        return matches.filter { match ->
-            (match.start >= lastEnd).also { if (it) lastEnd = match.end }
-        }
+        if (!OtherSettings.emojis || isMeasuringRawText()) return emptyList()
+        return currentMatcher().findMatches(text)
     }
 
     internal data class StyledChar(val start: Int, val end: Int, val style: Style, val codepoint: Int)

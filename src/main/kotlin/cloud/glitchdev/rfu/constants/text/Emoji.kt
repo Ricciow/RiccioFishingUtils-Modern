@@ -20,7 +20,7 @@ data class EmojiData(
     val id: String = aliases.firstOrNull() ?: "",
     val subcategory: String? = null,
 ) {
-    val primaryAlias: String get() = aliases.firstOrNull() ?: id
+    val primaryAlias: String = aliases.firstOrNull() ?: id
     val text: String get() = textReplacement ?: messageReplacement ?: ":$primaryAlias:"
     val displayName: String get() = Emoji.formatDisplayName(aliases.maxByOrNull { it.length } ?: id)
     val triggers: List<String> get() = aliases.map { ":$it:" } + customTriggers
