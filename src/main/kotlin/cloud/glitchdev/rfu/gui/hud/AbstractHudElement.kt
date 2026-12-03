@@ -136,13 +136,13 @@ abstract class AbstractHudElement(val id: String) : UIBlock() {
                 val shiftDown = UKeyboard.isShiftKeyDown()
                 val ctrlDown = UKeyboard.isCtrlKeyDown()
 
-                var supression = when {
+                val suppression = when {
                     shiftDown && ctrlDown -> 1000
                     shiftDown || ctrlDown -> 100
                     else -> 10
                 }
 
-                val effect = event.scrollY.toFloat() / supression
+                val effect = event.scrollY.toFloat() / suppression
 
                 scale = round(max(0.3f, scale + effect) * 1000) / 1000
 
