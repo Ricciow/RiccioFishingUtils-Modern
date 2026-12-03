@@ -381,12 +381,22 @@ object HudWindow : BaseWindow(false) {
     }
 
     fun showSnapLines(x: Float?, y: Float?) {
-        vSnapLine.constrain {
-            this.x = (if (x != null) x - 0.5f else -1000f).pixels()
+        if (::vSnapLine.isInitialized) {
+            if (x != null) {
+                vSnapLine.constrain { this.x = (x - 0.5f).pixels() }
+                vSnapLine.setHidden(false)
+            } else {
+                vSnapLine.setHidden(true)
+            }
         }
 
-        hSnapLine.constrain {
-            this.y = (if (y != null) y -  0.5f else -1000f).pixels()
+        if (::hSnapLine.isInitialized) {
+            if (y != null) {
+                hSnapLine.constrain { this.y = (y - 0.5f).pixels() }
+                hSnapLine.setHidden(false)
+            } else {
+                hSnapLine.setHidden(true)
+            }
         }
     }
 
@@ -510,22 +520,25 @@ object HudWindow : BaseWindow(false) {
         hSnapLine.isFloating = true
 
         // Create dots for lines
-        repeat(100) {
+        repeat(100) { index ->
+            val offset = index * 10f
             UIBlock(Color.WHITE).constrain {
                 x = CenterConstraint()
-                y = SiblingConstraint(5f)
+                y = offset.pixels()
                 width = 1.pixels()
                 height = 5.pixels()
             } childOf vSnapLine
 
             UIBlock(Color.WHITE).constrain {
-                x = SiblingConstraint(5f)
+                x = offset.pixels()
                 y = CenterConstraint()
                 width = 5.pixels()
                 height = 1.pixels()
             } childOf hSnapLine
         }
 
+        vSnapLine.hide(instantly = true)
+        hSnapLine.hide(instantly = true)
         background.hide()
     }
 
