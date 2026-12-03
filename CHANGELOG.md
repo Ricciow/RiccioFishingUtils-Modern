@@ -6,6 +6,7 @@
 
 ### Fixes
 - Fixed !sch and !xph ignoring partial player names.
+- Fixed Elementa text bleed patch using atlas padding instead of per-text textures, improving HUD rendering performance.
 
 ### Backend
 - Optimized emoji matching and rendering to significantly reduce CPU usage and allocations.
