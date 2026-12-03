@@ -27,6 +27,7 @@ public abstract class EditBoxMixin {
 
     @Inject(method = "applyFormat", at = @At("RETURN"), cancellable = true)
     private void rfu$replaceEmojisInEditBox(String text, int offset, CallbackInfoReturnable<FormattedCharSequence> cir) {
+        if (!EmojiFeature.hasEmojis(text)) return;
         FormattedCharSequence original = cir.getReturnValue();
         FormattedCharSequence replaced = EmojiFeature.replaceEmojisInCharSequence(original);
         if (replaced != null && replaced != original) {

@@ -14,8 +14,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class FontMixin {
     @Inject(method = "prepareText(Ljava/lang/String;FFIZI)Lnet/minecraft/client/gui/Font$PreparedText;", at = @At("HEAD"), cancellable = true)
     private void rfu$prepareSpriteText(String text, float x, float y, int originalColor, boolean drawShadow, int backgroundColor, CallbackInfoReturnable<Font.PreparedText> cir) {
-        if (EmojiFeature.hasEmojis(text)) {
-            FormattedCharSequence sequence = Language.getInstance().getVisualOrder(FormattedText.of(text));
+        FormattedText replaced = EmojiFeature.replaceEmojisInStringAsText(text);
+        if (replaced != null) {
+            FormattedCharSequence sequence = Language.getInstance().getVisualOrder(replaced);
             cir.setReturnValue(((Font) (Object) this).prepareText(sequence, x, y, originalColor, drawShadow, false, backgroundColor));
         }
     }
