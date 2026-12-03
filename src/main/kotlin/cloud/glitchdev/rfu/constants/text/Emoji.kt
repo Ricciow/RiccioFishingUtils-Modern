@@ -21,20 +21,36 @@ data class EmojiData(
     val subcategory: String? = null,
 ) {
     val primaryAlias: String = aliases.firstOrNull() ?: id
-    val text: String get() = textReplacement ?: messageReplacement ?: ":$primaryAlias:"
+    val text: String = textReplacement ?: messageReplacement ?: ":$primaryAlias:"
     val displayName: String get() = Emoji.formatDisplayName(aliases.maxByOrNull { it.length } ?: id)
     val triggers: List<String> get() = aliases.map { ":$it:" } + customTriggers
     val font: FontDescription.AtlasSprite? = sprite?.let {
         FontDescription.AtlasSprite(Identifier.withDefaultNamespace("gui"), Identifier.fromNamespaceAndPath("rfu", "emoji/$it"))
     }
+    private val baseSpriteStyle: Style? = font?.let {
+        Style.EMPTY.withFont(it).withColor(ChatFormatting.WHITE)
+            .withShadowColor(0).withBold(false).withItalic(false).withObfuscated(false)
+            .withUnderlined(false).withStrikethrough(false)
+    }
+    private val componentStyle: Style? = baseSpriteStyle?.withFont(null)
 
-    fun spriteStyle(style: Style): Style = style.withFont(font).withColor(ChatFormatting.WHITE)
-        .withShadowColor(0).withBold(false).withItalic(false).withObfuscated(false)
-        .withUnderlined(false).withStrikethrough(false)
+    fun spriteStyle(style: Style): Style {
+        val base = baseSpriteStyle ?: return style.withFont(null).withColor(ChatFormatting.WHITE)
+            .withShadowColor(0).withBold(false).withItalic(false).withObfuscated(false)
+            .withUnderlined(false).withStrikethrough(false)
+        if (style === Style.EMPTY || (style.clickEvent == null && style.hoverEvent == null && style.insertion == null)) {
+            return base
+        }
+        var result = base
+        style.clickEvent?.let { result = result.withClickEvent(it) }
+        style.hoverEvent?.let { result = result.withHoverEvent(it) }
+        style.insertion?.let { result = result.withInsertion(it) }
+        return result
+    }
 
     fun component(): MutableComponent = font?.let {
         Component.`object`(AtlasSprite(it.atlasId(), it.spriteId()), Component.literal(text))
-            .setStyle(spriteStyle(Style.EMPTY).withFont(null))
+            .setStyle(componentStyle ?: spriteStyle(Style.EMPTY).withFont(null))
     } ?: Component.literal(text)
 }
 
