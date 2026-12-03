@@ -28,7 +28,7 @@ object SchCommand : AbstractPartyCommand(
         if (args.isNotEmpty()) {
             val targetUser = args[0]
             val myUsername = User.getUsername()
-            if (!targetUser.equals(myUsername, ignoreCase = true)) {
+            if (!myUsername.contains(targetUser, ignoreCase = true)) {
                 return
             }
         }
