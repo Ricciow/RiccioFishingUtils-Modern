@@ -32,11 +32,11 @@ import kotlin.time.TimeSource
 @RFUFeature
 object CakeExpiredAlert : Feature {
     val CAKE_EATEN_REGEX = """(?:Big )?Yum! You (?:gain|refresh) \+\d+. (.+) for 48 hours!""".toRegex()
-    val CENTURY_CAKES_REGEX = """Century Cakes:\s*(\d+[hms])\s*\((\d+)/(\d+)\)""".toRegex()
+    val CENTURY_CAKES_REGEX = """Century Cakes:\s*(\d+[dhms])\s*\((\d+)/(\d+)\)""".toRegex()
     private val CENTURY_CAKES_INACTIVE_REGEX = """Century Cakes:\s*INACTIVE\b""".toRegex()
     private val INACTIVE_GRACE_PERIOD = 5.seconds
     private var inactiveSince: TimeMark? = null
-    private val lastOutdated : HashSet<CakesEntry.Cake> = hashSetOf()
+    private val lastOutdated: HashSet<String> = hashSetOf()
 
     override fun onInitialize(scope: EventScope) {
         val cakes = OtherManager.getField("cakes") {
@@ -58,9 +58,12 @@ object CakeExpiredAlert : Feature {
         scope.registerTickEvent(interval = 300) {
             if(!OtherSettings.outdatedCake) return@registerTickEvent
             if(!World.isInSkyblock) return@registerTickEvent
-            val outdated = cakes.getOutdatedCakes().toHashSet()
+            if (cakes.finalizePendingCycle()) {
+                OtherManager.file.save()
+            }
+            val outdated = cakes.getOutdatedCakes()
 
-            val newOutDated = outdated.minus(lastOutdated)
+            val newOutDated = outdated.filter { it.name !in lastOutdated }
             if(newOutDated.isNotEmpty()) {
                 val hoverText = buildHoverText(newOutDated)
                 val message = TextUtils.rfuLiteral("${newOutDated.size} ${TextColor.GOLD}of your cakes just expired!", TextColor.YELLOW)
@@ -73,12 +76,15 @@ object CakeExpiredAlert : Feature {
             }
 
             lastOutdated.clear()
-            lastOutdated.addAll(outdated)
+            lastOutdated.addAll(outdated.map { it.name })
         }
 
         scope.registerTickEvent(interval = 6000) {
             if(!OtherSettings.outdatedCake) return@registerTickEvent
             if(!World.isInSkyblock) return@registerTickEvent
+            if (cakes.finalizePendingCycle()) {
+                OtherManager.file.save()
+            }
             val outdated = cakes.getOutdatedCakes()
 
             if(outdated.isNotEmpty()) {
@@ -114,9 +120,9 @@ object CakeExpiredAlert : Feature {
             val remaining = Duration.parseOrNull(match.groupValues[1]) ?: continue
             val current = match.groupValues[2].toIntOrNull()
             val total = match.groupValues[3].toIntOrNull()
-            if (current != null && total != null && total > 0 && current == total && cakes.refreshOutdatedCakes(remaining)) {
+            if (current != null && total != null && cakes.syncWithTablist(current, total, remaining)) {
                 OtherManager.file.save()
-                lastOutdated.clear()
+                lastOutdated.retainAll(cakes.getOutdatedCakes().mapTo(hashSetOf()) { it.name })
                 break
             }
         }
@@ -146,6 +152,8 @@ object CakeExpiredAlert : Feature {
             } as? CakesEntry ?: CakesEntry()
 
             cakes.clearCakeList()
+            lastOutdated.clear()
+            OtherManager.file.save()
 
             context.source.sendFeedback(TextUtils.rfuLiteral("Successfully cleared cake list.", TextColor.LIGHT_GREEN))
 
