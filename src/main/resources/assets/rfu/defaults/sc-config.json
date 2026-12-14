@@ -68,7 +68,7 @@
       "plural": "Sea Walkers",
       "article": "a",
       "special": false,
-      "style": "§2",
+      "style": "§7",
       "catchMessage": "You caught a Sea Walker.",
       "liquidType": "WATER",
       "category": "HUB",
@@ -177,7 +177,8 @@
       "lsRangeEnabled": true,
       "bossbar": true,
       "rareSCAlert": true,
-      "scDisplayColor": "§9"
+      "scDisplayColor": "§9",
+      "invulnerabilityTimer": false
     },
     "Poisoned Water Worm": {
       "name": "Poisoned Water Worm",
@@ -289,7 +290,8 @@
       "lsRangeEnabled": true,
       "bossbar": true,
       "rareSCAlert": true,
-      "scDisplayColor": "§9"
+      "scDisplayColor": "§9",
+      "invulnerabilityTimer": false
     },
     "Blue Ringed Octopus": {
       "name": "Blue Ringed Octopus",
