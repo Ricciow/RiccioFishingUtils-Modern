@@ -22,7 +22,13 @@ enum class Bait(val displayName: String) {
     FROZEN("Frozen Bait"),
     HOTSPOT("Hotspot Bait"),
     TREASURE("Treasure Bait"),
-    WOODEN("Wooden Bait");
+    WOODEN("Wooden Bait"),
+    COMMON("Common Bait"),
+    UNCOMMON("Uncommon Bait"),
+    RARE("Rare Bait"),
+    EPIC("Epic Bait"),
+    LEGENDARY("Legendary Bait"),
+    MYTHIC("Mythic Bait");
 
     companion object {
         fun fromName(name: String): Bait? {

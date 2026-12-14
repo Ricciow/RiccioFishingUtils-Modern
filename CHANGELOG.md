@@ -8,6 +8,7 @@
 - Fixed !sch and !xph ignoring partial player names.
 - Fixed Elementa text bleed patch using atlas padding instead of per-text textures, improving HUD rendering performance.
 - Major performance fixes basically, some more on Hud, Item Count, Rendering, Emojis, reducing CPU usage by up to ~90%.
+- Added the new fishing baits
 
 ### Backend
 - Optimized emoji matching and rendering to significantly reduce CPU usage and allocations.
