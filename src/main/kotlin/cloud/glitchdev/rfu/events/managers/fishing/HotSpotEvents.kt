@@ -28,6 +28,7 @@ import cloud.glitchdev.rfu.utils.World
 import cloud.glitchdev.rfu.utils.dsl.isUser
 import cloud.glitchdev.rfu.utils.dsl.toExactRegex
 import gg.essential.universal.utils.toUnformattedString
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
@@ -52,7 +53,7 @@ import net.minecraft.world.phys.Vec3
 object HotSpotEvents : RegisteredEvent {
     private val hotspots = ConcurrentHashMap<UUID, Hotspot>()
     private val virtualUuids = mutableSetOf<UUID>()
-    private val activeLabels = ConcurrentHashMap<Int, UUID>()
+    private val activeLabels = Int2ObjectOpenHashMap<Hotspot>()
 
     private data class HotspotParticle(
         val pos: Vec3,
@@ -205,11 +206,14 @@ object HotSpotEvents : RegisteredEvent {
 
     fun getAllHotspots(): Collection<Hotspot> = hotspots.values
 
+    fun hasActiveLabels(): Boolean = !activeLabels.isEmpty()
+
     fun getHotspotForTextEntity(entity: Entity): Hotspot? {
-        if (entity !is ArmorStand || entity.isRemoved) return null
+        if (activeLabels.isEmpty() || entity !is ArmorStand || entity.isRemoved) return null
+        val id = entity.id
+        val hotspot = activeLabels.get(id) ?: activeLabels.get(id - 1) ?: return null
         if (entity.level() !== RiccioFishingUtils.mc.level) return null
-        val uuid = activeLabels[entity.id] ?: activeLabels[entity.id - 1] ?: return null
-        return hotspots[uuid]
+        return hotspot
     }
 
     fun addExternalHotspot(pos: Vec3, type: HotspotType, rawBuff: String = type.displayName) : Boolean {
@@ -303,12 +307,12 @@ object HotSpotEvents : RegisteredEvent {
     }
 
     private fun trackHotspot(label: ArmorStand, world: ClientLevel) {
-        activeLabels[label.id] = label.uuid
         val buff = (world.getEntity(label.id + 1) as? ArmorStand)?.customName?.toUnformattedString()
             ?.takeIf { HotspotType.fromBuff(it) != HotspotType.UNKNOWN }
         val uuid = label.uuid
         val existing = hotspots[uuid]
         if (existing != null) {
+            activeLabels.put(label.id, existing)
             virtualUuids.remove(uuid)
             existing.rangeEntryTime = null
             if (buff != null) {
@@ -335,6 +339,7 @@ object HotSpotEvents : RegisteredEvent {
         val hotspot = Hotspot(uuid, pos, buff.orEmpty(), liquid = liquid, entityId = label.id)
         hotspot.isNotified = true
         hotspots[uuid] = hotspot
+        activeLabels.put(label.id, hotspot)
         if (buff != null) {
             HotspotCache.updateBuff(blockPos, liquid, buff, hotspot.island)
         }
