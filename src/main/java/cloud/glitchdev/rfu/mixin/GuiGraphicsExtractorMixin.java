@@ -37,26 +37,30 @@ public abstract class GuiGraphicsExtractorMixin {
     @Shadow @Final private TextureAtlas guiSprites;
 
     @Inject(
+        //? if >=26.4 {
+        method = "<init>(Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/renderer/state/gui/GuiRenderState;II)V",
+        //?} else {
+        /*
         method = "<init>(Lnet/minecraft/client/Minecraft;Lorg/joml/Matrix3x2fStack;Lnet/minecraft/client/renderer/state/gui/GuiRenderState;II)V",
+        *///?}
         at = @At("RETURN")
     )
     private void rfu$onInit(CallbackInfo ci) {
         HudWindow.INSTANCE.onFrameExtractionStart();
     }
 
+    //~ if >=26.4 'countText' -> 'overrideItemCount' {
     @ModifyVariable(
         method = "itemDecorations(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;IILjava/lang/String;)V",
         at = @At("HEAD"),
-        name = "countText",
+        name = "overrideItemCount",
         argsOnly = true
     )
-    private String rfu$modifyItemCountText(String countText, Font font, ItemStack itemStack) {
+    private String rfu$modifyItemCountText(String overrideItemCount, Font font, ItemStack itemStack) {
         String customCount = ItemCountUtils.getCustomCountText(itemStack);
-        if (customCount != null) {
-            return customCount;
-        }
-        return countText;
+        return customCount != null ? customCount : overrideItemCount;
     }
+    //~}
 
     @ModifyVariable(method = "tooltip", at = @At("HEAD"), name = "style", argsOnly = true)
     private Identifier rfu$modifyStyle(Identifier style) {
@@ -203,9 +207,11 @@ public abstract class GuiGraphicsExtractorMixin {
             int yo,
             ClientTooltipPositioner positioner,
             @Nullable Identifier style,
-            //? if >=26.3 {
-            boolean extraSpaceAfterFirstLine,
-            //?}
+            //? if >=26.4 {
+            int linesBeforeExtraSpace,
+            //?} elif >=26.3 {
+            /*boolean extraSpaceAfterFirstLine,
+            *///?}
             CallbackInfo ci
     ) {
         if (rfu$isCustomScaleActive()) {

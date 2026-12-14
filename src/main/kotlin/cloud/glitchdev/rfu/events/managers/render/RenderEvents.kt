@@ -4,8 +4,13 @@ import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.events.AbstractEventManager
 import cloud.glitchdev.rfu.events.EventManager
 import cloud.glitchdev.rfu.events.RegisteredEvent
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
+
+//? if >=26.4 {
+typealias LevelRenderContext = net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext
+//?} else {
+/*typealias LevelRenderContext = net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
+*///?}
 
 @EventManager
 object RenderEvents : AbstractEventManager<(LevelRenderContext) -> Unit, RenderEvents.RenderEvent>(), RegisteredEvent {

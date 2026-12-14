@@ -52,9 +52,7 @@ object AchievementWindow : BaseWindow() {
 
     override fun initializeWindow(scope: EventScope) {
         scope.registerTickEvent {
-            //~ if >=26.2 'screen' -> 'gui.screen()' {
             if (needsRefresh && RiccioFishingUtils.mc.gui.screen() == this) {
-            //~}
                 refreshAchievements()
                 needsRefresh = false
             }

@@ -168,19 +168,13 @@ object HudWindow : BaseWindow(false) {
             isInteractingWithHud = false
             isExportMode = false
             stopEditing()
-            //~ if >=26.2 'mc.screen' -> 'mc.gui.screen()' {
             val isCurrentScreen = mc.gui.screen() === this
-            //~}
             if (wasEditing && isCurrentScreen) {
-                //~ if >=26.2 'setScreen' -> 'gui.setScreen' {
                 mc.gui.setScreen(null)
-                //~}
             }
         }
         hudLoaded = true
-        //~ if >=26.2 'mc.screen' -> 'mc.gui.screen()' {
         currentContainerScreen = mc.gui.screen() as? AbstractContainerScreen<*>
-        //~}
         scope.registerKeybind {
             key = { RFUSettings.moveHudKeybind }
             context = KeyContext.IN_GAME
@@ -198,7 +192,9 @@ object HudWindow : BaseWindow(false) {
             if (!isEditingOpen) {
                 currentRenderPass = RenderPass.HUD
                 try {
-                    extractRenderState(context, 0, 0, ticks)
+                    //~ if >=26.4 'extractRenderState(context, 0, 0, ticks)' -> 'context.extractWithoutMouse { extractRenderState(context) }' {
+                    context.extractWithoutMouse { extractRenderState(context) }
+                    //~}
                 } finally {
                     currentRenderPass = RenderPass.NONE
                 }
@@ -286,7 +282,9 @@ object HudWindow : BaseWindow(false) {
         if (!hudLoaded || isEditingOpen) return
         currentRenderPass = RenderPass.INVENTORY
         try {
-            extractRenderState(context, mouseX, mouseY, deltaTicks)
+            //~ if >=26.4 'extractRenderState(context, mouseX, mouseY, deltaTicks)' -> 'extractRenderState(context)' {
+            extractRenderState(context)
+            //~}
         } finally {
             currentRenderPass = RenderPass.NONE
         }

@@ -54,9 +54,7 @@ open class Category(id: String) : CategoryKt(id) {
     }
 
     fun reloadScreen() {
-        //~ if >=26.2 'mc.screen' -> 'mc.gui.screen()' {
         val screen = mc.gui.screen() as? ConfigScreenInvoker
-        //~}
         screen?.`rfu$ReloadAndScroll`()
     }
 
@@ -72,9 +70,7 @@ open class Category(id: String) : CategoryKt(id) {
             text = "Preview"
             onClick {
                 mc.schedule {
-                    //~ if >=26.2 'setScreen' -> 'gui.setScreen' {
                     mc.gui.setScreen(null)
-                    //~}
                     previewAction()
                 }
             }

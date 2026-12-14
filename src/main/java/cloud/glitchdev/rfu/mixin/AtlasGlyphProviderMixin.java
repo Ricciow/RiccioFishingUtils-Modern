@@ -41,7 +41,9 @@ public class AtlasGlyphProviderMixin {
         int advance = Math.round(rfu$opaqueWidth(contents) * width / contents.width()) + 1;
         float top = 7f - emoji.getAscent();
         return original.call(new BakedSheetGlyph(
-            GlyphInfo.simple(advance), this.renderTypes, this.atlas.getTextureView(),
+            //~ if >=26.4 'atlas.getTextureView()' -> 'atlas.getTexture().textureView()' {
+            GlyphInfo.simple(advance), this.renderTypes, this.atlas.getTexture().textureView(),
+            //~}
             sprite.getU0(), sprite.getU1(), sprite.getV0(), sprite.getV1(),
             0f, width, top, top + height
         ));

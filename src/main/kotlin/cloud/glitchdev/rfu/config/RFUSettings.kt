@@ -25,7 +25,6 @@ import com.teamresourceful.resourcefulconfig.api.types.options.TranslatableValue
 import com.teamresourceful.resourcefulconfigkt.api.ConfigKt
 import cloud.glitchdev.rfu.utils.PlatformUtils
 
-//~ if >=26.2 'setScreen' -> 'gui.setScreen' {
 object RFUSettings : ConfigKt("rfu/settings") {
     override val name: TranslatableValue
         get() = Literal("RiccioFishingUtils - v$RFU_VERSION")
@@ -181,4 +180,3 @@ object RFUSettings : ConfigKt("rfu/settings") {
         condition = { false }
     }
 }
-//~}

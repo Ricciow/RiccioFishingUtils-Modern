@@ -15,7 +15,7 @@ fun getProp(p: Project, name: String): String {
     return p.property(name).toString()
 }
 
-stonecutter active "26.3"
+stonecutter active "26.4"
 
 stonecutter parameters {
     swaps["mod_version"] = "\"" + getProp(project, "mod.version") + "\";"

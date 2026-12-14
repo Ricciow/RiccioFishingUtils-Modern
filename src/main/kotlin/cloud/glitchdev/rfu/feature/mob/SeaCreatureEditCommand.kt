@@ -14,9 +14,7 @@ object SeaCreatureEditCommand : AbstractCommand("rfuscedit") {
     override fun build(builder: LiteralArgumentBuilder<FabricClientCommandSource>) {
         builder.executes {
             mc.schedule {
-                //~ if >=26.2 'setScreen' -> 'gui.setScreen' {
                 mc.gui.setScreen(SeaCreatureEditWindow(null))
-                //~}
             }
             1
         }

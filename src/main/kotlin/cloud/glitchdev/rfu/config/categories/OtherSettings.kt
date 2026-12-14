@@ -176,12 +176,8 @@ object OtherSettings : Category("Other") {
     init {
         customButton(
             {
-                //~ if >=26.2 'screen' -> 'gui.screen()' {
                 val editor = EmojiEditWindow(mc.gui.screen())
-                //~}
-                //~ if >=26.2 'setScreen' -> 'gui.setScreen' {
                 mc.gui.setScreen(editor)
-                //~}
             },
             "Edit Emojis",
             "Choose which emojis are enabled and which shortcuts are replaced when sent.",

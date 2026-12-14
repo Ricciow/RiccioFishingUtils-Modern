@@ -12,39 +12,24 @@ devauth_version = "1.2.2"
 
 #Essential
 elementa_version = "787"
-universalcraft_version = "551"
+universalcraft_version = "555"
 
-#Fabric Language Kotlin
-fabric_language_kotlin = "1.14.2+kotlin.2.4.21"
-modrinth.kotlin_version = "1.14.2+kotlin.2.4.21"
-
-["26.1"]
-#Fabric
-deps.fabric_api = "0.155.3+26.1.2"
-modrinth.fapi_version = "0.155.3+26.1.2"
-#Minecraft
-mod.mc_dep = ">=26.1 <26.2"
-#Essential
-universalcraft_mc_version = "26.1"
-#ResourcefulConfig
-resourceful_mc_version = "26.1"
-resourceful_version = "4.0.1"
+#ResourcefulConfigKt
 resourcefulkt_mc_version = "26.1"
 resourcefulkt_version = "4.0.0"
+
 #Hypixel Mod API
 hypixel_mod_api_version = "1.0.3"
 modrinth.hypixel_version = "1.0.3+build.1+mc26.1"
 
-["26.1.1"]
-stonecutter.redirect = "26.1"
-
-["26.1.2"]
-stonecutter.redirect = "26.1"
+#Fabric Language Kotlin
+fabric_language_kotlin = "1.14.4+kotlin.2.5.0"
+modrinth.kotlin_version = "1.14.4+kotlin.2.5.0"
 
 ["26.2"]
 #Fabric
-deps.fabric_api = "0.161.0+26.2"
-modrinth.fapi_version = "0.161.0+26.2"
+deps.fabric_api = "0.161.2+26.2"
+modrinth.fapi_version = "0.161.2+26.2"
 #Minecraft
 mod.mc_dep = ">=26.2 <26.3"
 #Essential
@@ -52,16 +37,11 @@ universalcraft_mc_version = "26.2"
 #ResourcefulConfig
 resourceful_mc_version = "26.2"
 resourceful_version = "5.0.1"
-resourcefulkt_mc_version = "26.1"
-resourcefulkt_version = "4.0.0"
-#Hypixel Mod API
-hypixel_mod_api_version = "1.0.3"
-modrinth.hypixel_version = "1.0.3+build.1+mc26.1"
 
 ["26.3"]
 #Fabric
-deps.fabric_api = "0.166.2+26.3"
-modrinth.fapi_version = "0.166.2+26.3"
+deps.fabric_api = "0.169.4+26.3"
+modrinth.fapi_version = "0.169.4+26.3"
 #Minecraft
 mod.mc_dep = ">=26.3 <26.4"
 #Essential
@@ -69,8 +49,15 @@ universalcraft_mc_version = "26.3"
 #ResourcefulConfig
 resourceful_mc_version = "26.3"
 resourceful_version = "6.0.2"
-resourcefulkt_mc_version = "26.1"
-resourcefulkt_version = "4.0.0"
-#Hypixel Mod API
-hypixel_mod_api_version = "1.0.3"
-modrinth.hypixel_version = "1.0.3+build.1+mc26.1"
+
+["26.4"]
+#Fabric
+deps.fabric_api = "0.169.4+26.4"
+modrinth.fapi_version = "0.169.4+26.4"
+#Minecraft
+mod.mc_dep = ">=26.4 <26.5"
+#Essential
+universalcraft_mc_version = "26.4"
+#ResourcefulConfig
+resourceful_mc_version = "26.4"
+resourceful_version = "7.0.0"

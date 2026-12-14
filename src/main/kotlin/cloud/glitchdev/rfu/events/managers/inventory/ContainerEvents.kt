@@ -10,9 +10,7 @@ import net.minecraft.world.item.ItemStack
 object ContainerEvents : AbstractEventManager<(containerId: Int, itens: List<ItemStack>) -> Unit, ContainerEvents.ContainerOpenEvent>() {
     override val runTasks: (Int, List<ItemStack>) -> Unit = { containerId, itens ->
         safeExecution {
-            //~ if >=26.2 'mc.screen' -> 'mc.gui.screen()' {
             val containerName = mc.gui.screen()?.title?.toUnformattedString() ?: ""
-            //~}
             tasks.forEach { event -> event.userCallback(containerName, containerId, itens) }
         }
     }

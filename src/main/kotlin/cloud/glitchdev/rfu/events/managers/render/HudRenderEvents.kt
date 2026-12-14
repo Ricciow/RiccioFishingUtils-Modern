@@ -24,8 +24,13 @@ object HudRenderEvents : AbstractEventManager<(GuiGraphicsExtractor, Float) -> U
             HudElementRegistry.attachElementBefore(
                 VanillaHudElements.CHAT,
                 HUD_ID
-            ) { context, tick ->
+            //? if >=26.4 {
+            ) { context ->
+                runTasks(context, context.partialTicks())
+            //?} else {
+            /*) { context, tick ->
                 runTasks(context, tick.getGameTimeDeltaPartialTick(true))
+            *///?}
             }
         } catch (e: IllegalArgumentException) {
             RFULogger.error("HUD layer with identifier $HUD_ID already exists or failed to register", e)

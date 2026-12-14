@@ -68,9 +68,7 @@ open class TitleSettings(
                 onClick {
                     mc.schedule {
                         settings.save()
-                        //~ if >=26.2 'setScreen' -> 'gui.setScreen' {
                         mc.gui.setScreen(null)
-                        //~}
                         show(*values.toTypedArray())
                     }
                 }
@@ -82,12 +80,10 @@ open class TitleSettings(
         ObservableEntry(boolean(value, builder)) { _, _ -> reloadScreen() }
 
     protected open fun reloadScreen() {
-        //~ if >=26.2 'mc.screen' -> 'mc.gui.screen()' {
         val screen = mc.gui.screen() as? ConfigScreenInvoker ?: return
         mc.schedule {
             if (mc.gui.screen() === screen) screen.`rfu$ReloadAndScroll`()
         }
-        //~}
     }
 
     fun show(vararg values: Pair<String, Any>, condition: () -> Boolean = { true }) {

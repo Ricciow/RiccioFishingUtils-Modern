@@ -187,7 +187,9 @@ class RFUWrappedText(
             val lines = EmojiFeature.measureRawText { splitter.splitLines(formatted, width, Style.EMPTY) }
             var charIndex = 0
             return lines.map { line ->
-                val lineText = line.string
+                //~ if >=26.4 'line.string' -> 'line.getString(Int.MAX_VALUE)' {
+                val lineText = line.getString(Int.MAX_VALUE)
+                //~}
                 val count = lineText.codePointCount(0, lineText.length)
                 val start = charIndex
                 charIndex += count

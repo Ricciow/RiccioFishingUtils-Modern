@@ -331,9 +331,7 @@ class EmojiEditWindow(private val parentScreen: Screen? = null) : BaseWindow(tru
         checkbox.onChange = { enabled ->
             EmojiPreferences.setEnabled(emoji, enabled)
             replacementCheckbox?.isEnabled = enabled
-            //~ if >=26.2 'gui.chat' -> 'gui.hud.chat' {
             mc.gui.hud.chat.rescaleChat()
-            //~}
         }
     }
 

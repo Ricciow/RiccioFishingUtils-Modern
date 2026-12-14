@@ -63,9 +63,7 @@ object TrophyLureAchievement : BaseAchievement() {
             }
         }
 
-        //~ if >=26.2 'mc.screen' -> 'mc.gui.screen()' {
         val screen = mc.gui.screen()
-        //~}
         if (screen != null) {
             val title = screen.title.toUnformattedString()
             val slots = mc.player?.containerMenu?.slots

@@ -44,7 +44,6 @@ import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.HoverEvent
 import net.minecraft.network.chat.Style
 import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket
-import net.minecraft.tags.FluidTags
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.decoration.ArmorStand
 import net.minecraft.world.phys.Vec3
@@ -390,7 +389,7 @@ object HotSpotEvents : RegisteredEvent {
             for (dz in -horizontal..horizontal) {
                 for (dy in HotSpotConstants.LIQUID_SEARCH_VERTICAL_MIN..HotSpotConstants.LIQUID_SEARCH_VERTICAL_MAX) {
                     val blockPos = BlockPos.containing(pos.x + dx, pos.y + dy, pos.z + dz)
-                    if (world.getFluidState(blockPos).`is`(FluidTags.LAVA)) return LiquidTypes.LAVA
+                    if (world.getFluidState(blockPos).`is`(LiquidTypes.LAVA.fluidKey)) return LiquidTypes.LAVA
                 }
             }
         }

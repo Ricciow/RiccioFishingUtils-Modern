@@ -3,6 +3,7 @@ package cloud.glitchdev.rfu.feature.fishing
 import cloud.glitchdev.rfu.RiccioFishingUtils.mc
 import cloud.glitchdev.rfu.config.categories.HotSpotSettings
 import cloud.glitchdev.rfu.config.categories.HotSpotSettings.hotspotBorderOpacity
+import cloud.glitchdev.rfu.constants.fishing.LiquidTypes
 import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.events.managers.fishing.HotSpotEvents
 import cloud.glitchdev.rfu.events.managers.render.registerRenderEvent
@@ -13,7 +14,6 @@ import cloud.glitchdev.rfu.utils.rendering.Render3DBuilder.Companion.cylinder
 import java.awt.Color
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.core.BlockPos
-import net.minecraft.tags.FluidTags
 import net.minecraft.world.phys.Vec3
 
 @RFUFeature
@@ -28,7 +28,7 @@ object HighlightHotSpots : Feature {
             Render3D.draw(context) {
                 for (hotspot in HotSpotEvents.getAllHotspots()) {
                     val rad = if (hotspot.radius > 0) hotspot.radius else continue
-                    val surfaceY = findSurfaceY(hotspot.center, world, hotspot.liquid.isLava())
+                    val surfaceY = findSurfaceY(hotspot.center, world, hotspot.liquid)
                     val renderPos = Vec3(hotspot.center.x, surfaceY + 0.1, hotspot.center.z)
 
                     val baseBorderColor = hotspot.color.darker()
@@ -51,14 +51,14 @@ object HighlightHotSpots : Feature {
         }
     }
 
-    private fun findSurfaceY(pos: Vec3, world: ClientLevel, isLava: Boolean): Double {
-        val fluidTag = if (isLava) FluidTags.LAVA else FluidTags.WATER
+    private fun findSurfaceY(pos: Vec3, world: ClientLevel, liquid: LiquidTypes): Double {
+        val fluidKey = liquid.fluidKey
         val centerPos = BlockPos.containing(pos)
 
         for (dy in 5 downTo -10) {
             val current = centerPos.offset(0, dy, 0)
             val fluidState = world.getFluidState(current)
-            if (fluidState.`is`(fluidTag) && !world.getFluidState(current.above()).`is`(fluidTag)) {
+            if (fluidState.`is`(fluidKey) && !world.getFluidState(current.above()).`is`(fluidKey)) {
                 return current.y + fluidState.getHeight(world, current).toDouble()
             }
         }

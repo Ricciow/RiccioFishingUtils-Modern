@@ -1,8 +1,10 @@
 # v1.21.2 - Minor
 
 ### Features
+- Added support for Minecraft 26.4.
 
 ### Changes
+- Dropped support for Minecraft 26.1.x.
 
 ### Fixes
 - Fixed !sch and !xph ignoring partial player names.

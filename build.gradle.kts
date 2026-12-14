@@ -58,13 +58,12 @@ if (project.name != rootProject.name && project.name != "processor" && project.f
 }
 
 val requiredJava = when {
-    stonecutter.eval(stonecutter.current.version, ">=26.1") -> JavaVersion.VERSION_25
+    stonecutter.eval(stonecutter.current.version, ">=26.2") -> JavaVersion.VERSION_25
     else -> JavaVersion.VERSION_25
 }
 
 val awVersion = when {
     stonecutter.eval(stonecutter.current.version, ">=26.2") -> "26.2"
-    stonecutter.eval(stonecutter.current.version, ">=26.1") -> "26.1"
     else -> stonecutter.current.version
 }
 val awFileName = "rfu-$awVersion.accesswidener"

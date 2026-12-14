@@ -45,7 +45,9 @@ class UIEmoji(private val emoji: EmojiData, scale: Float = 1f) : UIComponent() {
             (x * extractor.guiScale).roundToInt(), (y * extractor.guiScale).roundToInt(),
             ((x + width) * extractor.guiScale).roundToInt(), ((y + height) * extractor.guiScale).roundToInt(),
             sprite.u0, sprite.v0, sprite.u1, sprite.v1,
-            UGraphics.getPlatformAdapter().textureView(atlas.textureView),
+            //~ if >=26.4 'atlas.textureView' -> 'atlas.texture.textureView()' {
+            UGraphics.getPlatformAdapter().textureView(atlas.texture.textureView()),
+            //~}
             SAMPLER,
             textureContentImmutable = false, premultipliedAlpha = false, color = getColor(),
         )

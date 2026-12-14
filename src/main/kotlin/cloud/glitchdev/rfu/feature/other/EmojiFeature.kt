@@ -194,11 +194,12 @@ object EmojiFeature : Feature {
 
     private interface ReplacedFormattedText : FormattedText
 
+    //~ if >=26.4 'visit(' -> 'visitUnbounded(' {
     private class LazyEmojiFormattedText(private val delegate: FormattedText) : ReplacedFormattedText {
-        override fun <T : Any> visit(output: FormattedText.ContentConsumer<T>): Optional<T> = delegate.visit(output)
+        override fun <T : Any> visitUnbounded(output: FormattedText.ContentConsumer<T>): Optional<T> = delegate.visitUnbounded(output)
 
-        override fun <T : Any> visit(output: FormattedText.StyledContentConsumer<T>, parentStyle: Style): Optional<T> =
-            delegate.visit({ style, contents ->
+        override fun <T : Any> visitUnbounded(output: FormattedText.StyledContentConsumer<T>, parentStyle: Style): Optional<T> =
+            delegate.visitUnbounded({ style, contents ->
                 val matches = findEmojiMatches(contents)
                 if (matches.isEmpty()) output.accept(style, contents)
                 else emitReplacedRuns(contents, style, matches, output)
@@ -209,11 +210,12 @@ object EmojiFeature : Feature {
         private val text: String,
         private val matches: List<EmojiMatch>,
     ) : ReplacedFormattedText {
-        override fun <T : Any> visit(output: FormattedText.ContentConsumer<T>): Optional<T> = output.accept(text)
+        override fun <T : Any> visitUnbounded(output: FormattedText.ContentConsumer<T>): Optional<T> = output.accept(text)
 
-        override fun <T : Any> visit(output: FormattedText.StyledContentConsumer<T>, parentStyle: Style): Optional<T> =
+        override fun <T : Any> visitUnbounded(output: FormattedText.StyledContentConsumer<T>, parentStyle: Style): Optional<T> =
             emitReplacedRuns(text, parentStyle, matches, output)
     }
+    //~}
 
     private fun iterateReplacedFormatted(
         text: String,

@@ -13,9 +13,7 @@ object EmojisCommand : SimpleCommand("rfuemojis") {
 
     override fun execute(context: CommandContext<FabricClientCommandSource>): Int {
         mc.schedule {
-            //~ if >=26.2 'setScreen' -> 'gui.setScreen' {
             mc.gui.setScreen(EmojiEditWindow())
-            //~}
         }
         return 1
     }
