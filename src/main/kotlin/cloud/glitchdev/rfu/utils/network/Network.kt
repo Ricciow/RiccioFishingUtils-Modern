@@ -2,6 +2,7 @@ package cloud.glitchdev.rfu.utils.network
 
 import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.events.managers.connection.registerDisconnectEvent
+import cloud.glitchdev.rfu.events.managers.connection.registerHelloEvent
 import cloud.glitchdev.rfu.events.managers.connection.registerJoinEvent
 import cloud.glitchdev.rfu.events.managers.connection.registerLocationEvent
 import cloud.glitchdev.rfu.events.managers.lifecycle.registerShutdownEvent
@@ -69,7 +70,18 @@ object Network : RegisteredEvent {
         scope.registerJoinEvent { _ ->
             if (World.isOnHypixel) {
                 cancelDisconnect()
-                authenticateUser()
+                if (!isAuthenticating) {
+                    authenticateUser()
+                }
+            }
+        }
+
+        scope.registerHelloEvent { _ ->
+            if (World.isOnHypixel) {
+                cancelDisconnect()
+                if (!isAuthenticating) {
+                    authenticateUser()
+                }
             }
         }
 

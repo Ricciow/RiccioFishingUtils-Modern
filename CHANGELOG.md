@@ -7,6 +7,7 @@
 - Dropped support for Minecraft 26.1.x.
 
 ### Fixes
+- Fixed Hypixel and Alpha server detection failing when connecting through proxies.
 - Fixed !sch and !xph ignoring partial player names.
 - Fixed Elementa text bleed patch using atlas padding instead of per-text textures, improving HUD rendering performance.
 - Major performance fixes basically, some more on Hud, Item Count, Rendering, Emojis, reducing CPU usage by up to ~90%.

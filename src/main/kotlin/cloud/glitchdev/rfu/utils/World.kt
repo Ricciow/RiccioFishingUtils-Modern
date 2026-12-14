@@ -2,7 +2,7 @@ package cloud.glitchdev.rfu.utils
 
 import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.events.managers.connection.registerDisconnectEvent
-import cloud.glitchdev.rfu.events.managers.connection.registerJoinEvent
+import cloud.glitchdev.rfu.events.managers.connection.registerHelloEvent
 import cloud.glitchdev.rfu.events.managers.connection.registerLocationEvent
 import cloud.glitchdev.rfu.events.managers.fishing.registerSeaCreatureCatchEvent
 import cloud.glitchdev.rfu.config.categories.DevSettings
@@ -13,7 +13,7 @@ import cloud.glitchdev.rfu.data.fishing.HotspotCache
 import cloud.glitchdev.rfu.events.AutoRegister
 import cloud.glitchdev.rfu.events.RegisteredEvent
 import cloud.glitchdev.rfu.events.managers.fishing.HotSpotEvents
-import cloud.glitchdev.rfu.RiccioFishingUtils.mc
+import net.hypixel.data.region.Environment
 import net.hypixel.data.type.GameType
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes
@@ -90,7 +90,23 @@ object  World : RegisteredEvent {
     }
 
     override fun register(scope: EventScope) {
+        scope.registerHelloEvent(priority = -100) { event ->
+            isConnectedToHypixel = true
+            val isAlpha = event.environment == Environment.BETA
+
+            if (isAlpha) {
+                isOnAlpha = true
+            } else {
+                if (isOnAlpha) {
+                    RFULogger.info("[RFU] Leaving Alpha server. Rolling back data...")
+                    JsonFile.reloadAll()
+                }
+                isOnAlpha = false
+            }
+        }
+
         scope.registerLocationEvent(-1) { event ->
+            isConnectedToHypixel = true
             isInSkyblock = event.serverType.getOrNull() == GameType.SKYBLOCK
             lobby = event.serverName
             val newIsland = event.map.getOrNull()?.let(FishingIslands::findIslandObject)
@@ -107,27 +123,6 @@ object  World : RegisteredEvent {
                 SeaCreatureCategory.SPOOKY -> spookyFestivalDay = SBDayIndex
                 SeaCreatureCategory.SHARK -> fishingFestivalDay = SBDayIndex
                 else -> Unit
-            }
-        }
-
-        scope.registerJoinEvent(priority = -100) { wasConnected ->
-            if (!wasConnected) {
-                val host = mc.currentServer?.ip?.substringBefore(':')?.lowercase()
-                val isAlpha = host != null && (host == "alpha.hypixel.net" || host.endsWith(".alpha.hypixel.net"))
-
-                if (isAlpha) {
-                    isOnAlpha = true
-                } else {
-                    if (isOnAlpha) {
-                        RFULogger.info("[RFU] Leaving Alpha server. Rolling back data...")
-                        JsonFile.reloadAll()
-                    }
-                    isOnAlpha = false
-                }
-
-                isConnectedToHypixel = host != null && listOf("hypixel.net", "hypixel.fast").any {
-                    host == it || host.endsWith(".$it")
-                }
             }
         }
 
