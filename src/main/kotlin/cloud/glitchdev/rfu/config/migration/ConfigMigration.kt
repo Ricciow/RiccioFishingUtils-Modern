@@ -13,7 +13,7 @@ import kotlin.io.path.readText
 import kotlin.math.roundToInt
 
 object ConfigMigration {
-    const val CURRENT_VERSION = 11
+    const val CURRENT_VERSION = 12
     const val VERSION_KEY = "rfuConfigVersion"
 
     private val logger = LoggerFactory.getLogger(ConfigMigration::class.java)
@@ -57,6 +57,7 @@ object ConfigMigration {
                 8 -> migrateV8toV9(json)
                 9 -> migrateV9toV10(json)
                 10 -> migrateV10toV11(json)
+                11 -> migrateV11toV12(json)
             }
         }
     }
@@ -291,6 +292,34 @@ object ConfigMigration {
         migrate("Other", "fullInventory", "fullInventoryTitleExtraTicks", 20,
             "fullInventoryAlert" to "enabled", "fullInventorySound" to "sound", "fullInventoryVolume" to "volume"
         )
+    }
+
+    private fun migrateV11toV12(json: JsonObject) {
+        val cat = getCategory(json, "Drops") ?: return
+        val newDrops = listOf(
+            "CHAIN_END_TIMES",
+            "BRIMSTONE_HANDLE",
+            "OCTOPUS_TENDRIL",
+            "TROUBLED_BUBBLE",
+            "VIBRANT_CORAL",
+            "MOUND_OF_SEAGRASS",
+            "TRUE_ICE",
+            "BABY_YETI_PET",
+            "MEGALODON_PET",
+            "SEVERED_PINCER",
+            "REINFORCED_NETTING",
+            "ISOPOD_HUSK",
+            "DISTANT_ECHO",
+            "WATER_HYACINTH",
+            "PISCARY_BOOK",
+            "MAGMA_CORE"
+        )
+
+        listOf("rareDrops", "displayedRareDrops").forEach { key ->
+            val items = cat[key]?.takeIf { it.isJsonArray }?.asJsonArray ?: return@forEach
+            val existing = items.mapNotNull { it.takeIf { el -> el.isJsonPrimitive }?.asString }.toSet()
+            newDrops.filterNot { it in existing }.forEach { items.add(it) }
+        }
     }
 
     private fun deleteKey(json: JsonObject, category: String, key: String): JsonElement? {
