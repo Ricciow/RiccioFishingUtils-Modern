@@ -5,6 +5,7 @@
 
 ### Changes
 - Dropped support for Minecraft 26.1.x.
+- Reduced trophy frogs pity to 300
 
 ### Fixes
 - Fixed Hypixel and Alpha server detection failing when connecting through proxies.
