@@ -20,7 +20,6 @@ object DropLuckyCloverCoreChallenge : BaseChallenge() {
             if (drop == RareDrops.LUCKY_CLOVER_CORE) {
                 addProgress(1)
             }
-            true
         }
     }
 }

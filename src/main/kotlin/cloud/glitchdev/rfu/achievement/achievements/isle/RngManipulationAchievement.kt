@@ -25,7 +25,6 @@ object RngManipulationAchievement : BaseAchievement() {
             if(drop == DROP && (mf ?: 0) >= 200) {
                 complete()
             }
-            true
         }
     }
 }

@@ -31,12 +31,10 @@ object RareDropAlert : Feature {
         }
 
         scope.registerRareDropEvent { rareDrop, magicFind, mobName ->
-            if (rareDrop !in DropsSettings.rareDrops) return@registerRareDropEvent true
+            if (rareDrop !in DropsSettings.rareDrops) return@registerRareDropEvent
             
             val history = DropManager.dropHistory.getOrAdd(rareDrop).history
             handleAlert(scope, rareDrop, history, magicFind, mobName)
-            
-            true
         }
 
         scope.registerDyeDropEvent { dyeDrop, magicFind, mobName ->

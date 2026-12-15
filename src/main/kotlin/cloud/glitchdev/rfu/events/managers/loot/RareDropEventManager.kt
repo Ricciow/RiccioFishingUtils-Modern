@@ -5,19 +5,17 @@ import cloud.glitchdev.rfu.events.AbstractEventManager
 import cloud.glitchdev.rfu.events.EventManager
 
 @EventManager(register = false)
-object RareDropEventManager : AbstractEventManager<(rareDrop: RareDrops, magicFind: Int?, mobName: String?) -> Boolean, RareDropEventManager.RareDropEvent>() {
-    override val runTasks: (RareDrops, Int?, String?) -> Boolean = { rareDrop, magicFind, mobName ->
-        var result = true
+object RareDropEventManager : AbstractEventManager<(rareDrop: RareDrops, magicFind: Int?, mobName: String?) -> Unit, RareDropEventManager.RareDropEvent>() {
+    override val runTasks: (RareDrops, Int?, String?) -> Unit = { rareDrop, magicFind, mobName ->
         safeExecution(mainThread = false) {
-            tasks.forEach { event -> if (!event.callback(rareDrop, magicFind, mobName)) result = false }
+            tasks.forEach { event -> event.callback(rareDrop, magicFind, mobName) }
         }
-        result
     }
 
     class RareDropEvent(
         priority: Int = DEFAULT_EVENT_PRIORITY,
-        callback: (rareDrop: RareDrops, magicFind: Int?, mobName: String?) -> Boolean
-    ) : ManagedTask<(rareDrop: RareDrops, magicFind: Int?, mobName: String?) -> Boolean, RareDropEvent>(priority, callback) {
+        callback: (rareDrop: RareDrops, magicFind: Int?, mobName: String?) -> Unit
+    ) : ManagedTask<(rareDrop: RareDrops, magicFind: Int?, mobName: String?) -> Unit, RareDropEvent>(priority, callback) {
         override fun register() = submitTask(this)
         override fun unregister() = removeTask(this)
     }

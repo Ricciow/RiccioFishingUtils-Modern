@@ -41,7 +41,7 @@ object ChatEvents : RegisteredEvent {
                 lastHandledChatMessage = null
                 return@register
             }
-            ChatEventManager.runTasks(message)
+            val _ = ChatEventManager.runTasks(message)
         }
 
         ClientReceiveMessageEvents.ALLOW_GAME.register { message, overlay ->
@@ -65,7 +65,7 @@ object ChatEvents : RegisteredEvent {
                 lastHandledGameMessage = null
                 return@register
             }
-            GameEventManager.runTasks(message, overlay)
+            val _ = GameEventManager.runTasks(message, overlay)
         }
 
         ClientSendMessageEvents.ALLOW_CHAT.register { message ->

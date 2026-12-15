@@ -48,7 +48,6 @@ abstract class DropDryStreakAchievement(private val drop: RareDrops) : NumericSt
         }
         scope.registerRareDropEvent { dropped, _, _ ->
             if (dropped == drop) updateProgress()
-            true
         }
 
         updateProgress()

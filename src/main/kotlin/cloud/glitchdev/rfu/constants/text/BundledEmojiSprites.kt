@@ -2,7 +2,12 @@ package cloud.glitchdev.rfu.constants.text
 
 import com.mojang.blaze3d.platform.NativeImage
 import com.mojang.serialization.MapCodec
-import net.fabricmc.fabric.api.client.rendering.v1.SpriteSourceRegistry
+//? if >=26.4 {
+import net.minecraft.client.core.registries.BuiltInClientRegistries
+import net.minecraft.core.Registry
+//?} else {
+/*import net.fabricmc.fabric.api.client.rendering.v1.SpriteSourceRegistry
+*///?}
 import net.minecraft.client.renderer.texture.SpriteContents
 import net.minecraft.client.renderer.texture.atlas.SpriteSource
 import net.minecraft.client.resources.metadata.animation.FrameSize
@@ -13,7 +18,15 @@ internal object BundledEmojiSprites : SpriteSource {
     private val codec: MapCodec<BundledEmojiSprites> = MapCodec.unit(this)
 
     fun register() {
-        SpriteSourceRegistry.register(Identifier.fromNamespaceAndPath("rfu", "bundled_emojis"), codec)
+        //? if >=26.4 {
+        Registry.register(
+            BuiltInClientRegistries.SPRITE_SOURCE_TYPE,
+            Identifier.fromNamespaceAndPath("rfu", "bundled_emojis"),
+            codec,
+        )
+        //?} else {
+        /*SpriteSourceRegistry.register(Identifier.fromNamespaceAndPath("rfu", "bundled_emojis"), codec)
+        *///?}
     }
 
     override fun codec(): MapCodec<out SpriteSource> = codec
