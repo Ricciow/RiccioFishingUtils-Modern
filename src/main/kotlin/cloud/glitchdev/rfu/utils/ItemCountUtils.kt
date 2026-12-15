@@ -3,33 +3,90 @@ package cloud.glitchdev.rfu.utils
 import cloud.glitchdev.rfu.config.categories.GeneralFishing
 import cloud.glitchdev.rfu.config.categories.OtherSettings
 import cloud.glitchdev.rfu.utils.dsl.toExactRegex
-import gg.essential.universal.utils.toUnformattedString
+import it.unimi.dsi.fastutil.objects.Reference2ObjectLinkedOpenHashMap
+import net.minecraft.ChatFormatting
 import net.minecraft.core.component.DataComponents
 import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.component.ItemLore
 import java.util.Locale
 
 object ItemCountUtils {
+    private const val MAX_CACHE_SIZE = 256
     private val REMAINING_COUNT_REGEX = """(Bait|Arrows) Remaining: ([\d,]+)""".toExactRegex()
+
+    private class ParsedCounts(
+        val baitCount: Int?,
+        val baitText: String?,
+        val arrowCount: Int?,
+        val arrowText: String?,
+    )
+
+    private val EMPTY_COUNTS = ParsedCounts(null, null, null, null)
+    private val loreCache = ThreadLocal.withInitial {
+        Reference2ObjectLinkedOpenHashMap<ItemLore, ParsedCounts>(MAX_CACHE_SIZE)
+    }
 
     @JvmStatic
     fun getCustomCountText(item: ItemStack): String? {
-        val baitCount = if (GeneralFishing.showActualBaitCount) getRemainingCount(item, "Bait") else null
-        val count = baitCount
-            ?: (if (OtherSettings.showActualArrowCount) getRemainingCount(item, "Arrows") else null)
-            ?: return null
-        return formatCount(count)
+        val showBait = GeneralFishing.showActualBaitCount
+        val showArrows = OtherSettings.showActualArrowCount
+        if ((!showBait && !showArrows) || item.isEmpty) return null
+
+        val counts = getParsedCounts(item)
+        if (showBait && counts.baitText != null) return counts.baitText
+        if (showArrows && counts.arrowText != null) return counts.arrowText
+        return null
     }
 
     fun getRemainingCount(item: ItemStack, type: String): Int? {
         if (item.isEmpty) return null
-        val loreLines = item[DataComponents.LORE]?.lines ?: return null
-        for (line in loreLines) {
-            val unformatted = line.toUnformattedString()
-            val match = REMAINING_COUNT_REGEX.find(unformatted) ?: continue
-            if (match.groupValues[1] != type) continue
-            return match.groupValues[2].replace(",", "").toIntOrNull()
+        val counts = getParsedCounts(item)
+        return when (type) {
+            "Bait" -> counts.baitCount
+            "Arrows" -> counts.arrowCount
+            else -> null
         }
-        return null
+    }
+
+    private fun getParsedCounts(item: ItemStack): ParsedCounts {
+        val lore = item[DataComponents.LORE] ?: return EMPTY_COUNTS
+        val lines = lore.lines
+        if (lines.isEmpty()) return EMPTY_COUNTS
+
+        val cache = loreCache.get()
+        cache.getAndMoveToLast(lore)?.let { return it }
+
+        var baitCount: Int? = null
+        var arrowCount: Int? = null
+        for (line in lines) {
+            val raw = line.string
+            if (!raw.contains("Remaining:")) continue
+            val unformatted = ChatFormatting.stripFormatting(raw) ?: raw
+            val match = REMAINING_COUNT_REGEX.find(unformatted) ?: continue
+            val parsed = match.groupValues[2].replace(",", "").toIntOrNull() ?: continue
+            when (match.groupValues[1]) {
+                "Bait" -> if (baitCount == null) baitCount = parsed
+                "Arrows" -> if (arrowCount == null) arrowCount = parsed
+            }
+            if (baitCount != null && arrowCount != null) break
+        }
+
+        val result = if (baitCount == null && arrowCount == null) {
+            EMPTY_COUNTS
+        } else {
+            ParsedCounts(
+                baitCount = baitCount,
+                baitText = baitCount?.let(::formatCount),
+                arrowCount = arrowCount,
+                arrowText = arrowCount?.let(::formatCount),
+            )
+        }
+
+        if (cache.size >= MAX_CACHE_SIZE) {
+            cache.removeFirst()
+        }
+        cache[lore] = result
+        return result
     }
 
     private fun formatCount(count: Int): String {

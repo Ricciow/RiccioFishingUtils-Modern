@@ -3,6 +3,7 @@ package cloud.glitchdev.rfu.utils
 import cloud.glitchdev.rfu.RiccioFishingUtils.mc
 import kotlinx.coroutines.*
 import net.minecraft.network.chat.Component
+import kotlin.time.Duration.Companion.milliseconds
 
 object Title {
     private val queue: ArrayDeque<TitleObj> = ArrayDeque()
@@ -28,15 +29,13 @@ object Title {
 
                 if (title.condition()) {
                     mc.execute {
-                        //~ if >= 26.2 'mc.gui' -> 'mc.gui.hud'{
                         mc.gui.hud.setTimes(title.fadeIn, title.duration, title.fadeOut)
                         mc.gui.hud.setTitle(Component.literal(title.title))
                         mc.gui.hud.setSubtitle(Component.literal(title.subTitle))
-                        //~}
                     }
 
                     val totalTicks = title.fadeIn + title.duration + title.fadeOut
-                    delay(totalTicks * 50L)
+                    delay((totalTicks * 50L).milliseconds)
                 }
             }
             isRunning = false

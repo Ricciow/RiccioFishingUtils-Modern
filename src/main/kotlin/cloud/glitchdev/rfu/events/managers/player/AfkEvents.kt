@@ -29,9 +29,9 @@ object AfkEvents : RegisteredEvent {
         scope.registerTickEvent(interval = 20) {
             if (mc.player == null || mc.level == null) return@registerTickEvent
 
-            val mouseX = mc.mouseHandler.xpos()
-            val mouseY = mc.mouseHandler.ypos()
-            if (mouseX != lastMouseX || mouseY != lastMouseY) {
+            val mouseX = mc.mouseHandler.getScaledXPos(mc.window)
+            val mouseY = mc.mouseHandler.getScaledYPos(mc.window)
+            if (mouseX.isFinite() && mouseY.isFinite() && (mouseX != lastMouseX || mouseY != lastMouseY)) {
                 lastMouseX = mouseX
                 lastMouseY = mouseY
                 recordActivity()
@@ -82,5 +82,4 @@ object AfkEvents : RegisteredEvent {
             AfkStatusEventManager.runTasks(true)
         }
     }
-
 }

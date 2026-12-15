@@ -100,9 +100,7 @@ object FishingKeybindsHandler : Feature {
         if (isTemporarilySuspended) return false
         mc.player ?: return false
 
-        //~ if >=26.2 'mc.screen' -> 'mc.gui.screen()' {
         val screen = mc.gui.screen()
-        //~}
         if (screen != null) return false
 
         if (GeneralFishing.disableOnRareSC && MobManager.getEntities().any { RARE_SC_REGEX.matches(it.sbName) }) {

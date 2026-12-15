@@ -4,6 +4,7 @@ import gg.essential.elementa.renderer.ElementaRenderState
 import gg.essential.universal.UScreen
 
 class HudMultiPassRenderState(
-    val renderState: ElementaRenderState,
-    override val background: Boolean = false
+    val renderState: ElementaRenderState?,
+    val pass: HudWindow.RenderPass = HudWindow.RenderPass.NONE,
+    override val background: Boolean = false,
 ) : UScreen.RenderState

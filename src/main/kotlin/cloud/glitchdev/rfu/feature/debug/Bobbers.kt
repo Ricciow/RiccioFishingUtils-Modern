@@ -14,7 +14,7 @@ import cloud.glitchdev.rfu.utils.rendering.Render3D
 import cloud.glitchdev.rfu.utils.rendering.Render3DBuilder.Companion.text
 import com.mojang.brigadier.context.CommandContext
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
+import cloud.glitchdev.rfu.events.managers.render.LevelRenderContext
 import net.minecraft.world.phys.Vec3
 import java.awt.Color
 

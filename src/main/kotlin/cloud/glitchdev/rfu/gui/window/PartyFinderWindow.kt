@@ -159,9 +159,7 @@ object PartyFinderWindow : BaseWindow(false), Feature {
         }
 
         scope.registerInfoMessageEvent { message, isWarning ->
-            //~ if >=26.2 'screen' -> 'gui.screen()' {
             if (mc.gui.screen() == this) {
-            //~}
                 showInfoMessage(message, isWarning)
             } else {
                 pendingInfoMessage = message to isWarning
@@ -198,7 +196,9 @@ object PartyFinderWindow : BaseWindow(false), Feature {
 
         scope.registerHudRenderEvent(50) { context, ticks ->
             if (isPeeking) {
-                extractRenderState(context, 0, 0, ticks)
+                //~ if >=26.4 'extractRenderState(context, 0, 0, ticks)' -> 'context.extractWithoutMouse { extractRenderState(context) }' {
+                context.extractWithoutMouse { extractRenderState(context) }
+                //~}
             }
         }
     }

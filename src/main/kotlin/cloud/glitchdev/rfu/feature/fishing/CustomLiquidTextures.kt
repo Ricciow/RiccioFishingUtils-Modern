@@ -103,7 +103,9 @@ object CustomLiquidTextures {
                     val width = maxOf(1, (sprite.contents().width() + padding * 2) shr level)
                     val height = maxOf(1, (sprite.contents().height() + padding * 2) shr level)
                     region(mips[level], -(padding shr level), -(padding shr level), width, height).use {
-                        upload(atlas.texture, it, level, sprite.x shr level, sprite.y shr level)
+                        //~ if >=26.4 'atlas.texture,' -> 'atlas.texture.texture(),' {
+                        upload(atlas.texture.texture(), it, level, sprite.x shr level, sprite.y shr level)
+                        //~}
                     }
                 }
             }
@@ -122,10 +124,10 @@ object CustomLiquidTextures {
 
     private fun upload(texture: GpuTexture, image: NativeImage, level: Int, x: Int, y: Int) {
         val encoder = RenderSystem.getDevice().createCommandEncoder()
-        //? if >=26.2 {
-        encoder.writeToTexture(texture, image, level, 0, x, y)
+        //? if >=26.4 {
+        image.writeToGpuTexture(encoder, texture, level, 0, x, y)
         //?} else {
-        /*encoder.writeToTexture(texture, image, level, 0, x, y, image.width, image.height, 0, 0)
+        /*encoder.writeToTexture(texture, image, level, 0, x, y)
         *///?}
     }
 }

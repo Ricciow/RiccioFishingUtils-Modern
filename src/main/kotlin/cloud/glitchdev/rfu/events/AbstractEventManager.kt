@@ -25,6 +25,7 @@ abstract class AbstractEventManager<CB, T : AbstractEventManager.ManagedTask<CB,
         synchronized(tasksLock) {
             tasks.add(task)
             tasks.sortBy { it.priority }
+            onTasksChanged()
         }
         return task
     }
@@ -32,9 +33,12 @@ abstract class AbstractEventManager<CB, T : AbstractEventManager.ManagedTask<CB,
     fun removeTask(task: T): T {
         synchronized(tasksLock) {
             tasks.remove(task)
+            onTasksChanged()
         }
         return task
     }
+
+    protected open fun onTasksChanged() {}
 
     abstract val runTasks : CB
 
@@ -50,16 +54,20 @@ abstract class AbstractEventManager<CB, T : AbstractEventManager.ManagedTask<CB,
         try {
             func()
         } catch (e: Exception) {
-            val managerName = this::class.simpleName ?: "EventManager"
-            RFULogger.error("Error in safeExecution ($managerName):", e)
-            if (DevSettings.devMode) {
-                Chat.sendMessage(
-                    TextUtils.debugLiteral(
-                        "Error in $managerName: ${e::class.simpleName}: ${e.message ?: "Unknown error"}",
-                        TextColor.LIGHT_RED
-                    )
+            reportExecutionError(e)
+        }
+    }
+
+    protected fun reportExecutionError(e: Exception) {
+        val managerName = this::class.simpleName ?: "EventManager"
+        RFULogger.error("Error in safeExecution ($managerName):", e)
+        if (DevSettings.devMode) {
+            Chat.sendMessage(
+                TextUtils.debugLiteral(
+                    "Error in $managerName: ${e::class.simpleName}: ${e.message ?: "Unknown error"}",
+                    TextColor.LIGHT_RED
                 )
-            }
+            )
         }
     }
 

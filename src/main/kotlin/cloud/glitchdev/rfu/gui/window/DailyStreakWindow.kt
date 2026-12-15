@@ -53,9 +53,7 @@ object DailyStreakWindow : BaseWindow(false) {
 
     override fun initializeWindow(scope: EventScope) {
         scope.registerTickEvent {
-            //~ if >=26.2 'screen' -> 'gui.screen()' {
             if (RiccioFishingUtils.mc.gui.screen() == this) {
-            //~}
                 if (needsRefresh) {
                     refreshWindow()
                     needsRefresh = false

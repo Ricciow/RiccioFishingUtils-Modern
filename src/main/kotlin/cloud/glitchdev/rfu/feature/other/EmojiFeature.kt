@@ -18,13 +18,20 @@ import net.minecraft.util.FormattedCharSink
 import net.minecraft.util.StringDecomposer
 import net.minecraft.util.StringUtil
 import java.util.Optional
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.function.Supplier
 
 @RFUFeature
 object EmojiFeature : Feature {
+    private class VersionedMatcher(val version: Long, val matcher: EmojiMatcher)
+
+    private val rawMeasurementActive = AtomicInteger(0)
     private val rawMeasurementDepth = ThreadLocal.withInitial { 0 }
     private val colonTriggers = Emoji.COLON_TRIGGERS.mapKeys { it.key.lowercase() }
     private val otherTriggers = Emoji.CUSTOM_TRIGGERS.mapKeys { it.key.lowercase() }
+    @Volatile
+    private var matcherSnapshot: VersionedMatcher? = null
+    private val matcherLock = Any()
     private val outgoingTrigger = Emoji.MESSAGE_REPLACEMENTS.keys
         .sortedByDescending { it.length }
         .joinToString("|") { trigger ->
@@ -64,16 +71,18 @@ object EmojiFeature : Feature {
         StringUtil.trimChatMessage(message) == message && message.all { StringUtil.isAllowedChatCharacter(it.code) }
 
     @JvmStatic
-    fun isMeasuringRawText(): Boolean = rawMeasurementDepth.get() > 0
+    fun isMeasuringRawText(): Boolean = rawMeasurementActive.get() > 0 && rawMeasurementDepth.get() > 0
 
     @JvmStatic
     fun <T> measureRawText(block: Supplier<T>): T {
+        rawMeasurementActive.incrementAndGet()
         val depth = rawMeasurementDepth.get()
         rawMeasurementDepth.set(depth + 1)
         return try {
             block.get()
         } finally {
             if (depth == 0) rawMeasurementDepth.remove() else rawMeasurementDepth.set(depth)
+            rawMeasurementActive.decrementAndGet()
         }
     }
 
@@ -111,56 +120,34 @@ object EmojiFeature : Feature {
         return null
     }
 
-    private fun hasPossibleEmoji(text: String): Boolean = text.contains(':') ||
-        otherTriggers.keys.any { text.contains(it, ignoreCase = true) }
+    private fun currentMatcher(): EmojiMatcher {
+        val version = EmojiPreferences.disabledVersion
+        val current = matcherSnapshot
+        if (current != null && current.version == version) return current.matcher
+        return synchronized(matcherLock) {
+            val latestVersion = EmojiPreferences.disabledVersion
+            val latest = matcherSnapshot
+            if (latest != null && latest.version == latestVersion) {
+                latest.matcher
+            } else {
+                val rebuilt = EmojiMatcher.build(colonTriggers, otherTriggers, EmojiPreferences::isEnabled)
+                matcherSnapshot = VersionedMatcher(latestVersion, rebuilt)
+                rebuilt
+            }
+        }
+    }
 
     @JvmStatic
-    fun hasEmojis(text: String): Boolean = findEmojiMatches(text).isNotEmpty()
+    fun hasEmojis(text: String): Boolean {
+        if (!OtherSettings.emojis || isMeasuringRawText()) return false
+        return currentMatcher().hasMatches(text)
+    }
 
     data class EmojiMatch(val start: Int, val end: Int, val emoji: EmojiData)
 
     fun findEmojiMatches(text: String): List<EmojiMatch> {
-        if (!OtherSettings.emojis || isMeasuringRawText() || !hasPossibleEmoji(text)) return emptyList()
-        val matches = mutableListOf<EmojiMatch>()
-        var searchIndex = 0
-        while (searchIndex < text.length) {
-            val start = text.indexOf(':', searchIndex)
-            if (start == -1) break
-            val end = text.indexOf(':', start + 1)
-            if (end == -1) break
-            val trigger = text.substring(start, end + 1).lowercase()
-            val emoji = colonTriggers[trigger]?.takeIf(EmojiPreferences::isEnabled)
-            if (emoji != null) matches.add(EmojiMatch(start, end + 1, emoji))
-            searchIndex = if (emoji != null) end + 1 else start + 1
-        }
-        for ((trigger, emoji) in otherTriggers) {
-            if (!EmojiPreferences.isEnabled(emoji)) continue
-            val wordOnly = trigger.all { it.isLetterOrDigit() }
-            val messageShortcut = emoji.messageReplacement != null && !trigger.equals(emoji.messageReplacement, ignoreCase = true)
-            var index = text.indexOf(trigger, ignoreCase = true)
-            while (index != -1) {
-                val end = index + trigger.length
-                val bounded = when {
-                    messageShortcut -> (index == 0 || text[index - 1].isWhitespace()) &&
-                        (end == text.length || text[end].isWhitespace())
-                    wordOnly -> (index == 0 || !text[index - 1].isLetterOrDigit() || (index >= 2 && text[index - 2] == '§')) &&
-                        (end == text.length || !text[end].isLetterOrDigit())
-                    else -> true
-                }
-                val replacement = emoji.textReplacement.orEmpty()
-                val triggerOffset = replacement.indexOf(trigger, ignoreCase = true)
-                val alreadyExpanded = triggerOffset >= 0 && text.regionMatches(
-                    index - triggerOffset, replacement, 0, replacement.length, ignoreCase = true
-                )
-                if (bounded && !alreadyExpanded) matches.add(EmojiMatch(index, end, emoji))
-                index = text.indexOf(trigger, end, ignoreCase = true)
-            }
-        }
-        matches.sortBy { it.start }
-        var lastEnd = 0
-        return matches.filter { match ->
-            (match.start >= lastEnd).also { if (it) lastEnd = match.end }
-        }
+        if (!OtherSettings.emojis || isMeasuringRawText()) return emptyList()
+        return currentMatcher().findMatches(text)
     }
 
     internal data class StyledChar(val start: Int, val end: Int, val style: Style, val codepoint: Int)
@@ -205,41 +192,116 @@ object EmojiFeature : Feature {
         true
     }
 
+    private interface ReplacedFormattedText : FormattedText
+
+    //~ if >=26.4 'visit(' -> 'visitUnbounded(' {
+    private class LazyEmojiFormattedText(private val delegate: FormattedText) : ReplacedFormattedText {
+        override fun <T : Any> visitUnbounded(output: FormattedText.ContentConsumer<T>): Optional<T> = delegate.visitUnbounded(output)
+
+        override fun <T : Any> visitUnbounded(output: FormattedText.StyledContentConsumer<T>, parentStyle: Style): Optional<T> =
+            delegate.visitUnbounded({ style, contents ->
+                val matches = findEmojiMatches(contents)
+                if (matches.isEmpty()) output.accept(style, contents)
+                else emitReplacedRuns(contents, style, matches, output)
+            }, parentStyle)
+    }
+
+    private class MatchedStringFormattedText(
+        private val text: String,
+        private val matches: List<EmojiMatch>,
+    ) : ReplacedFormattedText {
+        override fun <T : Any> visitUnbounded(output: FormattedText.ContentConsumer<T>): Optional<T> = output.accept(text)
+
+        override fun <T : Any> visitUnbounded(output: FormattedText.StyledContentConsumer<T>, parentStyle: Style): Optional<T> =
+            emitReplacedRuns(text, parentStyle, matches, output)
+    }
+    //~}
+
+    private fun iterateReplacedFormatted(
+        text: String,
+        style: Style,
+        matches: List<EmojiMatch>,
+        sink: FormattedCharSink,
+    ): Boolean {
+        var matchIdx = 0
+        var emittedMatchIdx = -1
+        var outIndex = 0
+        val matchCount = matches.size
+        return StringDecomposer.iterateFormatted(text, style) { index, charStyle, codepoint ->
+            while (matchIdx < matchCount && matches[matchIdx].end <= index) matchIdx++
+            if (matchIdx < matchCount && index >= matches[matchIdx].start) {
+                if (emittedMatchIdx != matchIdx) {
+                    emittedMatchIdx = matchIdx
+                    val emoji = matches[matchIdx].emoji
+                    if (emoji.font != null) {
+                        val accepted = sink.accept(outIndex, emoji.spriteStyle(charStyle), 0xFFFC)
+                        outIndex += 1
+                        return@iterateFormatted accepted
+                    } else {
+                        return@iterateFormatted StringDecomposer.iterateFormatted(emoji.text, charStyle) { _, repStyle, cp ->
+                            val accepted = sink.accept(outIndex, repStyle, cp)
+                            outIndex += Character.charCount(cp)
+                            accepted
+                        }
+                    }
+                }
+                return@iterateFormatted true
+            }
+            val accepted = sink.accept(outIndex, charStyle, codepoint)
+            outIndex += Character.charCount(codepoint)
+            accepted
+        }
+    }
+
+    private fun <T : Any> emitReplacedRuns(
+        contents: String,
+        style: Style,
+        matches: List<EmojiMatch>,
+        output: FormattedText.StyledContentConsumer<T>,
+    ): Optional<T> {
+        var currentStyle: Style? = null
+        val run = StringBuilder(contents.length)
+        var result = Optional.empty<T>()
+        iterateReplacedFormatted(contents, style, matches) { _, charStyle, codepoint ->
+            if (currentStyle != null && currentStyle != charStyle) {
+                result = output.accept(currentStyle!!, run.toString())
+                run.setLength(0)
+                if (result.isPresent) return@iterateReplacedFormatted false
+            }
+            currentStyle = charStyle
+            run.appendCodePoint(codepoint)
+            true
+        }
+        val lastStyle = currentStyle
+        if (result.isEmpty && lastStyle != null && run.isNotEmpty()) {
+            result = output.accept(lastStyle, run.toString())
+        }
+        return result
+    }
+
     /** Returns null when vanilla can render the original string unchanged. */
     @JvmStatic
     fun replaceEmojisInString(text: String, style: Style): FormattedCharSequence? {
         val matches = findEmojiMatches(text)
         if (matches.isEmpty()) return null
-        return sequence(replaceChars(readChars(text, style, formatted = true), matches))
+        return FormattedCharSequence { sink ->
+            iterateReplacedFormatted(text, style, matches, sink)
+        }
+    }
+
+    /** Returns an already-matched [FormattedText] for [FontMixin], avoiding a second scan in `ClientLanguage`. */
+    @JvmStatic
+    fun replaceEmojisInStringAsText(text: String): FormattedText? {
+        val matches = findEmojiMatches(text)
+        if (matches.isEmpty()) return null
+        return MatchedStringFormattedText(text, matches)
     }
 
     /** Replace logical text before wrapping and bidi ordering; keep unstyled access to the original text. */
     @JvmStatic
     fun replaceEmojisInText(text: FormattedText): FormattedText {
-        if (!OtherSettings.emojis || isMeasuringRawText()) return text
-        return object : FormattedText {
-            override fun <T : Any> visit(output: FormattedText.ContentConsumer<T>): Optional<T> = text.visit(output)
-
-            override fun <T : Any> visit(output: FormattedText.StyledContentConsumer<T>, parentStyle: Style): Optional<T> =
-                text.visit({ style, contents ->
-                    val matches = findEmojiMatches(contents)
-                    if (matches.isEmpty()) output.accept(style, contents)
-                    else {
-                        val chars = replaceChars(readChars(contents, style, formatted = true), matches)
-                        var start = 0
-                        var result = Optional.empty<T>()
-                        while (start < chars.size && result.isEmpty) {
-                            val runStyle = chars[start].style
-                            val run = StringBuilder()
-                            do {
-                                run.appendCodePoint(chars[start++].codepoint)
-                            } while (start < chars.size && chars[start].style == runStyle)
-                            result = output.accept(runStyle, run.toString())
-                        }
-                        result
-                    }
-                }, parentStyle)
-        }
+        if (text is ReplacedFormattedText || !OtherSettings.emojis || isMeasuringRawText()) return text
+        return LazyEmojiFormattedText(text)
     }
 
     /** Used for input formatters and callers that already supply a character sequence. */
@@ -258,22 +320,87 @@ object EmojiFeature : Feature {
         return if (matches.isEmpty()) input else sequence(replaceChars(chars, matches))
     }
 
+    private fun emojiAdvance(emoji: EmojiData, style: Style, provider: StringSplitter.WidthProvider): Float {
+        if (emoji.font != null) return provider.getWidth(0xFFFC, emoji.spriteStyle(style))
+        var advance = 0.0
+        StringDecomposer.iterateFormatted(emoji.text, style) { _, repStyle, cp ->
+            advance += provider.getWidth(cp, repStyle).toDouble()
+            true
+        }
+        return advance.toFloat()
+    }
+
     /** Raw UTF-16 positions remain valid when an entire trigger occupies a single sprite cell. */
     @JvmStatic
     fun plainIndexAtWidth(text: String, width: Int, style: Style, provider: StringSplitter.WidthProvider, reverse: Boolean): Int? {
         val matches = findEmojiMatches(text)
         if (matches.isEmpty()) return null
-        val chars = replaceChars(readChars(text, style, formatted = false), matches)
-        var position = if (reverse) text.length else 0
+        val len = text.length
         var remaining = width.toFloat()
-        val runs = chars.groupBy { it.start to it.end }.values
-        for (run in if (reverse) runs.reversed() else runs) {
-            val advance = run.sumOf { provider.getWidth(it.codepoint, it.style).toDouble() }.toFloat()
-            if (advance > remaining) break
-            remaining -= advance
-            position = if (reverse) run.first().start else run.last().end
+        if (!reverse) {
+            var pos = 0
+            var matchIdx = 0
+            val matchCount = matches.size
+            while (pos < len) {
+                if (matchIdx < matchCount && matches[matchIdx].start == pos) {
+                    val match = matches[matchIdx++]
+                    val advance = emojiAdvance(match.emoji, style, provider)
+                    if (advance > remaining) break
+                    remaining -= advance
+                    pos = match.end
+                } else {
+                    val c = text[pos]
+                    val cp: Int
+                    val charLen: Int
+                    if (Character.isHighSurrogate(c) && pos + 1 < len && Character.isLowSurrogate(text[pos + 1])) {
+                        cp = Character.toCodePoint(c, text[pos + 1])
+                        charLen = 2
+                    } else if (Character.isSurrogate(c)) {
+                        cp = 0xFFFD
+                        charLen = 1
+                    } else {
+                        cp = c.code
+                        charLen = 1
+                    }
+                    val advance = provider.getWidth(cp, style)
+                    if (advance > remaining) break
+                    remaining -= advance
+                    pos += charLen
+                }
+            }
+            return pos
+        } else {
+            var pos = len
+            var matchIdx = matches.size - 1
+            while (pos > 0) {
+                if (matchIdx >= 0 && matches[matchIdx].end == pos) {
+                    val match = matches[matchIdx--]
+                    val advance = emojiAdvance(match.emoji, style, provider)
+                    if (advance > remaining) break
+                    remaining -= advance
+                    pos = match.start
+                } else {
+                    val c = text[pos - 1]
+                    val cp: Int
+                    val charLen: Int
+                    if (Character.isLowSurrogate(c) && pos - 2 >= 0 && Character.isHighSurrogate(text[pos - 2])) {
+                        cp = Character.toCodePoint(text[pos - 2], c)
+                        charLen = 2
+                    } else if (Character.isSurrogate(c)) {
+                        cp = 0xFFFD
+                        charLen = 1
+                    } else {
+                        cp = c.code
+                        charLen = 1
+                    }
+                    val advance = provider.getWidth(cp, style)
+                    if (advance > remaining) break
+                    remaining -= advance
+                    pos -= charLen
+                }
+            }
+            return pos
         }
-        return position
     }
 
     @JvmStatic
@@ -291,14 +418,48 @@ object EmojiFeature : Feature {
         if (positionInText <= 0) return 0
         val matches = findEmojiMatches(displayed)
         if (matches.isEmpty()) return font.plainSubstrByWidth(displayed, positionInText.toInt()).length
-        val chars = replaceChars(readChars(displayed, Style.EMPTY, formatted = false), matches)
+        val len = displayed.length
         var x = 0f
-        for (run in chars.groupBy { it.start to it.end }.values) {
-            val advance = font.width(sequence(run))
-            if (positionInText < x + advance / 2f) return run.first().start
-            if (positionInText <= x + advance) return run.last().end
+        var pos = 0
+        var matchIdx = 0
+        val matchCount = matches.size
+        while (pos < len) {
+            val end: Int
+            val advance: Int
+            if (matchIdx < matchCount && matches[matchIdx].start == pos) {
+                val match = matches[matchIdx++]
+                end = match.end
+                val emoji = match.emoji
+                advance = if (emoji.font != null) {
+                    val spriteStyle = emoji.spriteStyle(Style.EMPTY)
+                    font.width(FormattedCharSequence { sink -> sink.accept(0, spriteStyle, 0xFFFC) })
+                } else {
+                    font.width(FormattedCharSequence { sink ->
+                        StringDecomposer.iterateFormatted(emoji.text, Style.EMPTY, sink)
+                    })
+                }
+            } else {
+                val c = displayed[pos]
+                val cp: Int
+                val charLen: Int
+                if (Character.isHighSurrogate(c) && pos + 1 < len && Character.isLowSurrogate(displayed[pos + 1])) {
+                    cp = Character.toCodePoint(c, displayed[pos + 1])
+                    charLen = 2
+                } else if (Character.isSurrogate(c)) {
+                    cp = 0xFFFD
+                    charLen = 1
+                } else {
+                    cp = c.code
+                    charLen = 1
+                }
+                end = pos + charLen
+                advance = font.width(FormattedCharSequence { sink -> sink.accept(0, Style.EMPTY, cp) })
+            }
+            if (positionInText < x + advance / 2f) return pos
+            if (positionInText <= x + advance) return end
             x += advance
+            pos = end
         }
-        return displayed.length
+        return len
     }
 }

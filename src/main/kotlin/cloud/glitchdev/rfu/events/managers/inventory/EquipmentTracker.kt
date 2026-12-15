@@ -35,9 +35,7 @@ object EquipmentTracker : RegisteredEvent {
 
         scope.registerSetSlotEvent { _, _, _ ->
             scheduleDebouncedCheck(scope) {
-                //~ if >=26.2 'mc.screen' -> 'mc.gui.screen()' {
                 val screen = mc.gui.screen() ?: return@scheduleDebouncedCheck
-                //~}
                 val title = screen.title.toUnformattedString()
                 val player = mc.player ?: return@scheduleDebouncedCheck
                 val items = player.containerMenu.slots.map { it.item }

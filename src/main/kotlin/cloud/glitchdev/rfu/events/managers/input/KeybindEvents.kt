@@ -49,9 +49,7 @@ object KeybindEvents : AbstractEventManager<() -> Unit, KeybindTask>(), Register
     fun isPressed(key: InputConstants.Key): Boolean = isPressed(key.toConfigCode())
 
     private fun getCurrentScreen(): Screen? {
-        //~ if >=26.2 'mc.screen' -> 'mc.gui.screen()' {
         return mc.gui.screen()
-        //~}
     }
 
     private fun isTextInputFocused(screen: Screen?): Boolean {

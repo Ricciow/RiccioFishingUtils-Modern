@@ -11,23 +11,15 @@ import java.awt.Color
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
+import cloud.glitchdev.rfu.events.managers.render.LevelRenderContext
 import net.minecraft.client.gui.Font
 import net.minecraft.client.renderer.blockentity.BeaconRenderer
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
-//?if < 26.2 {
-/*import net.minecraft.client.renderer.culling.Frustum
-*///?}
 
 object Render3D {
     val camera : Camera
-        get() = 
-        //? if >=26.2 {
-        mc.gameRenderer.mainCamera()
-        //?} else {
-        /*mc.gameRenderer.mainCamera
-        *///?}
+        get() = mc.gameRenderer.mainCamera()
 
     fun builder(shape: Shape, context: LevelRenderContext) = Render3DBuilder(shape, context)
 
@@ -76,12 +68,7 @@ object Render3D {
             return
         }
 
-        //? if >=26.2 {
         val matrixStack = context.poseStack()
-        //?} else {
-        /*val consumers = context.bufferSource()
-        val matrixStack = context.poseStack()
-        *///?}
 
         val camPos = camera.position()
         val vecToSphere = location.subtract(camPos)
@@ -96,11 +83,7 @@ object Render3D {
         val matrix = Matrix4f(matrixStack.last().pose())
 
         if (filled) {
-            //? if >=26.2 {
-            context.submitNodeCollector().submitCustomGeometry(matrixStack, RFURenderTypes.TRANSLUCENT_SHAPE) { _, buffer ->
-            //?} else {
-            /*val buffer = consumers.getBuffer(RFURenderTypes.TRANSLUCENT_SHAPE)
-            *///?}
+            context.submitNodeCollector().submitCustomGeometry(matrixStack, RenderTypes.debugQuads()) { _, buffer ->
 
             for (i in 0 until stacks) {
                 val lat0 = Math.PI * (-0.5 + i.toDouble() / stacks)
@@ -132,9 +115,7 @@ object Render3D {
                     drawVertexSolid(buffer, matrix, x3.toFloat(), z1.toFloat(), y3.toFloat(), color, x3.toFloat() / radius, z1.toFloat() / radius, y3.toFloat() / radius)
                 }
             }
-            //? if >=26.2 {
             }
-            //?}
         }
 
         if (borderColor != null) {
@@ -145,11 +126,7 @@ object Render3D {
                 lineWidth
             }
 
-            //? if >=26.2 {
             context.submitNodeCollector().submitCustomGeometry(matrixStack, RenderTypes.LINES) { _, buffer ->
-            //?} else {
-            /*val buffer = consumers.getBuffer(RenderTypes.LINES)
-            *///?}
 
             for (i in 0 until stacks) {
                 val lat0 = Math.PI * (-0.5 + (i.toDouble() - 1) / stacks)
@@ -173,9 +150,7 @@ object Render3D {
                     drawLine(buffer, matrix, (x0 * zr1).toFloat(), z1.toFloat(), (y0 * zr1).toFloat(), (x1 * zr1).toFloat(), z1.toFloat(), (y1 * zr1).toFloat(), borderColor, finalLineWidth)
                 }
             }
-            //? if >=26.2 {
             }
-            //?}
         }
 
         matrixStack.popPose()
@@ -198,12 +173,7 @@ object Render3D {
             return
         }
 
-        //? if >=26.2 {
         val matrixStack = context.poseStack()
-        //?} else {
-        /*val consumers = context.bufferSource()
-        val matrixStack = context.poseStack()
-        *///?}
 
         val camPos = camera.position()
         val vecToCylinder = location.subtract(camPos)
@@ -218,11 +188,7 @@ object Render3D {
             )
             val matrix = Matrix4f(matrixStack.last().pose())
 
-            //? if >=26.2 {
-            context.submitNodeCollector().submitCustomGeometry(matrixStack, RFURenderTypes.TRANSLUCENT_SHAPE) { _, solidBuffer ->
-            //?} else {
-            /*val solidBuffer = consumers.getBuffer(RFURenderTypes.TRANSLUCENT_SHAPE)
-            *///?}
+            context.submitNodeCollector().submitCustomGeometry(matrixStack, RenderTypes.debugQuads()) { _, solidBuffer ->
 
             for (i in 0 until slices) {
                 val angle0 = 2 * Math.PI * i.toDouble() / slices
@@ -248,9 +214,7 @@ object Render3D {
                 drawVertexSolid(solidBuffer, matrix, x1, height, z1, color)
                 drawVertexSolid(solidBuffer, matrix, x0, height, z0, color)
             }
-            //? if >=26.2 {
             }
-            //?}
 
             if (borderColor != null && (topBorder || bottomBorder)) {
                 val distance = vecToCylinder.length()
@@ -260,11 +224,7 @@ object Render3D {
                     lineWidth
                 }
 
-                //? if >=26.2 {
                 context.submitNodeCollector().submitCustomGeometry(matrixStack, RenderTypes.LINES) { _, lineBuffer ->
-                //?} else {
-                /*val lineBuffer = consumers.getBuffer(RenderTypes.LINES)
-                *///?}
 
                 val topY = maxOf(0f, height)
                 val bottomY = minOf(0f, height)
@@ -285,9 +245,7 @@ object Render3D {
                         drawLine(lineBuffer, matrix, x0, bottomY, z0, x1, bottomY, z1, borderColor, finalLineWidth)
                     }
                 }
-                //? if >=26.2 {
                 }
-                //?}
             }
 
         } finally {
@@ -309,12 +267,7 @@ object Render3D {
         val halfSize = size / 2f
         if (!isVisible(AABB(location, location).inflate(halfSize.toDouble()))) return
 
-        //? if >=26.2 {
         val matrixStack = context.poseStack()
-        //?} else {
-        /*val consumers = context.bufferSource()
-        val matrixStack = context.poseStack()
-        *///?}
 
         val vecToCube = location.subtract(camera.position())
         matrixStack.pushPose()
@@ -325,11 +278,7 @@ object Render3D {
             val max = halfSize
 
             if (filled) {
-                //? if >=26.2 {
-                context.submitNodeCollector().submitCustomGeometry(matrixStack, RFURenderTypes.TRANSLUCENT_SHAPE) { _, buffer ->
-                //?} else {
-                /*val buffer = consumers.getBuffer(RFURenderTypes.TRANSLUCENT_SHAPE)
-                *///?}
+                context.submitNodeCollector().submitCustomGeometry(matrixStack, RenderTypes.debugQuads()) { _, buffer ->
 
                 // Bottom and top.
                 drawVertexSolid(buffer, matrix, min, min, min, color, 0f, -1f, 0f)
@@ -360,9 +309,7 @@ object Render3D {
                 drawVertexSolid(buffer, matrix, max, max, min, color, 1f, 0f, 0f)
                 drawVertexSolid(buffer, matrix, max, max, max, color, 1f, 0f, 0f)
                 drawVertexSolid(buffer, matrix, max, min, max, color, 1f, 0f, 0f)
-                //? if >=26.2 {
                 }
-                //?}
             }
 
             val outlineColor = borderColor ?: if (!filled) color else null
@@ -374,11 +321,7 @@ object Render3D {
                     lineWidth
                 }
 
-                //? if >=26.2 {
                 context.submitNodeCollector().submitCustomGeometry(matrixStack, RenderTypes.LINES) { _, buffer ->
-                //?} else {
-                /*val buffer = consumers.getBuffer(RenderTypes.LINES)
-                *///?}
 
                 for (y in floatArrayOf(min, max)) {
                     drawLine(buffer, matrix, min, y, min, max, y, min, outlineColor, finalLineWidth)
@@ -391,9 +334,7 @@ object Render3D {
                         drawLine(buffer, matrix, x, min, z, x, max, z, outlineColor, finalLineWidth)
                     }
                 }
-                //? if >=26.2 {
                 }
-                //?}
             }
         } finally {
             matrixStack.popPose()
@@ -408,12 +349,7 @@ object Render3D {
         lineWidth: Float = 2.0f,
         scaleWithDistance: Boolean = false
     ) {
-        //? if >=26.2 {
         val matrixStack = context.poseStack()
-        //?} else {
-        /*val consumers = context.bufferSource()
-        val matrixStack = context.poseStack()
-        *///?}
 
         val camPos = camera.position()
         val relStart = start.subtract(camPos)
@@ -430,14 +366,9 @@ object Render3D {
         matrixStack.pushPose()
         val matrix = Matrix4f(matrixStack.last().pose())
         
-        //? if >=26.2 {
         context.submitNodeCollector().submitCustomGeometry(matrixStack, RenderTypes.LINES) { _, buffer ->
             drawLine(buffer, matrix, relStart.x.toFloat(), relStart.y.toFloat(), relStart.z.toFloat(), relEnd.x.toFloat(), relEnd.y.toFloat(), relEnd.z.toFloat(), color, finalLineWidth)
         }
-        //?} else {
-        /*val buffer = consumers.getBuffer(RenderTypes.LINES)
-        drawLine(buffer, matrix, relStart.x.toFloat(), relStart.y.toFloat(), relStart.z.toFloat(), relEnd.x.toFloat(), relEnd.y.toFloat(), relEnd.z.toFloat(), color, finalLineWidth)
-        *///?}
 
         matrixStack.popPose()
     }
@@ -478,18 +409,7 @@ object Render3D {
     }
 
     private fun isVisible(bounds: AABB): Boolean {
-        //? if >=26.2 {
         return mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState.cullFrustum.isVisible(bounds)
-        //?} else {
-        /*val projectionMatrix = mc.gameRenderer.gameRenderState.levelRenderState.cameraRenderState.projectionMatrix
-
-        val quaternion = camera.rotation().conjugate(org.joml.Quaternionf())
-        val viewMatrix = Matrix4f().rotation(quaternion)
-        val frustum = Frustum(viewMatrix, projectionMatrix)
-        val camPos = camera.position()
-        frustum.prepare(camPos.x, camPos.y, camPos.z)
-        return frustum.isVisible(bounds)
-        *///?}
     }
 
     private fun buildSphereBounds(location: Vec3, radius: Float): AABB {

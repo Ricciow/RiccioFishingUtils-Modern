@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = UScreen.class, remap = false)
 public abstract class UScreenMixin {
     @WrapOperation(
-        method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V",
+        method = "extractRenderState",
         at = @At(
             value = "INVOKE",
             target = "Lgg/essential/universal/UScreen;uExtractRenderState(IIF)Lgg/essential/universal/UScreen$RenderState;"

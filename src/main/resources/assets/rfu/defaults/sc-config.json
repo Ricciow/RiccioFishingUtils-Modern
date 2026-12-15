@@ -3,7 +3,7 @@
   "categories": {
     "GENERAL_WATER": {
       "displayName": "General Water",
-      "islands": ["Hub", "The Farming Islands", "Spider's Den", "Crystal Hollows", "Dwarven Mines", "The Park"]
+      "islands": ["The Farming Islands", "Spider's Den", "Crystal Hollows", "Dwarven Mines", "The Park"]
     },
     "HOTSPOT_WATER": {
       "displayName": "Hotspot Water",
@@ -12,6 +12,10 @@
     "HOTSPOT_LAVA": {
       "displayName": "Hotspot Lava",
       "islands": ["Crimson Isle"]
+    },
+    "HUB": {
+      "displayName": "Hub",
+      "islands": ["Hub"]
     },
     "OASIS": {
       "displayName": "Oasis (The Farming Islands)",
@@ -64,10 +68,10 @@
       "plural": "Sea Walkers",
       "article": "a",
       "special": false,
-      "style": "§2",
+      "style": "§7",
       "catchMessage": "You caught a Sea Walker.",
       "liquidType": "WATER",
-      "category": "GENERAL_WATER",
+      "category": "HUB",
       "lsRangeEnabled": false,
       "bossbar": false,
       "rareSCAlert": false,
@@ -169,11 +173,12 @@
       "style": "§9",
       "catchMessage": "The Water Hydra has come to test your strength.",
       "liquidType": "WATER",
-      "category": "GENERAL_WATER",
+      "category": "HUB",
       "lsRangeEnabled": true,
       "bossbar": true,
       "rareSCAlert": true,
-      "scDisplayColor": "§9"
+      "scDisplayColor": "§9",
+      "invulnerabilityTimer": false
     },
     "Poisoned Water Worm": {
       "name": "Poisoned Water Worm",
@@ -259,19 +264,34 @@
       "rareSCAlert": false,
       "scDisplayColor": "§a"
     },
-    "Deep Sea Protector": {
-      "name": "Deep Sea Protector",
-      "plural": "Deep Sea Protectors",
-      "article": "a",
+    "Outpost Protector": {
+      "name": "Outpost Protector",
+      "plural": "Outpost Protectors",
+      "article": "an",
       "special": false,
       "style": "§7",
-      "catchMessage": "You have awoken the Deep Sea Protector, prepare for a battle!",
+      "catchMessage": "You have awoken the Outpost Protector, prepare for a battle!",
       "liquidType": "WATER",
-      "category": "GENERAL_WATER",
+      "category": "HUB",
       "lsRangeEnabled": false,
       "bossbar": false,
       "rareSCAlert": false,
       "scDisplayColor": "§3"
+    },
+    "Hub Guardian": {
+      "name": "Hub Guardian",
+      "plural": "Hub Guardians",
+      "article": "a",
+      "special": true,
+      "style": "§9",
+      "catchMessage": "You've discovered a Hub Guardian of the sea.",
+      "liquidType": "WATER",
+      "category": "HUB",
+      "lsRangeEnabled": true,
+      "bossbar": true,
+      "rareSCAlert": true,
+      "scDisplayColor": "§9",
+      "invulnerabilityTimer": false
     },
     "Blue Ringed Octopus": {
       "name": "Blue Ringed Octopus",
@@ -547,7 +567,7 @@
       "style": "§7",
       "catchMessage": "You reeled in a Sea Archer.",
       "liquidType": "WATER",
-      "category": "GENERAL_WATER",
+      "category": "HUB",
       "lsRangeEnabled": false,
       "bossbar": false,
       "rareSCAlert": false,
@@ -575,21 +595,7 @@
       "style": "§7",
       "catchMessage": "Gross! A Sea Leech!",
       "liquidType": "WATER",
-      "category": "GENERAL_WATER",
-      "lsRangeEnabled": false,
-      "bossbar": false,
-      "rareSCAlert": false,
-      "scDisplayColor": "§3"
-    },
-    "Guardian Defender": {
-      "name": "Guardian Defender",
-      "plural": "Guardian Defenders",
-      "article": "a",
-      "special": false,
-      "style": "§3",
-      "catchMessage": "You\u0027ve discovered a Guardian Defender of the sea.",
-      "liquidType": "WATER",
-      "category": "GENERAL_WATER",
+      "category": "HUB",
       "lsRangeEnabled": false,
       "bossbar": false,
       "rareSCAlert": false,

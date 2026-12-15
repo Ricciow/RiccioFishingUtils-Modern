@@ -2,6 +2,10 @@ package cloud.glitchdev.rfu.mixin;
 
 import cloud.glitchdev.rfu.access.EntityAccess;
 import net.minecraft.world.entity.Entity;
+//? if >=26.4 {
+import net.minecraft.world.entity.EntityFluidInteraction;
+import org.spongepowered.asm.mixin.gen.Accessor;
+//?}
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -12,6 +16,12 @@ import java.awt.Color;
 
 @Mixin(Entity.class)
 public abstract class EntityMixin implements EntityAccess {
+
+    //? if >=26.4 {
+    @Override
+    @Accessor("fluidInteraction")
+    public abstract EntityFluidInteraction rfu$getFluidInteraction();
+    //?}
 
     @Unique
     private boolean rfu$isGlowing = false;

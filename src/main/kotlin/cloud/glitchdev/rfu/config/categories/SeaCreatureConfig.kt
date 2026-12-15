@@ -25,12 +25,8 @@ object SeaCreatureConfig : Category("Sea Creatures") {
         customButton(
             {
                 @Suppress("UnstableApiUsage")
-                //~ if >=26.2 'screen' -> 'gui.screen()' {
                 val window = SeaCreatureEditWindow(mc.gui.screen() as? ConfigScreen)
-                //~}
-                //~ if >=26.2 'setScreen' -> 'gui.setScreen' {
                 mc.gui.setScreen(window)
-                //~}
             },
             "Edit Sea Creatures",
             "Open a window to edit sea creature properties (Name, Plural, Article, Special, etc.)",

@@ -7,7 +7,7 @@ import net.minecraft.client.resources.DefaultPlayerSkin
 import net.minecraft.resources.Identifier
 import net.minecraft.world.phys.Vec3
 import java.awt.Color
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
+import cloud.glitchdev.rfu.events.managers.render.LevelRenderContext
 
 class Render3DBuilder(val shape: Shape, val context: LevelRenderContext) {
     var position: Vec3 = Vec3.ZERO

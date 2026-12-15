@@ -8,7 +8,7 @@ Minecraft Mod for Hypixel SkyBlock
 
 ## What it does
 
-RiccioFishingUtils is a Fabric Mod for Minecraft 26.1.x, 26.2 and 26.3 that adds many useful features to [Hypixel SkyBlock](https://wiki.hypixel.net/Fishing) focused mostly on fishing.
+RiccioFishingUtils is a Fabric Mod for Minecraft 26.2, 26.3 and 26.4 that adds many useful features to [Hypixel SkyBlock](https://wiki.hypixel.net/Fishing) focused mostly on fishing.
 
 * **Party Finder:** Get parties for your fishing duties!
 * **Lootshare Range** See the range of lootshare on your mobs!

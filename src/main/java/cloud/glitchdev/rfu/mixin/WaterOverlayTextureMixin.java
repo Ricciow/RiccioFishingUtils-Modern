@@ -13,11 +13,7 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(ScreenEffectRenderer.class)
 public class WaterOverlayTextureMixin {
-    //? if >=26.2 {
     @WrapOperation(method = "submitWater", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/rendertype/RenderTypes;blockScreenEffect(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/rendertype/RenderType;"))
-    //?} else {
-    /*@WrapOperation(method = "renderWater", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/rendertype/RenderTypes;blockScreenEffect(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/rendertype/RenderType;"))
-    *///?}
     private static RenderType rfu$waterOverlayTexture(Identifier texture, Operation<RenderType> original) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) return original.call(texture);

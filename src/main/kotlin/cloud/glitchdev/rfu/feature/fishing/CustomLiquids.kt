@@ -2,6 +2,9 @@ package cloud.glitchdev.rfu.feature.fishing
 
 import cloud.glitchdev.rfu.RiccioFishingUtils.mc
 import cloud.glitchdev.rfu.access.CameraFluidStateAccess
+//? if >=26.4 {
+import cloud.glitchdev.rfu.access.EntityAccess
+//?}
 import cloud.glitchdev.rfu.config.categories.GeneralFishing
 import cloud.glitchdev.rfu.config.categories.LavaFishing
 import cloud.glitchdev.rfu.constants.fishing.LiquidTypes
@@ -28,12 +31,12 @@ import net.minecraft.client.renderer.fog.environment.WaterFogEnvironment
 import net.minecraft.client.resources.model.sprite.Material
 import net.minecraft.data.AtlasIds
 import net.minecraft.resources.Identifier
-import net.minecraft.tags.FluidTags
 import net.minecraft.world.entity.Avatar
 import net.minecraft.world.entity.item.ItemEntity
 import net.minecraft.world.entity.projectile.FishingHook
 import net.minecraft.world.level.material.FluidState
 import net.minecraft.world.level.material.Fluids
+import net.minecraft.world.level.material.FogType
 import java.awt.Color
 
 @RFUFeature
@@ -64,11 +67,7 @@ object CustomLiquids : Feature {
             val liquid = context.state.customLiquid() ?: return@registerCameraFluidEvent
             context.disableFog = liquid.disableFog ||
                 (liquid.customStyle == LiquidTypes.LAVA && CustomLiquidTextures.opacity(liquid, LiquidTypes.LAVA) == 0)
-            if (context.tag == FluidTags.WATER) {
-                context.matches = liquid.customStyle == LiquidTypes.WATER
-            } else if (context.tag == FluidTags.LAVA) {
-                context.matches = liquid.customStyle == LiquidTypes.LAVA
-            }
+            context.fogType = if (liquid.customStyle.isWater()) FogType.WATER else FogType.LAVA
         }
 
         scope.registerFogColorEvent { context ->
@@ -126,9 +125,7 @@ object CustomLiquids : Feature {
             }
             previousSettings = settings
             if (needsRebuild) {
-                //~ if >=26.2 'levelRenderer' -> 'levelExtractor' {
                 mc.levelExtractor.allChanged()
-                //~}
             }
         }
     }
@@ -151,15 +148,22 @@ object CustomLiquids : Feature {
     private fun customLiquidAt(camera: Camera): LiquidTypes? =
         (camera as CameraFluidStateAccess).`rfu$getFogFluidState`()?.customLiquid()
 
-    private fun customLiquidAtEyes(player: LocalPlayer): LiquidTypes? = when {
-        player.isEyeInFluid(FluidTags.WATER) && GeneralFishing.customWater -> LiquidTypes.WATER
-        player.isEyeInFluid(FluidTags.LAVA) && LavaFishing.customLava -> LiquidTypes.LAVA
-        else -> null
+    private fun customLiquidAtEyes(player: LocalPlayer): LiquidTypes? {
+        //? if >=26.4 {
+        val fluidInteraction = (player as EntityAccess).`rfu$getFluidInteraction`()
+        //?} else {
+        /*val fluidInteraction = player
+        *///?}
+        return when {
+            GeneralFishing.customWater && fluidInteraction.isEyeInFluid(LiquidTypes.WATER.fluidKey) -> LiquidTypes.WATER
+            LavaFishing.customLava && fluidInteraction.isEyeInFluid(LiquidTypes.LAVA.fluidKey) -> LiquidTypes.LAVA
+            else -> null
+        }
     }
 
     private fun FluidState.customLiquid(): LiquidTypes? = when {
-        `is`(FluidTags.WATER) && GeneralFishing.customWater -> LiquidTypes.WATER
-        `is`(FluidTags.LAVA) && LavaFishing.customLava -> LiquidTypes.LAVA
+        `is`(LiquidTypes.WATER.fluidKey) && GeneralFishing.customWater -> LiquidTypes.WATER
+        `is`(LiquidTypes.LAVA.fluidKey) && LavaFishing.customLava -> LiquidTypes.LAVA
         else -> null
     }
 

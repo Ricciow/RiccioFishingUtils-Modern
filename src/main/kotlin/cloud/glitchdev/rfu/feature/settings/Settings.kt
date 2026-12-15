@@ -41,7 +41,6 @@ object Settings : SimpleCommand("rfu") {
     }
 
     fun open(query: String = "", onClose: () -> Unit = {}) {
-        //~ if >=26.2 'mc.screen' -> 'mc.gui.screen()' {
         mc.schedule {
             if (HudWindow.isEditingOpen) HudWindow.onWindowClose()
             val screen = ResourcefulConfigScreen.make(settings).withQuery(query).build()
@@ -51,10 +50,7 @@ object Settings : SimpleCommand("rfu") {
                     mc.schedule { onClose() }
                 }
             }
-            //~ if >=26.2 'setScreen' -> 'gui.setScreen' {
             mc.gui.setScreen(screen)
-            //~}
         }
-        //~}
     }
 }

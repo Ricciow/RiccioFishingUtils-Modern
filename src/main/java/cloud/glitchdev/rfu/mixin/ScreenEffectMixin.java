@@ -25,10 +25,8 @@ import net.minecraft.client.renderer.extract.LevelExtractor;
 public class ScreenEffectMixin {
     //? if >=26.3 {
     @WrapOperation(method = "extractPlayerState", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/ARGB;colorFromFloat(FFFF)I"))
-    //?} else if >=26.2 {
+    //?} else {
     /*@WrapOperation(method = "submitWater", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/ARGB;colorFromFloat(FFFF)I"))
-    *///?} else {
-    /*@WrapOperation(method = "renderWater", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/ARGB;colorFromFloat(FFFF)I"))
     *///?}
     //? if >=26.3 {
     private int rfu$waterOverlayColor(float alpha, float red, float green, float blue, Operation<Integer> original) {
@@ -45,10 +43,8 @@ public class ScreenEffectMixin {
 
     //? if >=26.3 {
     @WrapOperation(method = "extractPlayerState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isEyeInFluid(Lnet/minecraft/tags/TagKey;)Z"))
-    //?} else if >=26.2 {
+    //?} else {
     /*@WrapOperation(method = "submit", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isEyeInFluid(Lnet/minecraft/tags/TagKey;)Z"))
-    *///?} else {
-    /*@WrapOperation(method = "renderScreenEffect", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isEyeInFluid(Lnet/minecraft/tags/TagKey;)Z"))
     *///?}
     private boolean rfu$waterOverlay(LocalPlayer player, TagKey<Fluid> fluid, Operation<Boolean> original) {
         OverlayContext context = new OverlayContext(player, original.call(player, fluid));
@@ -58,10 +54,8 @@ public class ScreenEffectMixin {
 
     //? if >=26.3 {
     @WrapOperation(method = "extractPlayerState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isOnFire()Z"))
-    //?} else if >=26.2 {
+    //?} else {
     /*@WrapOperation(method = "submit", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isOnFire()Z"))
-    *///?} else {
-    /*@WrapOperation(method = "renderScreenEffect", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isOnFire()Z"))
     *///?}
     private boolean rfu$fireOverlay(LocalPlayer player, Operation<Boolean> original) {
         OverlayContext context = new OverlayContext(player, original.call(player));

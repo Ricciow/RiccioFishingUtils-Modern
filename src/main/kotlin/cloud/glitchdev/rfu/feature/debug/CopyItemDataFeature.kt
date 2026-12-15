@@ -40,10 +40,11 @@ object CopyItemDataFeature : Feature {
     }
 
     fun copyCurrentItemData() {
-        //~ if >=26.2 'mc.screen' -> 'mc.gui.screen()' {
         val screen = mc.gui.screen()
+        val hoveredSlot = (screen as? AbstractContainerScreenAccessor)?.`rfu$getHoveredSlot`()
+        //~ if >=26.4 'hoveredSlot?.item' -> 'hoveredSlot?.slot()?.item' {
+        val hoveredSlotItem = hoveredSlot?.slot()?.item
         //~}
-        val hoveredSlotItem: ItemStack? = (screen as? AbstractContainerScreenAccessor)?.`rfu$getHoveredSlot`()?.item
         val itemStack = if (hoveredSlotItem != null && !hoveredSlotItem.isEmpty) {
             hoveredSlotItem
         } else {
@@ -75,9 +76,7 @@ object CopyItemDataFeature : Feature {
     }
 
     fun copyContainerData() {
-        //~ if >=26.2 'mc.screen' -> 'mc.gui.screen()' {
         val screen = mc.gui.screen() as? AbstractContainerScreen<*>
-        //~}
         if (screen == null) {
             Chat.sendMessage(
                 TextUtils.debugLiteral("No container screen open to copy data from.", TextStyle(TextColor.LIGHT_RED))

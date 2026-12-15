@@ -15,15 +15,30 @@ public abstract class ScreenMixin {
         method = "extractRenderStateWithTooltipAndSubtitles",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;extractDeferredElements(IIF)V"
+            //? if >=26.4 {
+            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;extractDeferredElements()V"
+            //?} else {
+            /*target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;extractDeferredElements(IIF)V"
+            *///?}
         )
     )
-    private void rfu$renderHudOnInventory(GuiGraphicsExtractor instance, int mouseX, int mouseY, float a, Operation<Void> original) {
+    //? if >=26.4 {
+    private void rfu$renderHudOnInventory(GuiGraphicsExtractor instance, Operation<Void> original) {
+        int mouseX = instance.mouseX();
+        int mouseY = instance.mouseY();
+        float a = instance.partialTicks();
+    //?} else {
+    /*private void rfu$renderHudOnInventory(GuiGraphicsExtractor instance, int mouseX, int mouseY, float a, Operation<Void> original) {
+    *///?}
         if ((Screen) (Object) this instanceof AbstractContainerScreen) {
             instance.nextStratum();
             HudWindow.INSTANCE.renderOnInventory(instance, mouseX, mouseY, a);
             instance.nextStratum();
         }
-        original.call(instance, mouseX, mouseY, a);
+        //? if >=26.4 {
+        original.call(instance);
+        //?} else {
+        /*original.call(instance, mouseX, mouseY, a);
+        *///?}
     }
 }
