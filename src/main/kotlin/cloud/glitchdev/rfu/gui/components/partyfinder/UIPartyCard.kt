@@ -333,11 +333,12 @@ class UIPartyCard(
             .sortedBy {
                 when (it.id) {
                     "bobbin_time" -> 1
-                    "bloodshot" -> 2
-                    "enderman_9" -> 3
-                    "wither_impact" -> 4
-                    "brain_food" -> 5
-                    else -> 6
+                    "frozen_blaze" -> 2
+                    "bloodshot" -> 3
+                    "enderman_9" -> 4
+                    "wither_impact" -> 5
+                    "brain_food" -> 6
+                    else -> 7
                 }
             }
         if (activeRequisites.isEmpty() && !showNoRequirements) return

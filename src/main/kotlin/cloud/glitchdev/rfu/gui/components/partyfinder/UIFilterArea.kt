@@ -150,7 +150,8 @@ class UIFilterArea(private val filterHeight: YConstraint, var onFilterChange: ()
             RequisiteFilter("enderman_9", "Enderman 9"),
             RequisiteFilter("brain_food", "Brain Food"),
             RequisiteFilter("bloodshot", "Bloodshot"),
-            RequisiteFilter("wither_impact", "Wither Impact")
+            RequisiteFilter("wither_impact", "Wither Impact"),
+            RequisiteFilter("frozen_blaze", "Frozen Blaze")
         )
 
         for (req in requisites) {

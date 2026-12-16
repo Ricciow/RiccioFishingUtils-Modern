@@ -115,6 +115,10 @@ object PartyRequirementsManager : RegisteredEvent {
         return playerRequisites?.requisites?.get("wither_impact") ?: true
     }
 
+    fun hasFrozenBlaze(): Boolean {
+        return playerRequisites?.requisites?.get("frozen_blaze") ?: true
+    }
+
     fun hasBobbinTime(minimumLevel: Int): Boolean =
         playerRequisites?.let { it.bobbinTimeLevel >= minimumLevel } ?: true
 
@@ -142,6 +146,7 @@ object PartyRequirementsManager : RegisteredEvent {
                 "bloodshot" -> if (!hasBloodshotBelt()) failures.add(PartyValidationResult.MissingRequisite("bloodshot", requisite.name))
                 "enderman_9" -> if (!hasEnderman9()) failures.add(PartyValidationResult.MissingRequisite("enderman_9", requisite.name))
                 "wither_impact" -> if (!hasWitherImpact()) failures.add(PartyValidationResult.MissingRequisite("wither_impact", requisite.name))
+                "frozen_blaze" -> if (!hasFrozenBlaze()) failures.add(PartyValidationResult.MissingRequisite("frozen_blaze", requisite.name))
             }
         }
 

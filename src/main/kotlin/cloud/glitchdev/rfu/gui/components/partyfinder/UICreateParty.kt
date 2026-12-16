@@ -89,6 +89,7 @@ class UICreateParty : UIContainer() {
     private lateinit var brainFoodToggle: UIToggleCard
     private lateinit var bloodshotToggle: UIToggleCard
     private lateinit var witherImpactToggle: UIToggleCard
+    private lateinit var frozenBlazeToggle: UIToggleCard
     private lateinit var bobbinTimeSelector: UIDropdownCard
     private lateinit var submitButton: UIButton
     private var lastSubmitTime = 0L
@@ -404,6 +405,19 @@ class UICreateParty : UIContainer() {
             y = CramSiblingConstraint(3f)
         } childOf reqContainer
 
+        frozenBlazeToggle = UIToggleCard(party.getRequisite("frozen_blaze", "Frozen Blaze").toDataOption(), party.getRequisite("frozen_blaze", "Frozen Blaze").value) { selected ->
+            if (selected && !PartyRequirementsManager.hasFrozenBlaze()) {
+                frozenBlazeToggle.selected = false
+                val result = PartyRequirementsManager.PartyValidationResult.MissingRequisite("frozen_blaze", "Frozen Blaze")
+                popup.showWarning(result.getErrorMessage())
+            } else {
+                updatePartyModel()
+            }
+        }.constrain {
+            x = CramSiblingConstraint(5f)
+            y = CramSiblingConstraint(3f)
+        } childOf reqContainer
+
         bobbinTimeSelector = UIDropdownCard(
             arrayListOf(
                 DataOption(0, "DISABLED"),
@@ -590,6 +604,7 @@ class UICreateParty : UIContainer() {
         party.setRequisite("brain_food", "Brain Food", brainFoodToggle.selected)
         party.setRequisite("bloodshot", "Bloodshot", bloodshotToggle.selected)
         party.setRequisite("wither_impact", "Wither Impact", witherImpactToggle.selected)
+        party.setRequisite("frozen_blaze", "Frozen Blaze", frozenBlazeToggle.selected)
         val bobbinTime = bobbinTimeSelector.getSelectedItem().value as Int
         party.setRequisite("bobbin_time", "Bobbin' Time", bobbinTime > 0, bobbinTime.takeIf { it > 0 })
     }
@@ -611,6 +626,7 @@ class UICreateParty : UIContainer() {
         brainFoodToggle.selected = party.getRequisite("brain_food", "Brain Food").value
         bloodshotToggle.selected = party.getRequisite("bloodshot", "Bloodshot").value
         witherImpactToggle.selected = party.getRequisite("wither_impact", "Wither Impact").value
+        frozenBlazeToggle.selected = party.getRequisite("frozen_blaze", "Frozen Blaze").value
         bobbinTimeSelector.setSelected(bobbinTimeSelector.values[bobbinTimeIndex()])
 
         updateButtonLabel()

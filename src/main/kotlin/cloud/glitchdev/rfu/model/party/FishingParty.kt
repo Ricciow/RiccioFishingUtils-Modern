@@ -81,6 +81,7 @@ data class FishingParty(
                     Requisite("brain_food", "Brain Food", false),
                     Requisite("bloodshot", "Bloodshot", false),
                     Requisite("wither_impact", "Wither Impact", false),
+                    Requisite("frozen_blaze", "Frozen Blaze", false),
                 ),
                 listOf(),
                 Players(maxOf(Party.effectiveMemberCount, 1), 6)
