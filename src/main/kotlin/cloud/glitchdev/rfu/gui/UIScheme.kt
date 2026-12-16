@@ -148,6 +148,9 @@ object UIScheme {
     val pfConditionCardCanJoinBorder = Color(23, 209, 51)
     val pfConditionCardIsland = Color(45, 45, 45)
     val pfConditionCardIslandBorder = Color(100, 100, 100)
+    val pfConditionCardExclude = Color(58, 22, 22)
+    val pfConditionCardExcludeBorder = Color(220, 75, 75)
+    val pfConditionCardExcludeText = Color(235, 110, 110)
 
     fun getIslandColor(island: String): Color {
         val islandObj = FishingIslands.findIslandObject(island)

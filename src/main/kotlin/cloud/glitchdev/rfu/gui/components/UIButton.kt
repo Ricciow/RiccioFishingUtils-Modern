@@ -51,8 +51,6 @@ class UIButton(
     lateinit var textArea : UIText
     lateinit var innerBg : UIRoundedRectangle
     private var isButtonHovered = false
-    private var isTextHovered = false
-    private var isImageHovered = false
     private var lastWidth = -1f
     private var lastHeight = -1f
 
@@ -96,22 +94,6 @@ class UIButton(
             color = textColor
         } childOf contentParent
 
-        textArea.onMouseEnter {
-            if (!disabled) {
-                isTextHovered = true
-                textArea.animate {
-                    setColorAnimation(Animations.IN_EXP, hoverDuration, hoverTextColor)
-                }
-            }
-        }.onMouseLeave {
-            if (!disabled) {
-                isTextHovered = false
-                textArea.animate {
-                    setColorAnimation(Animations.IN_EXP, hoverDuration, textColor)
-                }
-            }
-        }
-
         if(image != null) {
             textArea.setHidden(true)
             image.constrain {
@@ -121,22 +103,6 @@ class UIButton(
                 height = 70.percent()
                 color = textColor
             } childOf contentParent
-
-            image.onMouseEnter {
-                if (!disabled) {
-                    isImageHovered = true
-                    image.animate {
-                        setColorAnimation(Animations.IN_EXP, hoverDuration, hoverTextColor)
-                    }
-                }
-            }.onMouseLeave {
-                if (!disabled) {
-                    isImageHovered = false
-                    image.animate {
-                        setColorAnimation(Animations.IN_EXP, hoverDuration, textColor)
-                    }
-                }
-            }
         }
 
         this.onMouseClick { event ->
@@ -153,15 +119,12 @@ class UIButton(
         }
         .onMouseRelease {
             if(!disabled) {
-                val targetTextColor = if (isTextHovered) hoverTextColor else textColor
+                val targetColor = if (isButtonHovered) hoverTextColor else textColor
                 textArea.animate {
-                    setColorAnimation(Animations.IN_EXP, clickDuration, targetTextColor)
+                    setColorAnimation(Animations.IN_EXP, clickDuration, targetColor)
                 }
-                image?.let {
-                    val targetImageColor = if (isImageHovered) hoverTextColor else textColor
-                    it.animate {
-                        setColorAnimation(Animations.IN_EXP, clickDuration, targetImageColor)
-                    }
+                image?.animate {
+                    setColorAnimation(Animations.IN_EXP, clickDuration, targetColor)
                 }
             }
         }
@@ -171,6 +134,12 @@ class UIButton(
                 this.animate {
                     setColorAnimation(Animations.IN_EXP, hoverDuration, hoverColor)
                 }
+                textArea.animate {
+                    setColorAnimation(Animations.IN_EXP, hoverDuration, hoverTextColor)
+                }
+                image?.animate {
+                    setColorAnimation(Animations.IN_EXP, hoverDuration, hoverTextColor)
+                }
             }
         }
         .onMouseLeave {
@@ -178,6 +147,12 @@ class UIButton(
             if(!disabled) {
                 this.animate {
                     setColorAnimation(Animations.IN_EXP, hoverDuration, primaryColor)
+                }
+                textArea.animate {
+                    setColorAnimation(Animations.IN_EXP, hoverDuration, textColor)
+                }
+                image?.animate {
+                    setColorAnimation(Animations.IN_EXP, hoverDuration, textColor)
                 }
             }
         }
@@ -208,6 +183,10 @@ class UIButton(
         }
         
         val newHeight = 9f * scale
+        if (txt.isNotEmpty()) {
+            textArea.setText("")
+            textArea.setText(txt)
+        }
         textArea.constrain {
             height = newHeight.pixels()
         }
@@ -216,10 +195,10 @@ class UIButton(
     override fun refreshColors() {
         this.constrain { color = if (disabled) disabledColor else if (isButtonHovered) hoverColor else primaryColor }
         if (::textArea.isInitialized) {
-            textArea.constrain { color = if (disabled) secondaryTextColor else if (isTextHovered) hoverTextColor else textColor }
+            textArea.constrain { color = if (disabled) secondaryTextColor else if (isButtonHovered) hoverTextColor else textColor }
         }
         if (image != null) {
-            image.constrain { color = if (disabled) secondaryTextColor else if (isImageHovered) hoverTextColor else textColor }
+            image.constrain { color = if (disabled) secondaryTextColor else if (isButtonHovered) hoverTextColor else textColor }
         }
         if (isBordered && ::innerBg.isInitialized) {
             innerBg.constrain { color = innerColor }
