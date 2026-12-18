@@ -96,7 +96,7 @@ class UILockOverlay(
     }
 
     fun setMessage(message: String?) {
-        val cleaned = message?.trim()?.takeIf { it.isNotEmpty() }
+        val cleaned = message?.replace("\\n", "\n")?.trim()?.takeIf { it.isNotEmpty() }
         if (cleaned == currentMessage) return
         currentMessage = cleaned
         if (cleaned == null) {
