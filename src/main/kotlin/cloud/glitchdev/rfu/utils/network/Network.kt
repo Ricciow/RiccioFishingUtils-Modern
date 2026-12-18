@@ -33,6 +33,7 @@ import com.google.gson.JsonParser
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource
+import java.io.ByteArrayInputStream
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -40,17 +41,17 @@ import java.net.http.HttpResponse
 import java.time.Instant
 import java.util.Base64
 import java.util.UUID
+import java.util.zip.GZIPInputStream
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 
 @AutoRegister
 object Network : RegisteredEvent {
-    class Response(val response : HttpResponse<String>?) {
-        val statusCode = response?.statusCode()
-        val body = response?.body()
+    class Response(val statusCode: Int?, val body: String?) {
+        constructor(response: HttpResponse<String>?) : this(response?.statusCode(), response?.body())
 
-        fun isSuccessful() : Boolean {
-            return statusCode != null && statusCode >= 200 && statusCode < 300
+        fun isSuccessful(): Boolean {
+            return statusCode != null && statusCode in 200..299
         }
     }
 
@@ -131,11 +132,22 @@ object Network : RegisteredEvent {
         }
     }
 
+    private fun decodeResponseBody(res: HttpResponse<ByteArray>): String {
+        val bytes = res.body() ?: return ""
+        val encoding = res.headers().firstValue("Content-Encoding").orElse("")
+        return if (encoding.equals("gzip", ignoreCase = true)) {
+            GZIPInputStream(ByteArrayInputStream(bytes)).bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } else {
+            String(bytes, Charsets.UTF_8)
+        }
+    }
+
     fun getRequest(url : String, useToken : Boolean = false, callback: (Response) -> Unit) {
         try {
             val requestBuilder = HttpRequest.newBuilder()
                 .uri(URI.create(url))
                 .header("User-Agent", USER_AGENT)
+                .header("Accept-Encoding", "gzip")
                 .GET()
 
             if (useToken) {
@@ -144,18 +156,19 @@ object Network : RegisteredEvent {
 
             val request = requestBuilder.build()
 
-            client.sendAsync(request, HttpResponse.BodyHandlers.ofString())
+            client.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray())
                 .handle { res, ex ->
-                    if (ex != null) {
-                        callback(Response(null))
+                    if (ex != null || res == null) {
+                        callback(Response(null, null))
                     } else {
-                        callback(Response(res))
+                        val decoded = runCatching { decodeResponseBody(res) }.getOrNull()
+                        callback(Response(res.statusCode(), decoded))
                     }
                 }
         }
         catch (e : Exception) {
             RFULogger.error("Error while sending GET request", e)
-            callback(Response(null))
+            callback(Response(null, null))
         }
     }
 

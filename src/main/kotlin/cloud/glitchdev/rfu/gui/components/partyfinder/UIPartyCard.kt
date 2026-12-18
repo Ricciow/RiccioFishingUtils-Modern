@@ -9,6 +9,7 @@ import cloud.glitchdev.rfu.gui.UIScheme
 import cloud.glitchdev.rfu.gui.components.UIButton
 import cloud.glitchdev.rfu.gui.components.UIPopup
 import cloud.glitchdev.rfu.gui.components.colors
+import cloud.glitchdev.rfu.gui.components.cosmetics.UICosmeticUsername
 import cloud.glitchdev.rfu.gui.window.PartyFinderWindow
 import cloud.glitchdev.rfu.model.party.FishingParty
 import cloud.glitchdev.rfu.gui.components.elementa.BoundingBoxConstraint
@@ -26,6 +27,7 @@ import cloud.glitchdev.rfu.utils.dsl.compact
 import cloud.glitchdev.rfu.utils.gui.UIImages
 import cloud.glitchdev.rfu.utils.network.PartyWebSocket
 import cloud.glitchdev.rfu.utils.network.WebSocketClient
+import gg.essential.elementa.UIComponent
 import gg.essential.elementa.components.UIBlock
 import gg.essential.elementa.components.UIContainer
 import gg.essential.elementa.components.UIRoundedRectangle
@@ -183,8 +185,16 @@ class UIPartyCard(
             x = 0.pixels
             y = 0.pixels
             width = 100.percent
+            height = (9f * UIScheme.pfCardUserScale).pixels
         } childOf textContainer
-        val userText = UIText(party.user) childOf userRow
+        val userText = UICosmeticUsername(
+            username = party.user,
+            scale = UIScheme.pfCardUserScale,
+            defaultColor = UIScheme.pfCardUserColor
+        ).constrain {
+            x = 0.pixels
+            y = 0.pixels
+        } childOf userRow
         val title = party.title
             .takeIf { it.isNotEmpty() }
             ?.let { TextEffects.BOLD.toString() + it.trimEnd() }
@@ -195,16 +205,6 @@ class UIPartyCard(
             y = SiblingConstraint(UIScheme.pfCardSmallPadding)
         } childOf textContainer
 
-        userRow.constrain {
-            height = (9f * UIScheme.pfCardUserScale).pixels
-        }
-        userText.constrain {
-            x = 0.pixels
-            y = 0.pixels
-            width = TextAspectConstraint()
-            height = 100.percent
-            color = UIScheme.pfCardUserColor.toConstraint()
-        }
         createListingAction(userRow, userText)
 
         val isFull = party.players.current >= party.players.max
@@ -368,7 +368,7 @@ class UIPartyCard(
         }
     }
 
-    private fun createListingAction(parent: UIContainer, userText: UIText) {
+    private fun createListingAction(parent: UIContainer, userText: UIComponent) {
         val isUser = party.user.isUser()
         if (!isUser) {
             blockButton = createListingButton(parent, userText, "block", "Block player") {
@@ -407,7 +407,7 @@ class UIPartyCard(
 
     private fun createListingButton(
         parent: UIContainer,
-        userText: UIText,
+        userText: UIComponent,
         icon: String,
         tooltip: String,
         onClick: () -> Unit,

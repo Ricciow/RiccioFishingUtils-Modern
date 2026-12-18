@@ -256,7 +256,7 @@ object WebSocketClient {
                 }
             }
 
-            subscriptions.forEach { (topic, _) ->
+            subscriptions.keys.sortedBy { it.startsWith("/app/") }.forEach { topic ->
                 RFULogger.dev("Re-subscribing to $topic after reconnection")
                 subscribe(topic)
             }

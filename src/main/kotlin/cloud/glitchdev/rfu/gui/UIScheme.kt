@@ -168,6 +168,41 @@ object UIScheme {
     val pfConditionCardUnknown = Color(100, 100, 100)
     val pfConditionCardUnknownBorder = Color(200, 200, 200)
 
+    //Cosmetics Window
+    val cosmeticsCardBg = pfCardBg
+    val cosmeticsCardHoverBg = pfInputBgHovered
+    val cosmeticsActiveBg = pfFilterButtonSelectedBg
+    val cosmeticsActiveHoverBg = pfInputBg
+    val cosmeticsApplyColor = Color(34, 168, 88, 220)
+    val cosmeticsApplyHoverColor = Color(44, 198, 104, 235)
+    val cosmeticsApplyDisabledColor = disabledColor
+    val cosmeticsIconDisabledBg = disabledColor
+    val cosmeticsIconDisabledText = pfCardDescriptionColor
+    val cosmeticsSlotBorderIdle = pfCardBorder
+    val cosmeticsSlotBorderDisabled = disabledColor
+    val cosmeticsPreviewBorder = pfCardBorder
+    val cosmeticsPreviewBg = Color(22, 22, 22, 242)
+    val cosmeticsChatMessageColor = Color(240, 240, 240)
+    val cosmeticsSliderTrackBg = pfFilterButtonSelectedBg
+    val cosmeticsSliderTrackDisabled = disabledColor
+    val cosmeticsPickerFrameBorder = pfCardBorder
+    val cosmeticsPickerSwatchBorder = pfCardLevelBorderColor
+    val cosmeticsPickerCursorInner = Color(20, 20, 20)
+    val cosmeticsPickerCursorInnerDisabled = Color(42, 42, 42)
+    val cosmeticsPickerDarkEndDisabled = Color(30, 30, 30)
+    val cosmeticsPickerInputBg = pfFilterButtonSelectedBg
+    val cosmeticsPickerInputHoverBg = pfInputBgHovered
+    val cosmeticsEmojiOverlayBg = pfWindowBackground
+    val cosmeticsEmojiTileBg = pfCardBg
+    val cosmeticsEmojiTileHoverBg = pfInputBgHovered
+    val cosmeticsEmojiTileSelectedBg = pfFilterButtonSelectedBg
+    val cosmeticsEmojiInputBg = pfFilterButtonSelectedBg
+    val cosmeticsEmojiInputHoverBg = pfInputBgHovered
+    val cosmeticsEmojiButtonBg = pfCardBg
+    val cosmeticsEmojiButtonHoverBg = pfInputBgHovered
+    val cosmeticsLockOverlayBg = Color(8, 10, 16, 178)
+    val cosmeticsLockIconTint = Color(235, 238, 245, 235)
+
     private class SeasonalColor(normal: Color, private val halloween: Color) : Color(normal.rgb, true) {
         override fun getRGB(): Int = if (SeasonalEffects.halloweenActive) halloween.rgb else super.getRGB()
 
