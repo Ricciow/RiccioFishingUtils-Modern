@@ -86,9 +86,15 @@ open class TitleSettings(
         }
     }
 
-    fun show(vararg values: Pair<String, Any>, condition: () -> Boolean = { true }) {
+    fun show(vararg values: Pair<String, Any>, subtitleSuffix: String = "", condition: () -> Boolean = { true }) {
+        val subtitle = subtitleTemplate.formatTemplate(*values)
+        val displayedSubtitle = when {
+            subtitleSuffix.isEmpty() -> subtitle
+            subtitle.isBlank() -> subtitleSuffix
+            else -> "$subtitle §r• $subtitleSuffix"
+        }
         Title.showTitle(
-            titleTemplate.formatTemplate(*values), subtitleTemplate.formatTemplate(*values),
+            titleTemplate.formatTemplate(*values), displayedSubtitle,
             fadeIn, durationTicks, fadeOut, condition
         )
     }

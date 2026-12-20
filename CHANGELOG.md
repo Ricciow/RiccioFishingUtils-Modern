@@ -9,6 +9,7 @@
 
 ### Changes
 - Clarified the Connect to back-end messages. And made it repeat every so often if you haven't made a choice.
+- Rare Sea Creature Alert now groups creatures caught within 0.1 seconds into one title and sound.
 
 ### Fixes
 - The Party Finder peek keybind now shows the backend disabled message in chat when Connect to Backend is turned off.
