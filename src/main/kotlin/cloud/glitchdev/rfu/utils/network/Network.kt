@@ -426,10 +426,10 @@ object Network : RegisteredEvent {
                     .withHoverEvent(HoverEvent.ShowText(Component.literal("Open $label")))
             }
 
-        val accept = Component.literal("$LIGHT_GREEN$BOLD[Enable]")
+        val accept = Component.literal("$LIGHT_GREEN$BOLD[Agree & Enable]")
             .withStyle {
                 it.withClickEvent(ClickEvent.RunCommand("/rfubackend accept"))
-                    .withHoverEvent(HoverEvent.ShowText(Component.literal("Connect to RFU")))
+                    .withHoverEvent(HoverEvent.ShowText(Component.literal("Agree to the RFU Terms of Service and Enable online features")))
             }
 
         val deny = Component.literal("$LIGHT_RED$BOLD[Keep Disabled]")
@@ -438,14 +438,14 @@ object Network : RegisteredEvent {
                     .withHoverEvent(HoverEvent.ShowText(Component.literal("Keep RFU online features off")))
             }
 
-        message.append(Component.literal("\n"))
-            .append(accept)
-            .append(Component.literal(" "))
-            .append(deny)
-            .append(Component.literal("\n "))
+        message.append(Component.literal("\n "))
             .append(policyLink("Terms of Service", "terms"))
             .append(Component.literal(" "))
             .append(policyLink("Privacy Policy", "privacy"))
+            .append(Component.literal("\n "))
+            .append(accept)
+            .append(Component.literal(" "))
+            .append(deny)
 
         Chat.sendMessage(message)
     }

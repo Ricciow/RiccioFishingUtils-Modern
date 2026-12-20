@@ -13,7 +13,7 @@ import kotlin.io.path.readText
 import kotlin.math.roundToInt
 
 object ConfigMigration {
-    const val CURRENT_VERSION = 12
+    const val CURRENT_VERSION = 13
     const val VERSION_KEY = "rfuConfigVersion"
 
     private val logger = LoggerFactory.getLogger(ConfigMigration::class.java)
@@ -58,6 +58,7 @@ object ConfigMigration {
                 9 -> migrateV9toV10(json)
                 10 -> migrateV10toV11(json)
                 11 -> migrateV11toV12(json)
+                12 -> migrateV12toV13(json)
             }
         }
     }
@@ -320,6 +321,12 @@ object ConfigMigration {
             val existing = items.mapNotNull { it.takeIf { el -> el.isJsonPrimitive }?.asString }.toSet()
             newDrops.filterNot { it in existing }.forEach { items.add(it) }
         }
+    }
+
+    private fun migrateV12toV13(json: JsonObject) {
+        val cat = getCategory(json, "Backend Settings") ?: return
+        cat.addProperty("backendAccepted", false)
+        cat.addProperty("decisionMade", false)
     }
 
     private fun deleteKey(json: JsonObject, category: String, key: String): JsonElement? {
