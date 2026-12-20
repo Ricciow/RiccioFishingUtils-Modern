@@ -417,8 +417,7 @@ object Network : RegisteredEvent {
     private fun sendAcknowledgementMessage() {
         val message = TextUtils.rfuLiteral("Enable RFU online features?", TextStyle(AQUAMARINE, BOLD))
         message.append(Component.literal(
-            "\n ${YELLOW}Enable to connect to RFU for Party Finder, dye updates and announcements." +
-                "\n ${GRAY}Connecting is optional. You can change this in /rfu → Backend Settings.\n"
+            "\n ${YELLOW}Enable to connect to RFU for Party Finder, dye updates and announcements."
         ))
 
         fun policyLink(label: String, path: String) = Component.literal("${YELLOW}${BOLD}[$label]")
@@ -439,7 +438,7 @@ object Network : RegisteredEvent {
                     .withHoverEvent(HoverEvent.ShowText(Component.literal("Keep RFU online features off")))
             }
 
-        message.append(Component.literal(" "))
+        message.append(Component.literal("\n"))
             .append(accept)
             .append(Component.literal(" "))
             .append(deny)
