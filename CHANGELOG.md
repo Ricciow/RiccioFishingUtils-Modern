@@ -8,6 +8,7 @@
   - Also, there's one available to everyone during the Christmas season!
 
 ### Changes
+- Clarified the Connect to back-end messages. And made it repeat every so often if you haven't made a choice.
 
 ### Fixes
 

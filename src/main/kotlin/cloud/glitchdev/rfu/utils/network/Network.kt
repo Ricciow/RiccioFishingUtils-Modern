@@ -6,6 +6,7 @@ import cloud.glitchdev.rfu.events.managers.connection.registerHelloEvent
 import cloud.glitchdev.rfu.events.managers.connection.registerJoinEvent
 import cloud.glitchdev.rfu.events.managers.connection.registerLocationEvent
 import cloud.glitchdev.rfu.events.managers.lifecycle.registerShutdownEvent
+import cloud.glitchdev.rfu.events.managers.lifecycle.registerTickEvent
 import cloud.glitchdev.rfu.events.managers.player.registerAfkStatusChangedEvent
 import cloud.glitchdev.rfu.RiccioFishingUtils
 import cloud.glitchdev.rfu.RiccioFishingUtils.mc
@@ -44,6 +45,10 @@ import java.util.UUID
 import java.util.zip.GZIPInputStream
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 @AutoRegister
 object Network : RegisteredEvent {
@@ -68,6 +73,8 @@ object Network : RegisteredEvent {
         private set
 
     override fun register(scope: EventScope) {
+        var nextBackendPrompt: TimeMark? = null
+
         scope.registerJoinEvent { _ ->
             if (World.isOnHypixel) {
                 cancelDisconnect()
@@ -87,12 +94,27 @@ object Network : RegisteredEvent {
         }
 
         scope.registerDisconnectEvent {
+            nextBackendPrompt = null
             scheduleDisconnect()
         }
 
         scope.registerLocationEvent {
+            if (!World.isInSkyblock || BackendSettings.decisionMade) {
+                nextBackendPrompt = null
+            } else if (nextBackendPrompt == null) {
+                nextBackendPrompt = TimeSource.Monotonic.markNow() + 10.seconds
+            }
             if (!World.isOnHypixel) {
                 scheduleDisconnect()
+            }
+        }
+
+        scope.registerTickEvent(interval = 20L) { client ->
+            if (BackendSettings.decisionMade) {
+                nextBackendPrompt = null
+            } else if (client.player != null && nextBackendPrompt?.hasPassedNow() == true) {
+                nextBackendPrompt = TimeSource.Monotonic.markNow() + 30.minutes
+                sendAcknowledgementMessage()
             }
         }
 
@@ -295,12 +317,7 @@ object Network : RegisteredEvent {
     fun authenticateUser() {
         RFULogger.dev("Authenticating user...")
 
-        if (!BackendSettings.decisionMade) {
-            RFULogger.warn("Decision isn't made")
-            sendAcknowledgementMessage()
-            return
-        }
-
+        if (!BackendSettings.decisionMade) return
         if (!BackendSettings.backendAccepted) {
             RFULogger.warn("Backend not accepted")
             WebSocketClient.disconnect()
@@ -398,28 +415,39 @@ object Network : RegisteredEvent {
     }
 
     private fun sendAcknowledgementMessage() {
-        val message = TextUtils.rfuLiteral("This mod uses a separate back-end for some features. Review the Privacy Policy, then choose whether to enable it. ", TextStyle(YELLOW))
+        val message = TextUtils.rfuLiteral("Enable RFU online features?", TextStyle(AQUAMARINE, BOLD))
+        message.append(Component.literal(
+            "\n ${YELLOW}Enable to connect to RFU for Party Finder, dye updates and announcements." +
+                "\n ${GRAY}Connecting is optional. You can change this in /rfu → Backend Settings.\n"
+        ))
 
-        message.append(Component.literal("\n${YELLOW}Includes:"))
-        message.append(Component.literal("\n${GRAY} - ${AQUAMARINE}Party Finder: ${WHITE}Find fishing parties with ease."))
-        message.append(Component.literal("\n${GRAY} - ${AQUAMARINE}Dye Tracking: ${WHITE}See currently boosted dyes in rotation."))
-        message.append(Component.literal("\n${GRAY} - ${AQUAMARINE}Announcements: ${WHITE}Get notified of updates instantly.\n"))
-
-        val privacyPolicy = Component.literal(" ${YELLOW}${BOLD}[PRIVACY POLICY]")
+        fun policyLink(label: String, path: String) = Component.literal("${YELLOW}${BOLD}[$label]")
             .withStyle {
-                it.withClickEvent(ClickEvent.OpenUrl(URI.create("https://rfu.ricciow.dev/privacy")))
-                    .withHoverEvent(HoverEvent.ShowText(Component.literal("${YELLOW}Open Privacy Policy")))
+                it.withClickEvent(ClickEvent.OpenUrl(URI.create("https://rfu.ricciow.dev/$path")))
+                    .withHoverEvent(HoverEvent.ShowText(Component.literal("Open $label")))
             }
 
-        val accept = Component.literal("$LIGHT_GREEN$BOLD[ACCEPT]")
-            .withStyle { it.withClickEvent(ClickEvent.RunCommand("/rfubackend accept"))
-                .withHoverEvent(HoverEvent.ShowText(Component.literal("${LIGHT_GREEN}Accept backend connection"))) }
+        val accept = Component.literal("$LIGHT_GREEN$BOLD[Enable]")
+            .withStyle {
+                it.withClickEvent(ClickEvent.RunCommand("/rfubackend accept"))
+                    .withHoverEvent(HoverEvent.ShowText(Component.literal("Connect to RFU")))
+            }
 
-        val deny = Component.literal(" $LIGHT_RED$BOLD[DENY]")
-            .withStyle { it.withClickEvent(ClickEvent.RunCommand("/rfubackend deny"))
-                .withHoverEvent(HoverEvent.ShowText(Component.literal("${LIGHT_RED}Deny backend connection"))) }
+        val deny = Component.literal("$LIGHT_RED$BOLD[Keep Disabled]")
+            .withStyle {
+                it.withClickEvent(ClickEvent.RunCommand("/rfubackend deny"))
+                    .withHoverEvent(HoverEvent.ShowText(Component.literal("Keep RFU online features off")))
+            }
 
-        message.append(accept).append(deny).append(privacyPolicy)
+        message.append(Component.literal(" "))
+            .append(accept)
+            .append(Component.literal(" "))
+            .append(deny)
+            .append(Component.literal("\n "))
+            .append(policyLink("Terms of Service", "terms"))
+            .append(Component.literal(" "))
+            .append(policyLink("Privacy Policy", "privacy"))
+
         Chat.sendMessage(message)
     }
 
@@ -446,14 +474,14 @@ object Network : RegisteredEvent {
                     BackendSettings.decisionMade = true
                     authenticateUser()
                     RiccioFishingUtils.saveConfig()
-                    it.source.sendFeedback(TextUtils.rfuLiteral("Backend connection accepted. If you wish to disable it head to Backend Settings on /rfu", TextStyle(LIGHT_GREEN)))
+                    it.source.sendFeedback(TextUtils.rfuLiteral("RFU online features enabled. You can change this in /rfu → Backend Settings.", TextStyle(LIGHT_GREEN)))
                     return@executes 1
                 })
                 .then(lit("deny").executes {
                     BackendSettings.backendAccepted = false
                     BackendSettings.decisionMade = true
                     RiccioFishingUtils.saveConfig()
-                    it.source.sendFeedback(TextUtils.rfuLiteral("Backend connection denied. If you change your mind head to Backend Settings on /rfu", TextStyle(LIGHT_RED)))
+                    it.source.sendFeedback(TextUtils.rfuLiteral("RFU online features are off. You can enable them in /rfu → Backend Settings.", TextStyle(GRAY)))
                     return@executes 1
                 })
         }

@@ -56,10 +56,10 @@ object TextUtils {
 
     fun backendAcceptMessage() : MutableComponent {
         return rfuLiteral(
-            "Must accept the backend features to use this feature!",
-            TextStyle(TextColor.LIGHT_RED, TextEffects.UNDERLINE)
+            "RFU online features are disabled!",
+            TextColor.LIGHT_RED
         ).append(
-            Component.literal("\n\n${TextColor.LIGHT_RED}/rfu -> Backend Settings -> Connect to Backend")
+            Component.literal("\n${TextColor.GRAY}To enable them, open ${TextColor.AQUAMARINE}/rfu → Backend Settings → Connect to Backend")
         )
     }
 }
