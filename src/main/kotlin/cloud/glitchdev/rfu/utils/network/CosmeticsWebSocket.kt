@@ -2,6 +2,8 @@ package cloud.glitchdev.rfu.utils.network
 
 import cloud.glitchdev.rfu.RiccioFishingUtils.API_URL
 import cloud.glitchdev.rfu.RiccioFishingUtils.mc
+import cloud.glitchdev.rfu.config.categories.BackendSettings
+import cloud.glitchdev.rfu.config.categories.OtherSettings
 import cloud.glitchdev.rfu.constants.text.TextColor
 import cloud.glitchdev.rfu.events.AutoRegister
 import cloud.glitchdev.rfu.events.EventScope
@@ -48,6 +50,8 @@ object CosmeticsWebSocket : RegisteredEvent {
     private var activeScope: EventScope? = null
     private var catalogRefreshJob: Job? = null
     private var catalogFetch: CatalogFetch? = null
+    private var presetRefreshJob: Job? = null
+    private var presetFetch: Any? = null
     private var presetSnapshotRevision = -1L
     private val presetChanges = mutableMapOf<String, PresetChange>()
 
@@ -84,6 +88,11 @@ object CosmeticsWebSocket : RegisteredEvent {
         WebSocketClient.subscribe("/topic/cosmetics/presets", ::handlePresetMessage)
         WebSocketClient.subscribe("/app/topic/cosmetics/presets", ::handlePresetMessage)
         WebSocketClient.subscribe("/user/queue/cosmetics", ::handlePersonalMessage)
+
+        if (!BackendSettings.backendAccepted && OtherSettings.cosmeticsEnabled) {
+            executeCatalogHttpFetch(allowDisconnected = true)
+            fetchPresetsHttp(allowDisconnected = true)
+        }
     }
 
     @Synchronized
@@ -91,6 +100,9 @@ object CosmeticsWebSocket : RegisteredEvent {
         catalogRefreshJob?.cancel()
         catalogRefreshJob = null
         catalogFetch = null
+        presetRefreshJob?.cancel()
+        presetRefreshJob = null
+        presetFetch = null
         presetSnapshotRevision = -1L
         presetChanges.clear()
     }
@@ -124,8 +136,8 @@ object CosmeticsWebSocket : RegisteredEvent {
     }
 
     @Synchronized
-    private fun executeCatalogHttpFetch() {
-        if (!WebSocketClient.isConnected) return
+    private fun executeCatalogHttpFetch(allowDisconnected: Boolean = false) {
+        if (!allowDisconnected && !WebSocketClient.isConnected) return
         val fetch = CatalogFetch()
         catalogFetch = fetch
         Network.getRequest("$API_URL/cosmetics") { response ->
@@ -188,26 +200,60 @@ object CosmeticsWebSocket : RegisteredEvent {
     }
 
     @Synchronized
+    private fun fetchPresetsHttp(allowDisconnected: Boolean = false) {
+        if (!allowDisconnected && !WebSocketClient.isConnected) return
+        val fetch = Any()
+        presetFetch = fetch
+        Network.getRequest("$API_URL/cosmetics/presets") { response ->
+            finishPresetFetch(fetch, response)
+        }
+    }
+
+    @Synchronized
+    private fun finishPresetFetch(fetch: Any, response: Network.Response) {
+        if (presetFetch !== fetch) return
+        presetFetch = null
+        if (!response.isSuccessful()) {
+            RFULogger.warn("Failed to fetch cosmetic presets via HTTP (status=${response.statusCode})")
+            return
+        }
+        val body = response.body ?: return
+        try {
+            val snapshot = JsonParser.parseString(body).asJsonObject
+            val revision = snapshot.get("revision").asLong
+            if (revision <= presetSnapshotRevision) return
+            val presets = gson.fromJson<Map<String, NameStyle>>(snapshot.get("data"), presetMapType) ?: return
+            CosmeticsManager.syncRemotePresets(withPresetChanges(presets, revision))
+            presetSnapshotRevision = revision
+            presetChanges.values.removeIf { it.revision <= revision }
+        } catch (e: Exception) {
+            RFULogger.error("Error parsing cosmetic presets HTTP response: ", e)
+        }
+    }
+
+    @Synchronized
     private fun handlePresetMessage(msg: String) {
         try {
             val root = JsonParser.parseString(msg).asJsonObject
             val type = WebSocketEventType.valueOf(root.get("type").asString)
+            if (type == WebSocketEventType.SYNC) {
+                val scope = activeScope ?: return
+                presetRefreshJob?.cancel()
+                presetRefreshJob = Coroutines.launch(scope) {
+                    delay(Random.nextLong(SYNC_REFRESH_JITTER_MS).milliseconds)
+                    fetchPresetsHttp()
+                }
+                return
+            }
+
             val revision = root.get("revision").asLong
             if (revision <= presetSnapshotRevision) return
-
-            if (type == WebSocketEventType.SYNC) {
-                val presets = gson.fromJson<Map<String, NameStyle>>(root.get("data"), presetMapType) ?: return
-                CosmeticsManager.syncRemotePresets(withPresetChanges(presets, revision))
-                presetSnapshotRevision = revision
-                presetChanges.values.removeIf { it.revision <= revision }
-            } else {
-                val id = root.get("id").asString.lowercase()
-                if ((presetChanges[id]?.revision ?: -1) >= revision) return
-                val style = if (type == WebSocketEventType.DELETED) null
-                    else gson.fromJson(root.get("data"), NameStyle::class.java) ?: return
-                presetChanges[id] = PresetChange(revision, style)
-                CosmeticsManager.setRemotePreset(id, style)
-            }
+            val id = root.get("id").asString.lowercase()
+            if ((presetChanges[id]?.revision ?: -1) >= revision) return
+            val style = if (type == WebSocketEventType.DELETED) null
+                else gson.fromJson(root.get("data"), NameStyle::class.java) ?: return
+            presetChanges[id] = PresetChange(revision, style)
+            CosmeticsManager.setRemotePreset(id, style)
         } catch (e: Exception) {
             RFULogger.error("Error parsing cosmetic presets WebSocket message: ", e)
         }
