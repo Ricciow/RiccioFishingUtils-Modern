@@ -1,6 +1,7 @@
 package cloud.glitchdev.rfu.gui.window
 
 import cloud.glitchdev.rfu.RiccioFishingUtils.mc
+import cloud.glitchdev.rfu.config.categories.BackendSettings
 import cloud.glitchdev.rfu.config.categories.OtherSettings
 import cloud.glitchdev.rfu.constants.skyblock.SkillType
 import cloud.glitchdev.rfu.constants.text.TextColor
@@ -31,7 +32,9 @@ import cloud.glitchdev.rfu.gui.components.partyfinder.UIPartyCard
 import cloud.glitchdev.rfu.gui.components.partyfinder.UIPartyPresetsModal
 import cloud.glitchdev.rfu.model.party.FishingParty
 import cloud.glitchdev.rfu.party.PartyFinderManager
+import cloud.glitchdev.rfu.utils.Chat
 import cloud.glitchdev.rfu.utils.Coroutines
+import cloud.glitchdev.rfu.utils.TextUtils
 import cloud.glitchdev.rfu.utils.World
 import cloud.glitchdev.rfu.utils.User
 import cloud.glitchdev.rfu.utils.gui.UIImages
@@ -178,7 +181,12 @@ object PartyFinderWindow : BaseWindow(false), Feature {
 
         scope.registerKeybind {
             key = { OtherSettings.peekPartyFinderKeybind }
-            onPress = {
+            onPress {
+                if (!BackendSettings.backendAccepted) {
+                    Chat.sendMessage(TextUtils.backendAcceptMessage())
+                    return@onPress
+                }
+
                 if (!World.isOnAlpha) {
                     isPeeking = true
                     peekHoverBlocker.unhide()

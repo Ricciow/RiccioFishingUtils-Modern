@@ -11,5 +11,6 @@
 - Clarified the Connect to back-end messages. And made it repeat every so often if you haven't made a choice.
 
 ### Fixes
+- The Party Finder peek keybind now shows the backend disabled message in chat when Connect to Backend is turned off.
 
 ### Backend
