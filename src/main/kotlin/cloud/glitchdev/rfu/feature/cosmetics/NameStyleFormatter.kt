@@ -72,30 +72,33 @@ object NameStyleFormatter {
         val suffix: Component
     )
 
+    // Non-emblem Hypixel SkyBlock icons
+    private const val NON_EMBLEM_ICONS = "\u2692\u127E\u2672\u2600\u24B7"
+
     // Hypixel rank tag
     private val RANK_PREFIX_REGEX = Regex(
-        """(?<![A-Za-z0-9_])(\[(?:VIP\+?|MVP\+{0,2}|YOUTUBE|YT|ADMIN|GM|OWNER|HELPER|MOD|BUILD TEAM|MOJANG|EVENTS|MCP|BETA|PIG\+{1,3}|MINISTER|MAYOR)\])(?:\s+[^\s\x00-\x7F]{1,2})?\s+$""",
+        """(?<![A-Za-z0-9_])(\[(?:VIP\+?|MVP\+{0,2}|YOUTUBE|YT|ADMIN|GM|OWNER|HELPER|MOD|BUILD TEAM|MOJANG|EVENTS|MCP|BETA|PIG\+{1,3}|MINISTER|MAYOR)\])(?:\s+[^\s\x00-\x7F][$NON_EMBLEM_ICONS]*)?\s+$""",
         RegexOption.IGNORE_CASE
     )
 
     // SkyBlock emblem symbol before a rank or username
     private val EMBLEM_BEFORE_REGEX = Regex(
-        """(?<=\s|^)([^\s\x00-\x7F]{1,2})\s+$"""
+        """(?<=\s|^)([^\s\x00-\x7F$NON_EMBLEM_ICONS])[$NON_EMBLEM_ICONS]*\s+$"""
     )
 
     // SkyBlock emblem symbol after a username
     private val EMBLEM_AFTER_REGEX = Regex(
-        """^\s+([^\s\x00-\x7F]{1,2})(?=\s|$)"""
+        """^\s+([^\s\x00-\x7F$NON_EMBLEM_ICONS])(?=[$NON_EMBLEM_ICONS]*(?:\s|$))"""
     )
 
     // Hypixel SkyBlock level tag like [563] immediately before emblem/rank/username.
     private val LEVEL_BEFORE_REGEX = Regex(
-        """(?<![A-Za-z0-9_])(\[\d{1,4}\])\s+$"""
+        """(?<![A-Za-z0-9_])(\[\d{1,4}\])(?:\s+[$NON_EMBLEM_ICONS]+)?\s+$"""
     )
 
     // Sender portion of a Hypixel chat line, including badges such as [✌] before the rank.
     private val CHAT_HEADER_REGEX = Regex(
-        """^((?:(?:Party|Guild|Officer|Co-op)\s*>\s*|(?:From|To)\s+)?(?:\[\d{1,4}\]\s+)?(?:[^\s\x00-\x7F]{1,2}\s+)?(?:\[[^\s\x00-\x7F]{1,8}\]\s+)*(?:\[[A-Za-z0-9+ ]{2,14}\]\s+)?(?:[^\s\x00-\x7F]{1,2}\s+)?[A-Za-z0-9_]{1,16}(?:\s+\[[^\]]{1,16}\])?):\s"""
+        """^((?:(?:Party|Guild|Officer|Co-op)\s*>\s*|(?:From|To)\s+)?(?:\[\d{1,4}\]\s+)?(?:[^\s\x00-\x7F][$NON_EMBLEM_ICONS]*\s+)?(?:\[[^\s\x00-\x7F]{1,8}\]\s+)*(?:\[[A-Za-z0-9+ ]{2,14}\]\s+)?(?:[^\s\x00-\x7F][$NON_EMBLEM_ICONS]*\s+)?[A-Za-z0-9_]{1,16}(?:\s+\[[^\]]{1,16}\])?):\s"""
     )
 
     fun prepareNameTag(
