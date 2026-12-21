@@ -58,6 +58,7 @@ object HudWindow : BaseWindow(false) {
     var isInteractingWithHud: Boolean = false
         private set
 
+    lateinit var snapLinesContainer: UIContainer
     lateinit var vSnapLine: UIContainer
     lateinit var hSnapLine: UIContainer
     lateinit var infoText : UIWrappedText
@@ -557,12 +558,19 @@ object HudWindow : BaseWindow(false) {
 
         refreshModeButton()
 
+        snapLinesContainer = UIContainer().constrain {
+            x = 0.pixels()
+            y = 0.pixels()
+            width = 0.pixels()
+            height = 0.pixels()
+        } childOf window
+
         vSnapLine = UIContainer().constrain {
             x = (-1000).pixels()
             y = 0.pixels()
             width = 1.pixels()
             height = RelativeWindowConstraint(1f)
-        } childOf window
+        } childOf snapLinesContainer
         vSnapLine.isFloating = true
 
         hSnapLine = UIContainer().constrain {
@@ -570,7 +578,7 @@ object HudWindow : BaseWindow(false) {
             y = (-1000).pixels()
             width = RelativeWindowConstraint(1f)
             height = 1.pixels()
-        } childOf window
+        } childOf snapLinesContainer
         hSnapLine.isFloating = true
 
         // Create dots for lines
