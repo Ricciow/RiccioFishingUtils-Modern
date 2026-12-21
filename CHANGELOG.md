@@ -1,4 +1,4 @@
-# v1.22.0 - Cosmetic
+# v1.22.0 - Major
 
 ### Features
 - Added exclusion filters to Party Finder by right-clicking (or Shift+clicking).
