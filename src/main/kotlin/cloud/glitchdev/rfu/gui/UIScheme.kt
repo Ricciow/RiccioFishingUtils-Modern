@@ -68,10 +68,22 @@ object UIScheme {
 
     //Party Finder Window
     val pfWindowBackground = Color(30, 30, 30, 220)
-    val pfWindowSeparator: Color = SeasonalColor(Color(100, 128, 255), Color(160, 100, 230))
-    val pfTitleText = pfWindowSeparator
+    val pfWindowSeparator: Color = SeasonalColor(
+        normal = Color(100, 128, 255),
+        halloween = Color(160, 100, 230),
+        christmas = Color(82, 227, 36)
+    )
+    val pfTitleText: Color = SeasonalColor(
+        normal = Color(100, 128, 255),
+        halloween = Color(160, 100, 230),
+        christmas = Color(230, 72, 72)
+    )
     val pfInputBg = Color(100, 100, 100, 200)
-    val pfInputBgHovered: Color = SeasonalColor(Color(45, 75, 200, 100), Color(115, 45, 200, 100))
+    val pfInputBgHovered: Color = SeasonalColor(
+        normal = Color(45, 75, 200, 100),
+        halloween = Color(115, 45, 200, 100),
+        christmas = Color(195, 48, 54, 110)
+    )
     val pfScrollBar = pfWindowSeparator
     val pfSpacing = 10f
     val pfSmallSpacing = 4f
@@ -94,7 +106,11 @@ object UIScheme {
     val pfCardOverflowLabelScale = 0.35f
     val pfCardOverflowValueScale = 0.65f
     val pfCardBorder = Color(100, 100, 100, 100)
-    val pfCardBorderHovered = pfInputBgHovered
+    val pfCardBorderHovered: Color = SeasonalColor(
+        normal = Color(45, 75, 200, 100),
+        halloween = Color(115, 45, 200, 100),
+        christmas = Color(28, 128, 48, 110)
+    )
     val pfCardUserColor = Color(100, 100, 100)
     val pfCardTitleColor = Color.WHITE
     val pfCardTitleHoverColor = pfWindowSeparator
@@ -203,8 +219,16 @@ object UIScheme {
     val cosmeticsLockOverlayBg = Color(8, 10, 16, 178)
     val cosmeticsLockIconTint = Color(235, 238, 245, 235)
 
-    private class SeasonalColor(normal: Color, private val halloween: Color) : Color(normal.rgb, true) {
-        override fun getRGB(): Int = if (SeasonalEffects.halloweenActive) halloween.rgb else super.getRGB()
+    private class SeasonalColor(
+        normal: Color,
+        private val halloween: Color = normal,
+        private val christmas: Color = normal
+    ) : Color(normal.rgb, true) {
+        override fun getRGB(): Int = when (SeasonalEffects.activeSeason) {
+            SeasonalEffects.Season.HALLOWEEN -> halloween.rgb
+            SeasonalEffects.Season.CHRISTMAS -> christmas.rgb
+            SeasonalEffects.Season.NONE -> super.getRGB()
+        }
 
         override fun equals(other: Any?): Boolean = other is Color && rgb == other.rgb
 

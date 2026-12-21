@@ -20,6 +20,7 @@ import cloud.glitchdev.rfu.events.managers.progress.registerSkillXpUpdateEvent
 import cloud.glitchdev.rfu.feature.Feature
 import cloud.glitchdev.rfu.feature.RFUFeature
 import cloud.glitchdev.rfu.gui.components.UIButton
+import cloud.glitchdev.rfu.gui.components.UIChristmasComponent
 import cloud.glitchdev.rfu.gui.components.UIHalloweenComponent
 import cloud.glitchdev.rfu.gui.components.colors
 import cloud.glitchdev.rfu.gui.components.elementa.JustifiedCramSiblingConstraint
@@ -88,6 +89,7 @@ object PartyFinderWindow : BaseWindow(false), Feature {
     private lateinit var peekHoverBlocker: UIContainer
 
     lateinit var halloweenComponent : UIHalloweenComponent
+    lateinit var christmasComponent : UIChristmasComponent
     lateinit var popup: UIPopup
     private lateinit var rulesPopup: UIPopup
     lateinit var presetsModal: UIPartyPresetsModal
@@ -106,12 +108,18 @@ object PartyFinderWindow : BaseWindow(false), Feature {
 
     override fun onOpenWindow() {
         super.onOpenWindow()
+        updateSeasonalComponents()
         newGuiScale = OtherSettings.partyFinderGuiScale.scaleValue
         PartyWebSocket.requestPlayerRequisites()
         pendingInfoMessage?.let { (message, isWarning) ->
             showInfoMessage(message, isWarning)
             pendingInfoMessage = null
         }
+    }
+
+    fun updateSeasonalComponents() {
+        if (::halloweenComponent.isInitialized) halloweenComponent.update()
+        if (::christmasComponent.isInitialized) christmasComponent.update()
     }
 
     private fun showInfoMessage(message: String, isWarning: Boolean) {
@@ -147,7 +155,7 @@ object PartyFinderWindow : BaseWindow(false), Feature {
 
     override fun onInitialize(scope: EventScope) {
         scope.registerCloseConfigEvent {
-            halloweenComponent.update()
+            updateSeasonalComponents()
         }
 
         scope.registerPartyListChangedEvent { parties ->
@@ -238,7 +246,8 @@ object PartyFinderWindow : BaseWindow(false), Feature {
         } childOf window
 
         halloweenComponent = UIHalloweenComponent() childOf background
-        halloweenComponent.update()
+        christmasComponent = UIChristmasComponent() childOf background
+        updateSeasonalComponents()
 
         val useableArea = UIContainer().constrain {
             x = CenterConstraint()
