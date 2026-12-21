@@ -13,5 +13,6 @@
 
 ### Fixes
 - The Party Finder peek keybind now shows the backend disabled message in chat when Connect to Backend is turned off.
+- Fixed a crash when using Devonian's chroma text feature.
 
 ### Backend
