@@ -4,6 +4,7 @@
 - Added exclusion filters to Party Finder by right-clicking (or Shift+clicking).
 - Added an indicator when filter is active
 - Added Frozen Blaze requirement to Party Finder
+- Added a delete party button to the Party Finder creation screen.
 - Added Name Styling for donators and server boosters with /rfucosmetics
   - Also, there's one available to everyone during the Christmas season!
 

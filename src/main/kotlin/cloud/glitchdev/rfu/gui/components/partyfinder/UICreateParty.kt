@@ -33,6 +33,7 @@ import cloud.glitchdev.rfu.gui.components.elementa.BoundingBoxConstraint
 import cloud.glitchdev.rfu.gui.components.elementa.CramAwareMaxSizeConstraint
 import cloud.glitchdev.rfu.gui.window.PartyFinderWindow
 import cloud.glitchdev.rfu.utils.gui.isHidden
+import cloud.glitchdev.rfu.utils.gui.setHidden
 import cloud.glitchdev.rfu.utils.network.WebSocketClient
 import gg.essential.elementa.components.ScrollComponent
 import gg.essential.elementa.components.UIContainer
@@ -54,6 +55,7 @@ import gg.essential.elementa.dsl.percent
 import gg.essential.elementa.dsl.pixels
 import gg.essential.elementa.dsl.toConstraint
 import gg.essential.elementa.effects.ScissorEffect
+import kotlin.time.Duration.Companion.milliseconds
 
 class UICreateParty : UIContainer() {
     private val popup: UIPopup get() = PartyFinderWindow.popup
@@ -91,7 +93,10 @@ class UICreateParty : UIContainer() {
     private lateinit var witherImpactToggle: UIToggleCard
     private lateinit var frozenBlazeToggle: UIToggleCard
     private lateinit var bobbinTimeSelector: UIDropdownCard
+    private lateinit var buttonWrapper: UIContainer
+    private lateinit var presetsButton: UIButton
     private lateinit var submitButton: UIButton
+    private lateinit var deleteButton: UIButton
     private var lastSubmitTime = 0L
 
     init {
@@ -450,7 +455,7 @@ class UICreateParty : UIContainer() {
     private fun createSubmitButton(parent: UIContainer) {
         val footer = UIContainer().constrain {
             x = CenterConstraint()
-            y = SiblingConstraint(12f)
+            y = max(SiblingConstraint(12f), 0.pixels(alignOpposite = true))
             width = 100.percent()
             height = UIScheme.pfInputHeight.pixels()
         } childOf parent
@@ -469,14 +474,14 @@ class UICreateParty : UIContainer() {
             hoverTextColor = UIScheme.primaryTextColor.toConstraint()
         } childOf footer
 
-        val buttonWrapper = UIContainer().constrain {
+        buttonWrapper = UIContainer().constrain {
             x = CenterConstraint()
             y = CenterConstraint()
             width = 50.percent()
             height = UIScheme.pfInputHeight.pixels()
         } childOf footer
 
-        UIButton("Presets", 5f) {
+        presetsButton = UIButton("Presets", 5f) {
             saveSessionState()
             PartyFinderWindow.presetsModal.show(party) { selectedPreset ->
                 selectedPreset.applyTo(party)
@@ -525,7 +530,7 @@ class UICreateParty : UIContainer() {
             submitButton.disabled = true
 
             Coroutines.launch {
-                delay(5000)
+                delay(5000.milliseconds)
                 submitButton.disabled = false
             }
 
@@ -543,6 +548,33 @@ class UICreateParty : UIContainer() {
             primaryColor = UIScheme.pfCardBorder.toConstraint()
             hoverColor = UIScheme.pfCardBorderHovered.toConstraint()
             hoverTextColor = UIScheme.pfCardTitleHoverColor.toConstraint()
+        } childOf buttonWrapper
+
+        deleteButton = UIButton("Delete Party", 5f) {
+            if (!WebSocketClient.isConnected) {
+                popup.showWarning("Not connected to RFU Backend!")
+                return@UIButton
+            }
+
+            if (PartyWebSocket.myParty == null) return@UIButton
+
+            popup.showWarning("Are you sure you want to delete your party?") {
+                if (!WebSocketClient.isConnected) {
+                    popup.showWarning("Not connected to RFU Backend!")
+                    return@showWarning
+                }
+                val activeParty = PartyWebSocket.myParty ?: return@showWarning
+                PartyWebSocket.deleteParty(activeParty.user)
+            }
+        }.constrain {
+            x = SiblingConstraint(6f)
+            y = CenterConstraint()
+            width = 39.percent() - 6.pixels()
+            height = 100.percent()
+        }.colors {
+            primaryColor = UIScheme.pfCardBorder.toConstraint()
+            hoverColor = UIScheme.pfCardPresetsDeleteHoverColor.toConstraint()
+            hoverTextColor = UIScheme.pfCardPresetsDeleteTextHoverColor.toConstraint()
         } childOf buttonWrapper
     }
 
@@ -570,7 +602,7 @@ class UICreateParty : UIContainer() {
     }
 
     private fun updatePartyTypeVisibility(island: FishingIslands) {
-        for ((type, toggle) in partyTypeToggles) {
+        for ([type, toggle] in partyTypeToggles) {
             toggle.hide(true)
             if (type.liquidFor(island) != null) toggle.unhide(useLastPosition = false)
         }
@@ -583,7 +615,7 @@ class UICreateParty : UIContainer() {
         val liquid = type.liquidFor(party.island) ?: return
         party.fishingType = type.fishingType
         party.liquid = liquid
-        for ((option, toggle) in partyTypeToggles) {
+        for ([option, toggle] in partyTypeToggles) {
             toggle.selected = option == type
         }
     }
@@ -638,8 +670,21 @@ class UICreateParty : UIContainer() {
     }
 
     private fun updateButtonLabel() {
-        submitButton.updateText(if (PartyWebSocket.myParty == null) "Publish Party" else "Update Party")
+        val hasActiveParty = PartyWebSocket.myParty != null
+        submitButton.updateText(if (hasActiveParty) "Update Party" else "Publish Party")
         submitButton.disabled = false
+
+        if (hasActiveParty) {
+            buttonWrapper.setWidth(65.percent())
+            presetsButton.setWidth(22.percent())
+            submitButton.setWidth(39.percent() - 6.pixels())
+            deleteButton.setHidden(false)
+        } else {
+            buttonWrapper.setWidth(50.percent())
+            presetsButton.setWidth(28.percent())
+            submitButton.setWidth(100.percent() - 28.percent() - 6.pixels())
+            deleteButton.setHidden(true)
+        }
     }
 
     private fun parseOverflow(): Long? {
