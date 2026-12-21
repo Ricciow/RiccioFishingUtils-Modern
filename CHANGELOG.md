@@ -1,4 +1,4 @@
-# v1.21.3 - Minor
+# v1.22.0 - Cosmetic
 
 ### Features
 - Added exclusion filters to Party Finder by right-clicking (or Shift+clicking).
@@ -6,7 +6,7 @@
 - Added Frozen Blaze requirement to Party Finder
 - Added a delete party button to the Party Finder creation screen.
 - Added Name Styling for donators and server boosters with /rfucosmetics
-  - Also, there's one available to everyone during the Christmas season!
+  - Also, there's one available to everyone during Christmas!
 
 ### Changes
 - Clarified the Connect to back-end messages. And made it repeat every so often if you haven't made a choice.

@@ -1,5 +1,5 @@
 #RFU
-mod.version = "1.21.3"
+mod.version = "1.22.0"
 mod.group = "cloud.glitchdev.rfu"
 mod.id = "rfu"
 mod.name = "RiccioFishingUtils"
