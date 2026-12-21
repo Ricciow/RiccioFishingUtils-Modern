@@ -82,7 +82,7 @@ object UIScheme {
     val pfInputBgHovered: Color = SeasonalColor(
         normal = Color(45, 75, 200, 100),
         halloween = Color(115, 45, 200, 100),
-        christmas = Color(195, 48, 54, 110)
+        christmas = Color(28, 128, 48, 110)
     )
     val pfScrollBar = pfWindowSeparator
     val pfSpacing = 10f
