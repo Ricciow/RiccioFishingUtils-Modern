@@ -24,11 +24,17 @@ import kotlinx.coroutines.isActive
 import java.util.concurrent.CompletionStage
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.pow
+import kotlin.time.Duration.Companion.milliseconds
 
 object WebSocketClient {
     private val client = HttpClient.newHttpClient()
     private val USER_AGENT = "Java-http-client/${System.getProperty("java.version")} rfu:${RFU_VERSION.friendlyString}"
     private var webSocket: WebSocket? = null
+    @Volatile
+    private var sendQueue: SendQueue? = null
+    private val subscriptionLock = Any()
+    @Volatile
+    private var isStompConnected = false
     private val subscriptions = ConcurrentHashMap<String, (String) -> Unit>()
     private val gson = Gson()
     private var lastAuthToken: String? = null
@@ -89,8 +95,12 @@ object WebSocketClient {
                 override fun onOpen(webSocket: WebSocket) {
                     RFULogger.dev("WebSocket Opened (URL: $wsUrl), sending CONNECT frame...")
                     isReconnecting = false
+                    this@WebSocketClient.webSocket = webSocket
+                    val queue = SendQueue(webSocket)
+                    sendQueue?.close()
+                    sendQueue = queue
                     val tokenWithBearer = if (authToken.startsWith("Bearer ")) authToken else "Bearer $authToken"
-                    sendFrame(webSocket, "CONNECT", mapOf(
+                    sendFrame(queue, "CONNECT", mapOf(
                         "accept-version" to "1.1,1.2",
                         "heart-beat" to "10000,10000",
                         "Authorization" to tokenWithBearer
@@ -104,7 +114,7 @@ object WebSocketClient {
                         val message = textBuffer.toString()
                         textBuffer.setLength(0)
                         try {
-                            handleMessage(message)
+                            handleMessage(webSocket, message)
                         } catch (e: Exception) {
                             RFULogger.error("Error handling WebSocket message: ", e)
                         }
@@ -116,11 +126,13 @@ object WebSocketClient {
                 override fun onClose(webSocket: WebSocket, statusCode: Int, reason: String): CompletionStage<*>? {
                     textBuffer.setLength(0)
                     RFULogger.info("WebSocket Closed: $statusCode $reason")
+                    if (this@WebSocketClient.webSocket !== webSocket) {
+                        return null
+                    }
                     if (lastAuthToken != null && lastConnectionIssue == null) {
                         lastConnectionIssue = "The server closed the connection (code $statusCode)."
                     }
-                    isConnected = false
-                    isConnecting = false
+                    clearActiveConnection()
                     if (statusCode != WebSocket.NORMAL_CLOSURE) {
                         attemptReconnect()
                     }
@@ -130,14 +142,18 @@ object WebSocketClient {
                 override fun onError(webSocket: WebSocket, error: Throwable) {
                     textBuffer.setLength(0)
                     RFULogger.error("WebSocket Error (on Listener): ", error)
+                    if (this@WebSocketClient.webSocket !== webSocket && this@WebSocketClient.webSocket != null) {
+                        return
+                    }
                     lastConnectionIssue = describeConnectionError(error)
-                    isConnected = false
-                    isConnecting = false
+                    clearActiveConnection()
                     attemptReconnect()
                 }
             }).thenAccept { ws ->
                 RFULogger.dev("WebSocket buildAsync successful")
-                webSocket = ws
+                if (webSocket == null) {
+                    webSocket = ws
+                }
             }.exceptionally { error ->
                 RFULogger.error("WebSocket buildAsync failed: ", error)
                 lastConnectionIssue = describeConnectionError(error)
@@ -173,7 +189,7 @@ object WebSocketClient {
         RFULogger.info("Attempting to reconnect WebSocket in $delaySeconds seconds (attempt $reconnectAttempts)...")
         
         reconnectJob = Coroutines.launch {
-            delay(delaySeconds * 1000)
+            delay((delaySeconds * 1000).milliseconds)
             isReconnecting = false
             nextReconnectAt = 0L
             
@@ -186,17 +202,17 @@ object WebSocketClient {
         }
     }
 
-    private fun handleMessage(message: String) {
+    private fun handleMessage(ws: WebSocket, message: String) {
         if (message.isBlank()) return
         for (rawFrame in message.split('\u0000')) {
             val frame = rawFrame.trimStart('\r', '\n')
             if (frame.isNotBlank()) {
-                handleFrame(frame)
+                handleFrame(ws, frame)
             }
         }
     }
 
-    private fun handleFrame(frameData: String) {
+    private fun handleFrame(ws: WebSocket, frameData: String) {
         val lines = frameData.split("\n")
         if (lines.isEmpty() || lines[0].isBlank()) return
         
@@ -223,42 +239,46 @@ object WebSocketClient {
         RFULogger.dev("STOMP:\n--- Incoming STOMP Frame ---\n" +
                 "Command: $command\n" +
                 "Headers: $headers\n" +
-                "Body: ${if (body.isEmpty()) "(empty)" else body}\n" +
+                "Body: ${body.ifEmpty { "(empty)" }}\n" +
                 "---------------------------")
 
         if (command == "CONNECTED") {
+            if (webSocket !== ws) return
+            val activeQueue = sendQueue ?: return
+
             lastConnectionIssue = null
             reconnectAttempts = 0
             isConnecting = false
-            isConnected = true
             RFULogger.info("STOMP Connected")
+
+            synchronized(subscriptionLock) {
+                if (webSocket !== ws) return
+                subscriptions["/user/queue/errors"] = { msg ->
+                    try {
+                        val map = gson.fromJson(msg, Map::class.java)
+                        val errorMsg = map["message"]?.toString() ?: "Unknown error"
+                        val origin = map["origin"]?.toString() ?: "UNKNOWN"
+                        ErrorEvents.runTasks(errorMsg, origin)
+                    } catch (e: Exception) {
+                        RFULogger.error("Error parsing backend error message: ", e)
+                    }
+                }
+
+                subscriptions.keys.sortedBy { it.startsWith("/app/") }.forEach { topic ->
+                    RFULogger.dev("Re-subscribing to $topic after reconnection")
+                    sendSubscribe(activeQueue, topic)
+                }
+                isStompConnected = true
+            }
+
+            isConnected = true
 
             heartbeatJob?.cancel()
             heartbeatJob = Coroutines.launch {
                 while (isActive && isConnected) {
-                    delay(30000)
-                    try {
-                        webSocket?.sendText("\n", true)
-                    } catch (e: Exception) {
-                        RFULogger.error("Failed to send heartbeat: ", e)
-                    }
+                    delay(30000.milliseconds)
+                    sendQueue?.enqueue("\n", "STOMP heartbeat")
                 }
-            }
-
-            subscribe("/user/queue/errors") { msg ->
-                try {
-                    val map = gson.fromJson(msg, Map::class.java)
-                    val errorMsg = map["message"]?.toString() ?: "Unknown error"
-                    val origin = map["origin"]?.toString() ?: "UNKNOWN"
-                    ErrorEvents.runTasks(errorMsg, origin)
-                } catch (e: Exception) {
-                    RFULogger.error("Error parsing backend error message: ", e)
-                }
-            }
-
-            subscriptions.keys.sortedBy { it.startsWith("/app/") }.forEach { topic ->
-                RFULogger.dev("Re-subscribing to $topic after reconnection")
-                subscribe(topic)
             }
         } else if (command == "MESSAGE") {
             val destination = headers["destination"]
@@ -279,34 +299,42 @@ object WebSocketClient {
     }
 
     fun subscribe(topic: String, callback: ((String) -> Unit)? = null) {
-        if (callback != null) {
-            subscriptions[topic] = callback
+        val queueToSend = synchronized(subscriptionLock) {
+            if (callback != null) {
+                subscriptions[topic] = callback
+            }
+            if (isStompConnected) sendQueue else null
         }
-        
-        if (isConnected) {
-            sendFrame(webSocket!!, "SUBSCRIBE", mapOf(
-                "id" to "sub-${topic.hashCode()}",
-                "destination" to topic
-            ))
+
+        if (queueToSend != null) {
+            sendSubscribe(queueToSend, topic)
         } else {
             RFULogger.dev("Queued subscription for $topic (not connected yet)")
         }
     }
 
+    private fun sendSubscribe(queue: SendQueue, topic: String) {
+        sendFrame(queue, "SUBSCRIBE", mapOf(
+            "id" to "sub-${topic.hashCode()}",
+            "destination" to topic
+        ))
+    }
+
     fun send(destination: String, payload: Any) {
-        if (isConnected) {
-            val body = if (payload is String) payload else gson.toJson(payload)
-            sendFrame(webSocket!!, "SEND", mapOf(
+        val queue = if (isStompConnected) sendQueue else null
+        if (queue != null) {
+            val body = payload as? String ?: gson.toJson(payload)
+            sendFrame(queue, "SEND", mapOf(
                 "destination" to destination,
                 "content-type" to "application/json"
             ), body)
         }
     }
 
-    private fun sendFrame(ws: WebSocket, command: String, headers: Map<String, String>, body: String = "") {
+    private fun sendFrame(queue: SendQueue, command: String, headers: Map<String, String>, body: String = "") {
         val frame = StringBuilder()
         frame.append(command).append("\r\n")
-        headers.forEach { (k, v) ->
+        headers.forEach { [k, v] ->
             frame.append(k).append(":").append(v).append("\r\n")
         }
         frame.append("\r\n")
@@ -316,30 +344,117 @@ object WebSocketClient {
         RFULogger.dev("STOMP:\n---- Outgoing STOMP Frame ---\n" +
                 "Command: $command\n" +
                 "Headers: $headers\n" +
-                "Body: ${if (body.isEmpty()) "(empty)" else body}\n" +
+                "Body: ${body.ifEmpty { "(empty)" }}\n" +
                 "---------------------------")
-        
-        try {
-            ws.sendText(frame.toString(), true)
-        } catch (e: Exception) {
-            RFULogger.error("Error sending STOMP frame: ", e)
+
+        queue.enqueue(frame.toString(), "STOMP $command frame")
+    }
+
+    private fun clearActiveConnection() {
+        synchronized(subscriptionLock) {
+            isStompConnected = false
         }
+        heartbeatJob?.cancel()
+        heartbeatJob = null
+        sendQueue?.close()
+        sendQueue = null
+        webSocket = null
+        isConnected = false
+        isConnecting = false
     }
 
     fun disconnect(reason: String = "Disconnecting") {
-        if(webSocket != null) RFULogger.info("WebSocket Disconnecting: $reason")
+        val ws = webSocket
+        if (ws != null) RFULogger.info("WebSocket Disconnecting: $reason")
         disconnectReason = reason
         lastConnectionIssue = null
         reconnectJob?.cancel()
         reconnectJob = null
         nextReconnectAt = 0L
         lastAuthToken = null
-        heartbeatJob?.cancel()
-        heartbeatJob = null
-        webSocket?.sendClose(WebSocket.NORMAL_CLOSURE, reason)
-        webSocket = null
-        isConnected = false
+        clearActiveConnection()
         isReconnecting = false
-        isConnecting = false
+        ws?.sendClose(WebSocket.NORMAL_CLOSURE, reason)
+    }
+
+    private class SendQueue(private val ws: WebSocket) {
+        private data class PendingSend(val text: String, val label: String)
+
+        private val lock = Any()
+        private val queue = ArrayDeque<PendingSend>()
+        private var inFlight = false
+        private var closed = false
+
+        fun enqueue(text: String, label: String) {
+            val initial = synchronized(lock) {
+                if (closed) return
+                if (!inFlight) {
+                    inFlight = true
+                    PendingSend(text, label)
+                } else {
+                    queue.addLast(PendingSend(text, label))
+                    null
+                }
+            }
+            if (initial != null) {
+                sendLoop(initial)
+            }
+        }
+
+        fun close() {
+            synchronized(lock) {
+                closed = true
+                queue.clear()
+            }
+        }
+
+        private fun sendLoop(initial: PendingSend) {
+            var current: PendingSend? = initial
+            while (current != null) {
+                val item = current
+                val future = try {
+                    ws.sendText(item.text, true)
+                } catch (e: Exception) {
+                    RFULogger.error("Error sending ${item.label}: ", e)
+                    null
+                }
+
+                if (future != null) {
+                    if (!future.isDone) {
+                        future.whenComplete { _, error ->
+                            if (error != null) {
+                                RFULogger.error("Error sending ${item.label}: ", error)
+                            }
+                            val next = pollNext()
+                            if (next != null) {
+                                sendLoop(next)
+                            }
+                        }
+                        return
+                    }
+                    future.whenComplete { _, error ->
+                        if (error != null) {
+                            RFULogger.error("Error sending ${item.label}: ", error)
+                        }
+                    }
+                }
+
+                current = pollNext()
+            }
+        }
+
+        private fun pollNext(): PendingSend? = synchronized(lock) {
+            if (closed) {
+                inFlight = false
+                queue.clear()
+                return null
+            }
+            val head = queue.removeFirstOrNull()
+            if (head == null) {
+                inFlight = false
+                return null
+            }
+            head
+        }
     }
 }
