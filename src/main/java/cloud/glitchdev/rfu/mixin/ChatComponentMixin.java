@@ -47,7 +47,8 @@ public abstract class ChatComponentMixin {
 
             @Override
             public boolean handleMessage(int y, float alpha, @NonNull FormattedCharSequence text) {
-                return graphics.handleMessage(y, alpha, CosmeticsManager.styleChatLine(text));
+                CosmeticsManager.trackChatLine(text);
+                return graphics.handleMessage(y, alpha, text);
             }
 
             @Override

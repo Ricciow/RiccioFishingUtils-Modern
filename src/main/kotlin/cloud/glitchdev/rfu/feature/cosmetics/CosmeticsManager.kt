@@ -13,6 +13,7 @@ import cloud.glitchdev.rfu.model.cosmetics.NameStyle
 import cloud.glitchdev.rfu.model.cosmetics.PersonalCosmetics
 import cloud.glitchdev.rfu.model.cosmetics.PlayerCosmeticSelection
 import cloud.glitchdev.rfu.utils.World
+import com.google.common.collect.MapMaker
 import net.minecraft.client.multiplayer.PlayerInfo
 import net.minecraft.client.renderer.entity.state.AvatarRenderState
 import net.minecraft.network.chat.Component
@@ -61,10 +62,14 @@ object CosmeticsManager : Feature {
     private val activeStylesByNameLower = ConcurrentHashMap<String, Pair<String, NameStyle>>()
     private val uuidToNameLower = ConcurrentHashMap<UUID, String>()
     private val catalogVersion = AtomicLong(0L)
+    @Volatile
+    private var catalogToken = Any()
 
     private val nameTagCache = ConcurrentHashMap<UUID, CachedComponent>()
     private val tabCache = ConcurrentHashMap<UUID, CachedComponent>()
     private val chatLineCache = ConcurrentHashMap<Int, CachedChatLine>()
+    private val scannedChatLines: MutableMap<FormattedCharSequence, Any> = MapMaker().weakKeys().makeMap()
+    private val matchedChatLines: MutableMap<FormattedCharSequence, Any> = MapMaker().weakKeys().makeMap()
 
     override fun onInitialize(scope: EventScope) {
         scope.registerPlayerRenderStateEvent(priority = RENDER_EVENT_PRIORITY) { avatar, state ->
@@ -197,6 +202,29 @@ object CosmeticsManager : Feature {
     }
 
     @JvmStatic
+    fun trackChatLine(line: FormattedCharSequence) {
+        if (!World.isInSkyblock || !OtherSettings.cosmeticsEnabled || activeStylesByNameLower.isEmpty()) return
+        val token = catalogToken
+        if (scannedChatLines[line] === token) return
+
+        val hasMatch = NameStyleFormatter.hasPotentialPlayerMatch(line, activeStylesByNameLower) &&
+            NameStyleFormatter.prepareCharSequence(line, activeStylesByNameLower) != null
+        scannedChatLines[line] = token
+        if (hasMatch) {
+            matchedChatLines[line] = token
+        } else {
+            matchedChatLines.remove(line)
+        }
+    }
+
+    @JvmStatic
+    fun isTrackedChatLine(line: FormattedCharSequence): Boolean {
+        if (matchedChatLines.isEmpty()) return false
+        if (!World.isInSkyblock || !OtherSettings.cosmeticsEnabled || activeStylesByNameLower.isEmpty()) return false
+        return matchedChatLines[line] === catalogToken
+    }
+
+    @JvmStatic
     fun styleChatLine(original: FormattedCharSequence): FormattedCharSequence {
         if (!World.isInSkyblock || !OtherSettings.cosmeticsEnabled) return original
         if (activeStylesByNameLower.isEmpty()) return original
@@ -250,6 +278,7 @@ object CosmeticsManager : Feature {
 
     private fun recomputeStateAndClearCaches() {
         catalogVersion.incrementAndGet()
+        catalogToken = Any()
         clearCaches()
     }
 
@@ -257,6 +286,8 @@ object CosmeticsManager : Feature {
         nameTagCache.clear()
         tabCache.clear()
         chatLineCache.clear()
+        scannedChatLines.clear()
+        matchedChatLines.clear()
     }
 
     private fun applyCosmeticNameTag(avatar: Avatar, state: AvatarRenderState) {

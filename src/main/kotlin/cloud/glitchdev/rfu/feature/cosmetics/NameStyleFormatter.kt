@@ -7,6 +7,7 @@ import cloud.glitchdev.rfu.model.cosmetics.CosmeticPartFlags
 import cloud.glitchdev.rfu.model.cosmetics.CosmeticPartStyle
 import cloud.glitchdev.rfu.model.cosmetics.NameStyle
 import net.minecraft.network.chat.Component
+import net.minecraft.network.chat.FontDescription
 import net.minecraft.network.chat.MutableComponent
 import net.minecraft.network.chat.Style
 import net.minecraft.network.chat.TextColor as McTextColor
@@ -74,32 +75,79 @@ object NameStyleFormatter {
 
     // Non-emblem Hypixel SkyBlock icons
     private const val NON_EMBLEM_ICONS = "\u2692\u127E\u2672\u2600\u24B7"
+    private const val EMBLEM_EXCLUDED_CHARS = "$NON_EMBLEM_ICONS\uE000-\uF8FF\uFFFC"
+
+    // Optional non-level bracketed badges/tags and decorative symbols
+    private const val INTERVENING_TAGS_PATTERN =
+        """(?:\s+(?:\[(?!\d{1,4}\])[^\]]{1,24}\]|[^\sA-Za-z0-9_\[\]:]+))*"""
+
+    // Trailing non-level bracketed badges/tags immediately before a rank or username.
+    private val TRAILING_NON_LEVEL_TAG_REGEX = Regex(
+        """(?:\[(?!\d{1,4}\])[^\]]{1,24}\]\s+)+$"""
+    )
 
     // Hypixel rank tag
     private val RANK_PREFIX_REGEX = Regex(
-        """(?<![A-Za-z0-9_])(\[(?:VIP\+?|MVP\+{0,2}|YOUTUBE|YT|ADMIN|GM|OWNER|HELPER|MOD|BUILD TEAM|MOJANG|EVENTS|MCP|BETA|PIG\+{1,3}|MINISTER|MAYOR)\])(?:\s+[^\s\x00-\x7F][$NON_EMBLEM_ICONS]*)?\s+$""",
+        """(?<![A-Za-z0-9_])(\[(?:VIP\+?|MVP\+{0,2}|YOUTUBE|YT|ADMIN|GM|OWNER|HELPER|MOD|BUILD TEAM|MOJANG|EVENTS|MCP|BETA|PIG\+{1,3}|MINISTER|MAYOR)\])$INTERVENING_TAGS_PATTERN[\s\uFFFC\uE000-\uF8FF]+$""",
         RegexOption.IGNORE_CASE
     )
 
-    // SkyBlock emblem symbol before a rank or username
+    // SkyBlock emblem symbol before a rank or username (excluding PUA/object icons)
     private val EMBLEM_BEFORE_REGEX = Regex(
-        """(?<=\s|^)([^\s\x00-\x7F$NON_EMBLEM_ICONS])[$NON_EMBLEM_ICONS]*\s+$"""
+        """(?<=\s|^)([^\s\x00-\x7F$EMBLEM_EXCLUDED_CHARS])(?:\s*[$NON_EMBLEM_ICONS]+)*\s+$"""
     )
 
-    // SkyBlock emblem symbol after a username
+    // SkyBlock emblem symbol after a username (excluding PUA/object icons)
     private val EMBLEM_AFTER_REGEX = Regex(
-        """^\s+([^\s\x00-\x7F$NON_EMBLEM_ICONS])(?=[$NON_EMBLEM_ICONS]*(?:\s|$))"""
+        """^\s+([^\s\x00-\x7F$EMBLEM_EXCLUDED_CHARS])(?=[$NON_EMBLEM_ICONS]*(?:\s|$))"""
     )
 
-    // Hypixel SkyBlock level tag like [563] immediately before emblem/rank/username.
+    // Hypixel SkyBlock level tag like [563] immediately before emblem/badge/rank/username.
     private val LEVEL_BEFORE_REGEX = Regex(
         """(?<![A-Za-z0-9_])(\[\d{1,4}\])(?:\s+[$NON_EMBLEM_ICONS]+)?\s+$"""
     )
 
-    // Sender portion of a Hypixel chat line, including badges such as [✌] before the rank.
+    // Sender portion of a Hypixel chat line, including badges such as [✌]
     private val CHAT_HEADER_REGEX = Regex(
-        """^((?:(?:Party|Guild|Officer|Co-op)\s*>\s*|(?:From|To)\s+)?(?:\[\d{1,4}\]\s+)?(?:[^\s\x00-\x7F][$NON_EMBLEM_ICONS]*\s+)?(?:\[[^\s\x00-\x7F]{1,8}\]\s+)*(?:\[[A-Za-z0-9+ ]{2,14}\]\s+)?(?:[^\s\x00-\x7F][$NON_EMBLEM_ICONS]*\s+)?[A-Za-z0-9_]{1,16}(?:\s+\[[^\]]{1,16}\])?):\s"""
+        """^([\uFFFC\uE000-\uF8FF\s]*(?:(?:Party|Guild|Officer|Co-op)\s*>\s*|(?:From|To)\s+)?(?:(?:\[[^\]]{1,24}\]|[^\sA-Za-z0-9_\[\]:]+)\s+)*[\uFFFC\uE000-\uF8FF]*[A-Za-z0-9_]{1,16}[\uFFFC\uE000-\uF8FF]*(?:\s+(?:\[[^\]]{1,24}\]|[^\sA-Za-z0-9_\[\]:]+))*):\s"""
     )
+
+    fun hasPotentialPlayerMatch(
+        sequence: FormattedCharSequence,
+        stylesByNameLower: Map<String, Pair<String, NameStyle>>
+    ): Boolean {
+        if (stylesByNameLower.isEmpty()) return false
+        val token = StringBuilder(MAX_USERNAME_LENGTH)
+        var tokenLen = 0
+        var matched = false
+
+        fun flushToken(): Boolean {
+            if (tokenLen in 1..MAX_USERNAME_LENGTH && stylesByNameLower.containsKey(token.toString())) {
+                matched = true
+                return true
+            }
+            token.setLength(0)
+            tokenLen = 0
+            return false
+        }
+
+        sequence.accept { _, _, codePoint ->
+            if (codePoint < 128 && isUsernameChar(codePoint.toChar())) {
+                tokenLen++
+                if (tokenLen <= MAX_USERNAME_LENGTH) {
+                    val ch = codePoint.toChar()
+                    token.append(if (ch in 'A'..'Z') (ch.code + 32).toChar() else ch)
+                }
+            } else if (tokenLen > 0) {
+                if (flushToken()) return@accept false
+            }
+            true
+        }
+        if (!matched && tokenLen > 0) {
+            flushToken()
+        }
+        return matched
+    }
 
     fun prepareNameTag(
         original: Component,
@@ -112,7 +160,7 @@ object NameStyleFormatter {
         if (chars.isEmpty()) return null
 
         val [plainText, offsets] = buildPlainTextAndOffsets(chars)
-        val match = findSinglePlayerMatch(plainText, offsets, playerName, style) ?: return null
+        val match = findSinglePlayerMatch(chars, plainText, offsets, playerName, style) ?: return null
         return PreparedComponent(chars, listOf(match), style.isAnimated)
     }
 
@@ -136,7 +184,7 @@ object NameStyleFormatter {
         if (chars.isEmpty()) return null
 
         val [plainText, offsets] = buildPlainTextAndOffsets(chars)
-        val matches = findAllPlayerMatches(plainText, offsets, stylesByNameLower, isChatLine = false)
+        val matches = findAllPlayerMatches(chars, plainText, offsets, stylesByNameLower, isChatLine = false)
         if (matches.isEmpty()) return null
 
         return PreparedComponent(chars, matches, matches.any { it.style.isAnimated })
@@ -165,7 +213,7 @@ object NameStyleFormatter {
         if (chars.isEmpty()) return null
 
         val [plainText, offsets] = buildPlainTextAndOffsets(chars)
-        val matches = findAllPlayerMatches(plainText, offsets, stylesByNameLower, isChatLine = true)
+        val matches = findAllPlayerMatches(chars, plainText, offsets, stylesByNameLower, isChatLine = true)
         if (matches.isEmpty()) return null
 
         return PreparedCharSequence(chars, matches, matches.any { it.style.isAnimated })
@@ -239,15 +287,17 @@ object NameStyleFormatter {
         val rankUtf16 = findRankUtf16RangeBefore(plainText, startUtf16)
         val rankRange = rankUtf16?.let { utf16RangeToIndexRange(offsets, it.first, it.last + 1) }
 
-        val emblemSearchEnd = rankUtf16?.first ?: startUtf16
+        val emblemSearchEnd = trimTrailingNonLevelTags(plainText, rankUtf16?.first ?: startUtf16)
         val prefixEmblemUtf16 = findEmblemUtf16RangeBefore(plainText, emblemSearchEnd)
+            ?.takeIf { isVanillaEmblem(chars, offsets, it) }
         val prefixEmblemRange = prefixEmblemUtf16?.let { utf16RangeToIndexRange(offsets, it.first, it.last + 1) }
 
-        val levelSearchEnd = prefixEmblemUtf16?.first ?: emblemSearchEnd
+        val levelSearchEnd = trimTrailingNonLevelTags(plainText, prefixEmblemUtf16?.first ?: emblemSearchEnd)
         val levelUtf16 = findLevelUtf16RangeBefore(plainText, levelSearchEnd)
         val levelRange = levelUtf16?.let { utf16RangeToIndexRange(offsets, it.first, it.last + 1) }
 
         val suffixEmblemUtf16 = findEmblemUtf16RangeAfter(plainText, endUtf16)
+            ?.takeIf { isVanillaEmblem(chars, offsets, it) }
         val suffixEmblemRange = suffixEmblemUtf16?.let { utf16RangeToIndexRange(offsets, it.first, it.last + 1) }
 
         val beforeLevel = Component.empty()
@@ -347,16 +397,18 @@ object NameStyleFormatter {
     }
 
     private fun findSinglePlayerMatch(
+        chars: List<StyledCodePoint>,
         plainText: String,
         offsets: IntArray,
         playerName: String,
         style: NameStyle
     ): StyledMatch? {
         val startUtf16 = findUsernameStart(plainText, playerName) ?: return null
-        return buildMatchAt(plainText, offsets, startUtf16, playerName.length, style)
+        return buildMatchAt(chars, plainText, offsets, startUtf16, playerName.length, style)
     }
 
     private fun findAllPlayerMatches(
+        chars: List<StyledCodePoint>,
         plainText: String,
         offsets: IntArray,
         stylesByNameLower: Map<String, Pair<String, NameStyle>>,
@@ -393,7 +445,7 @@ object NameStyleFormatter {
             val isMention = chatBodyStartUtf16 != null && start >= chatBodyStartUtf16
             if (isMention && !style.styleMentions) continue
 
-            val built = buildMatchAt(plainText, offsets, start, tokenLen, style, isMention) ?: continue
+            val built = buildMatchAt(chars, plainText, offsets, start, tokenLen, style, isMention) ?: continue
             if (matches == null) matches = ArrayList(2)
             matches.add(built)
         }
@@ -406,6 +458,7 @@ object NameStyleFormatter {
     }
 
     private fun buildMatchAt(
+        chars: List<StyledCodePoint>,
         plainText: String,
         offsets: IntArray,
         nameStartUtf16: Int,
@@ -418,14 +471,17 @@ object NameStyleFormatter {
 
         val rankUtf16 = findRankUtf16RangeBefore(plainText, nameStartUtf16)
         val emblemBeforeNameUtf16 = if (rankUtf16 != null) {
-            findEmblemUtf16RangeBefore(plainText, nameStartUtf16)?.takeIf { it.first > rankUtf16.last }
+            findEmblemUtf16RangeBefore(plainText, nameStartUtf16)
+                ?.takeIf { it.first > rankUtf16.last && isVanillaEmblem(chars, offsets, it) }
         } else null
 
-        val preRankEnd = rankUtf16?.first ?: nameStartUtf16
+        val preRankEnd = trimTrailingNonLevelTags(plainText, rankUtf16?.first ?: nameStartUtf16)
         val emblemBeforeRankUtf16 = findEmblemUtf16RangeBefore(plainText, preRankEnd)
-        val levelEnd = emblemBeforeRankUtf16?.first ?: preRankEnd
+            ?.takeIf { isVanillaEmblem(chars, offsets, it) }
+        val levelEnd = trimTrailingNonLevelTags(plainText, emblemBeforeRankUtf16?.first ?: preRankEnd)
         val levelUtf16 = findLevelUtf16RangeBefore(plainText, levelEnd)
         val suffixEmblemUtf16 = findEmblemUtf16RangeAfter(plainText, nameEndUtf16)
+            ?.takeIf { isVanillaEmblem(chars, offsets, it) }
 
         val segments = ArrayList<StyledSegment>(6)
         val customGroups = ArrayList<CustomPartGroup>(4)
@@ -560,6 +616,38 @@ object NameStyleFormatter {
         return StyledMatch(segments, customGroups, nameRange, style, isMention)
     }
 
+    private fun trimTrailingNonLevelTags(plainText: String, beforeUtf16: Int): Int {
+        if (beforeUtf16 <= 0) return beforeUtf16
+        val prefix = plainText.substring(0, beforeUtf16)
+        val match = TRAILING_NON_LEVEL_TAG_REGEX.find(prefix) ?: return beforeUtf16
+        return match.range.first
+    }
+
+    private fun isLegacyChatColor(rgb: Int): Boolean = when (rgb) {
+        0x000000, 0x0000AA, 0x00AA00, 0x00AAAA,
+        0xAA0000, 0xAA00AA, 0xFFAA00, 0xAAAAAA,
+        0x555555, 0x5555FF, 0x55FF55, 0x55FFFF,
+        0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF -> true
+        else -> false
+    }
+
+    private fun isVanillaEmblem(chars: List<StyledCodePoint>, offsets: IntArray, utf16Range: IntRange): Boolean {
+        val idxRange = utf16RangeToIndexRange(offsets, utf16Range.first, utf16Range.last + 1) ?: return false
+        for (i in idxRange) {
+            val style = chars[i].style
+            if (style.font != FontDescription.DEFAULT) return false
+            val color = style.color
+            if (color != null && !isLegacyChatColor(color.value)) return false
+        }
+        return true
+    }
+
+    private fun nonLegacyRgb(rgb: Int): Int {
+        val clean = rgb and 0xFFFFFF
+        if (!isLegacyChatColor(clean)) return clean
+        return if ((clean and 0xFF) == 0) clean or 0x01 else clean - 1
+    }
+
     private fun findRankUtf16RangeBefore(plainText: String, beforeUtf16: Int): IntRange? {
         if (beforeUtf16 <= 0) return null
         val prefix = plainText.substring(0, beforeUtf16)
@@ -592,7 +680,7 @@ object NameStyleFormatter {
     private fun utf16RangeToIndexRange(offsets: IntArray, startUtf16: Int, endUtf16: Int): IntRange? {
         val startIdx = offsets.binarySearch(startUtf16)
         val endIdx = offsets.binarySearch(endUtf16)
-        if (startIdx < 0 || endIdx <= startIdx) return null
+        if (startIdx !in 0..<endIdx) return null
         return startIdx until endIdx
     }
 
@@ -647,7 +735,7 @@ object NameStyleFormatter {
                 var pos = 0
                 for (seg in match.segments) {
                     for (i in seg.range) {
-                        val rgb = match.style.colorAt(pos++, totalLen, timeMs, minLuminance)
+                        val rgb = nonLegacyRgb(match.style.colorAt(pos++, totalLen, timeMs, minLuminance))
                         styles[i] = styles[i]
                             .withColor(McTextColor.fromRgb(rgb))
                             .withBold(seg.bold)
@@ -665,7 +753,7 @@ object NameStyleFormatter {
                 var gPos = 0
                 for (seg in group.segments) {
                     for (i in seg.range) {
-                        val rgb = group.partStyle.colorAt(gPos++, groupLen, timeMs, minLuminance)
+                        val rgb = nonLegacyRgb(group.partStyle.colorAt(gPos++, groupLen, timeMs, minLuminance))
                         styles[i] = styles[i]
                             .withColor(McTextColor.fromRgb(rgb))
                             .withBold(seg.bold)
