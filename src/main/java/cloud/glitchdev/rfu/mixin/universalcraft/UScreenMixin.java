@@ -39,7 +39,7 @@ public abstract class UScreenMixin {
         );
     }
 
-    @Inject(method = "extractRenderState", at = @At("TAIL"))
+    @Inject(method = "extractRenderState", at = @At("RETURN"))
     //? if >=26.4 {
     private void rfu$flushVanillaOverlays(GuiGraphicsExtractor context, CallbackInfo ci) {
         int mouseX = context.mouseX();
