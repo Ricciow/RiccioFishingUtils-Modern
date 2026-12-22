@@ -238,7 +238,9 @@ object PartyFinderWindow : BaseWindow(false), Feature {
             }
         }
 
+        //~ if >=26.4 'context, ticks' -> 'context, _' {
         scope.registerHudRenderEvent(50) { context, _ ->
+        //~}
             if (isPeeking) {
                 //~ if >=26.4 'extractRenderState(context, 0, 0, ticks)' -> 'context.extractWithoutMouse { extractRenderState(context) }' {
                 context.extractWithoutMouse { extractRenderState(context) }
