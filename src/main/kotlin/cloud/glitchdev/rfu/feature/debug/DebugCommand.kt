@@ -35,5 +35,6 @@ object DebugCommand : AbstractCommand("rfudebug") {
         append(DailyStreakDebug)
         append(DailyStreakDailyDebug)
         append(HudDebug)
+        append(SeasonDebug)
     }
 }

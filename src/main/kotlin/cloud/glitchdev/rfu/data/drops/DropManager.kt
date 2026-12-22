@@ -99,7 +99,6 @@ object DropManager : RegisteredEvent {
         scope.registerRareDropEvent(0) { rareDrop, magicFind, mobName ->
             dropHistory.registerDrop(rareDrop, magicFind, mobName)
             dropsFile.save()
-            true
         }
 
         scope.registerDyeDropEvent(0) { dyeDrop, magicFind, mobName ->

@@ -31,7 +31,6 @@ object DropSuperRareChallenge : BaseChallenge() {
             if (drop in SUPER_RARE_DROPS) {
                 addProgress(1)
             }
-            true
         }
     }
 }

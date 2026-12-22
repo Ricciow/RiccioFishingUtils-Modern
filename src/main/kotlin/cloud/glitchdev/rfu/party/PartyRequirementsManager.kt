@@ -38,11 +38,17 @@ object PartyRequirementsManager : RegisteredEvent {
 
         val isSuccess: Boolean get() = this is Success
 
+        fun containsMissingBrainFood(): Boolean = when (this) {
+            is MissingBrainFood -> true
+            is Invalid -> failures.any { it.containsMissingBrainFood() }
+            else -> false
+        }
+
         fun getErrorMessage(): String {
             return when (this) {
                 is Success -> ""
                 is Invalid -> failures.joinToString("\n\n") { it.getErrorMessage() }
-                is MissingBrainFood -> "You must eat 5 Brain Food!\n${TextColor.GRAY}If you already have, open the Expert Guide in /skyblockxp and find Consumables."
+                is MissingBrainFood -> "You must eat 5 Brain Food!\n${TextColor.GRAY}If you already have, open Consumables Tasks in /levels or click Guide me for directions."
                 is MissingRequisite -> "You do not meet the requirement: $requisiteName!"
             }
         }
@@ -115,6 +121,10 @@ object PartyRequirementsManager : RegisteredEvent {
         return playerRequisites?.requisites?.get("wither_impact") ?: true
     }
 
+    fun hasFrozenBlaze(): Boolean {
+        return playerRequisites?.requisites?.get("frozen_blaze") ?: true
+    }
+
     fun hasBobbinTime(minimumLevel: Int): Boolean =
         playerRequisites?.let { it.bobbinTimeLevel >= minimumLevel } ?: true
 
@@ -142,6 +152,7 @@ object PartyRequirementsManager : RegisteredEvent {
                 "bloodshot" -> if (!hasBloodshotBelt()) failures.add(PartyValidationResult.MissingRequisite("bloodshot", requisite.name))
                 "enderman_9" -> if (!hasEnderman9()) failures.add(PartyValidationResult.MissingRequisite("enderman_9", requisite.name))
                 "wither_impact" -> if (!hasWitherImpact()) failures.add(PartyValidationResult.MissingRequisite("wither_impact", requisite.name))
+                "frozen_blaze" -> if (!hasFrozenBlaze()) failures.add(PartyValidationResult.MissingRequisite("frozen_blaze", requisite.name))
             }
         }
 
@@ -164,11 +175,7 @@ object PartyRequirementsManager : RegisteredEvent {
         return party.level < 50 || fishingXp - Skills.getTotalXpAtLevel(50) >= party.requiredOverflow()
     }
 
-    private fun PartyValidationResult.containsClientOnlyFailure(): Boolean = when (this) {
-        is PartyValidationResult.MissingBrainFood -> true
-        is PartyValidationResult.Invalid -> failures.any { it.containsClientOnlyFailure() }
-        else -> false
-    }
+    private fun PartyValidationResult.containsClientOnlyFailure(): Boolean = containsMissingBrainFood()
 
     fun shouldDeferJoinValidationToServer(result: PartyValidationResult): Boolean {
         if (result.isSuccess || result.containsClientOnlyFailure()) return false

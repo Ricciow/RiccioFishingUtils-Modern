@@ -1,6 +1,8 @@
 package cloud.glitchdev.rfu.gui.components.partyfinder
 
+import cloud.glitchdev.rfu.constants.text.TextEffects
 import cloud.glitchdev.rfu.gui.UIScheme
+import cloud.glitchdev.rfu.gui.components.elementa.UIVanillaTooltip
 import cloud.glitchdev.rfu.model.data.DataOption
 import cloud.glitchdev.rfu.utils.gui.UIImages
 import gg.essential.elementa.components.UIContainer
@@ -21,29 +23,54 @@ import gg.essential.elementa.constraints.animation.Animations
 import gg.essential.elementa.dsl.animate
 import gg.essential.elementa.dsl.childOf
 import gg.essential.elementa.dsl.constrain
+import gg.essential.elementa.dsl.percent
 import gg.essential.elementa.dsl.pixels
 import gg.essential.elementa.dsl.plus
 import gg.essential.elementa.dsl.times
 import gg.essential.elementa.dsl.toConstraint
+import gg.essential.universal.UKeyboard
+import net.minecraft.network.chat.Component
 import java.awt.Color
 
 class UIToggleCard(
     val option: DataOption,
     initialState: Boolean = false,
+    val allowExclude: Boolean = false,
+    tooltipProvider: ((FilterState) -> List<Component>)? = null,
+    var onStateChange: (FilterState) -> Unit = {},
     var onToggle: (Boolean) -> Unit = {}
 ) : UIRoundedRectangle(5f) {
 
-    var selected: Boolean = initialState
+    var tooltipProvider: ((FilterState) -> List<Component>)? = tooltipProvider
         set(value) {
-            if (field == value) return
             field = value
+            if (::tooltipContainer.isInitialized) {
+                tooltipContainer.tooltipEnabled = value != null
+            }
+        }
+
+    var state: FilterState = if (initialState) FilterState.INCLUDE else FilterState.NEUTRAL
+        set(value) {
+            val coerced = if (!allowExclude && value == FilterState.EXCLUDE) FilterState.NEUTRAL else value
+            if (field == coerced) return
+            field = coerced
             updateState()
         }
 
+    var selected: Boolean
+        get() = state == FilterState.INCLUDE
+        set(value) {
+            state = if (value) FilterState.INCLUDE else FilterState.NEUTRAL
+        }
+
+    val excluded: Boolean
+        get() = state == FilterState.EXCLUDE
+
     private val innerColor: ColorConstraint
-        get() {
-            if (!selected) return UIScheme.pfCardBg.toConstraint()
-            return when(option.value as? String) {
+        get() = when (state) {
+            FilterState.NEUTRAL -> UIScheme.pfCardBg.toConstraint()
+            FilterState.EXCLUDE -> UIScheme.pfConditionCardExclude.toConstraint()
+            FilterState.INCLUDE -> when (option.value as? String) {
                 "water" -> UIScheme.pfConditionCardWater
                 "lava" -> UIScheme.pfConditionCardLava
                 "hotspot" -> UIScheme.pfConditionCardHotspot
@@ -54,6 +81,7 @@ class UIToggleCard(
                 "enderman_9" -> UIScheme.pfConditionCardEnderman9
                 "brain_food" -> UIScheme.pfConditionCardBrainFood
                 "bloodshot" -> UIScheme.pfConditionCardBloodshot
+                "frozen_blaze" -> UIScheme.pfConditionCardFrozenBlaze
                 "can_join" -> UIScheme.pfConditionCardCanJoin
                 "location" -> UIScheme.getIslandColor(option.label)
                 else -> UIScheme.pfConditionCardUnknown
@@ -61,9 +89,10 @@ class UIToggleCard(
         }
 
     private val borderColor: ColorConstraint
-        get() {
-            if (!selected) return UIScheme.pfCardBorder.toConstraint()
-            return when(option.value as? String) {
+        get() = when (state) {
+            FilterState.NEUTRAL -> UIScheme.pfCardBorder.toConstraint()
+            FilterState.EXCLUDE -> UIScheme.pfConditionCardExcludeBorder.toConstraint()
+            FilterState.INCLUDE -> when (option.value as? String) {
                 "water" -> UIScheme.pfConditionCardWaterBorder
                 "lava" -> UIScheme.pfConditionCardLavaBorder
                 "hotspot" -> UIScheme.pfConditionCardHotspotBorder
@@ -74,6 +103,7 @@ class UIToggleCard(
                 "enderman_9" -> UIScheme.pfConditionCardEnderman9Border
                 "brain_food" -> UIScheme.pfConditionCardBrainFoodBorder
                 "bloodshot" -> UIScheme.pfConditionCardBloodshotBorder
+                "frozen_blaze" -> UIScheme.pfConditionCardFrozenBlazeBorder
                 "can_join" -> UIScheme.pfConditionCardCanJoinBorder
                 "location" -> UIScheme.getIslandBorderColor(option.label)
                 else -> UIScheme.pfConditionCardUnknownBorder
@@ -81,15 +111,16 @@ class UIToggleCard(
         }
 
     private val textColor: ColorConstraint
-        get() {
-            if (!selected) return Color(100, 100, 100).toConstraint()
-            return borderColor
+        get() = when (state) {
+            FilterState.NEUTRAL -> Color(100, 100, 100).toConstraint()
+            FilterState.EXCLUDE -> UIScheme.pfConditionCardExcludeText.toConstraint()
+            FilterState.INCLUDE -> borderColor
         }
 
     val textHeight: HeightConstraint = ScaledTextConstraint(0.7f)
     val icon: String
         get() {
-            return when(option.value as? String) {
+            return when (option.value as? String) {
                 "water" -> "/assets/rfu/ui/water.png"
                 "lava" -> "/assets/rfu/ui/lava.png"
                 "hotspot" -> "/assets/rfu/ui/location.png"
@@ -100,6 +131,7 @@ class UIToggleCard(
                 "enderman_9" -> "/assets/rfu/ui/enderman_9.png"
                 "brain_food" -> "/assets/rfu/ui/brain_food.png"
                 "bloodshot" -> "/assets/rfu/ui/water.png"
+                "frozen_blaze" -> "/assets/rfu/ui/frozen_blaze.png"
                 "can_join" -> "/assets/rfu/ui/can_join.png"
                 "location" -> "/assets/rfu/ui/location.png"
                 "candy" -> "/assets/rfu/ui/candy.png"
@@ -111,13 +143,21 @@ class UIToggleCard(
     private val borderWidth: PositionConstraint = UIScheme.pfConditionCardWidth.pixels
     private val innerPadding: PositionConstraint = UIScheme.pfConditionCardPadding.pixels + 2.pixels
 
+    private lateinit var tooltipContainer: UIVanillaTooltip
     private lateinit var background: UIRoundedRectangle
     private lateinit var innerContainer: UIContainer
     private lateinit var textUI: UIText
     private lateinit var iconUI: UIImage
+    private var excludeIconUI: UIImage? = null
 
     init {
         create()
+    }
+
+    private fun formattedLabel(): String = if (state == FilterState.EXCLUDE) {
+        "${TextEffects.STRIKE}${option.label.uppercase()}"
+    } else {
+        option.label.uppercase()
     }
 
     private fun create() {
@@ -127,13 +167,24 @@ class UIToggleCard(
             height = ChildBasedMaxSizeConstraint() + borderWidth * 2
         }
 
-        background = UIRoundedRectangle(5f).constrain {
+        tooltipContainer = UIVanillaTooltip(tooltip = {
+            tooltipProvider?.invoke(state).orEmpty()
+        }).constrain {
             x = CenterConstraint()
             y = CenterConstraint()
+            width = ChildBasedSizeConstraint()
+            height = ChildBasedSizeConstraint()
+        }.apply {
+            tooltipEnabled = tooltipProvider != null
+        } childOf this
+
+        background = UIRoundedRectangle(5f).constrain {
+            x = 0.pixels
+            y = 0.pixels
             width = ChildBasedSizeConstraint() + innerPadding * 2
             height = ChildBasedMaxSizeConstraint() + innerPadding * 2
             color = innerColor
-        } childOf this
+        } childOf tooltipContainer
 
         innerContainer = UIContainer().constrain {
             x = CenterConstraint()
@@ -142,15 +193,37 @@ class UIToggleCard(
             height = ChildBasedMaxSizeConstraint()
         } childOf background
 
-        iconUI = UIImages.ofResource(icon).constrain {
+        val iconContainer = UIContainer().constrain {
             x = SiblingConstraint()
             y = CenterConstraint()
-            width = AspectConstraint()
+            width = AspectConstraint(1f)
             height = 6.pixels
-            color = textColor
         } childOf innerContainer
 
-        textUI = UIText(option.label.uppercase()).constrain {
+        iconUI = UIImages.ofResource(icon).constrain {
+            x = CenterConstraint()
+            y = CenterConstraint()
+            width = AspectConstraint()
+            height = 100.percent
+            color = textColor
+        } childOf iconContainer
+
+        if (allowExclude) {
+            excludeIconUI = UIImages.ofResource("/assets/rfu/ui/block.png").constrain {
+                x = CenterConstraint()
+                y = CenterConstraint()
+                width = AspectConstraint()
+                height = 100.percent
+                color = textColor
+            } childOf iconContainer
+            if (state == FilterState.EXCLUDE) {
+                iconUI.hide(true)
+            } else {
+                excludeIconUI?.hide(true)
+            }
+        }
+
+        textUI = UIText(formattedLabel()).constrain {
             x = SiblingConstraint(UIScheme.pfConditionCardPadding)
             y = CenterConstraint()
             width = TextAspectConstraint()
@@ -158,19 +231,29 @@ class UIToggleCard(
             color = textColor
         } childOf innerContainer
 
-        this.onMouseClick {
-            selected = !selected
+        this.onMouseClick { event ->
+            val nextState = when {
+                allowExclude && (event.mouseButton == 1 || (event.mouseButton == 0 && UKeyboard.isShiftKeyDown())) -> {
+                    if (state == FilterState.EXCLUDE) FilterState.NEUTRAL else FilterState.EXCLUDE
+                }
+                event.mouseButton == 0 -> {
+                    if (state == FilterState.INCLUDE) FilterState.NEUTRAL else FilterState.INCLUDE
+                }
+                else -> return@onMouseClick
+            }
+            state = nextState
+            onStateChange(state)
             onToggle(selected)
         }
 
         this.onMouseEnter {
-            if (!selected) {
+            if (state == FilterState.NEUTRAL) {
                 this.animate {
                     setColorAnimation(Animations.OUT_QUAD, UIScheme.HOVER_EFFECT_DURATION, UIScheme.pfCardBorderHovered.toConstraint())
                 }
             }
         }.onMouseLeave {
-            if (!selected) {
+            if (state == FilterState.NEUTRAL) {
                 this.animate {
                     setColorAnimation(Animations.OUT_QUAD, UIScheme.HOVER_EFFECT_DURATION, UIScheme.pfCardBorder.toConstraint())
                 }
@@ -181,9 +264,26 @@ class UIToggleCard(
     private fun updateState() {
         val duration = UIScheme.pfAnimationDuration
         val animType = Animations.OUT_QUAD
+        val targetBorderColor = if (state == FilterState.NEUTRAL && isHovered()) {
+            UIScheme.pfCardBorderHovered.toConstraint()
+        } else {
+            borderColor
+        }
+
+        textUI.setText(formattedLabel())
+
+        if (allowExclude) {
+            if (state == FilterState.EXCLUDE) {
+                iconUI.hide(true)
+                excludeIconUI?.unhide(true)
+            } else {
+                excludeIconUI?.hide(true)
+                iconUI.unhide(true)
+            }
+        }
 
         this.animate {
-            setColorAnimation(animType, duration, borderColor)
+            setColorAnimation(animType, duration, targetBorderColor)
         }
         background.animate {
             setColorAnimation(animType, duration, innerColor)
@@ -192,6 +292,9 @@ class UIToggleCard(
             setColorAnimation(animType, duration, textColor)
         }
         iconUI.animate {
+            setColorAnimation(animType, duration, textColor)
+        }
+        excludeIconUI?.animate {
             setColorAnimation(animType, duration, textColor)
         }
     }

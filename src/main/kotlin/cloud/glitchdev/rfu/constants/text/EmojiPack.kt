@@ -14,6 +14,7 @@ internal object EmojiPack {
     private const val DEFAULT_EMOJI_PATH = "/assets/rfu/defaults/emojis"
     private val PNG_SIGNATURE = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
     private val REQUIRED_SPRITES = setOf("discord", "github", "patreon", "fire")
+    private val BUNDLED_BADGES = setOf("rfunitro")
     private val formattingCode = Regex("&([0-9a-fk-or])", RegexOption.IGNORE_CASE)
     private val logger = LoggerFactory.getLogger("rfu")
 
@@ -65,30 +66,42 @@ internal object EmojiPack {
 
     private fun ensureRequiredSprites(candidate: Bundle): Bundle {
         val present = candidate.entries.mapNotNullTo(mutableSetOf()) { it.emoji.sprite }
-        val missing = REQUIRED_SPRITES - present
-        if (missing.isEmpty()) return candidate
+        val missingRequired = REQUIRED_SPRITES - present
+        val missingBadges = BUNDLED_BADGES - present
+        if (missingRequired.isEmpty() && missingBadges.isEmpty()) return candidate
 
-        val fallbackEntries = loadBundledBundle().entries.filter { it.emoji.sprite in missing }
+        val missingAll = missingRequired + missingBadges
+        val fallbackEntries = loadBundledBundle().entries.filter { it.emoji.sprite in missingAll }
         if (fallbackEntries.isEmpty()) return candidate
-        logger.warn("[RFU] Emoji pack {} is missing required icons {}, falling back to bundled icons.", candidate.version, missing)
+        if (missingRequired.isNotEmpty()) {
+            logger.warn("[RFU] Emoji pack {} is missing required icons {}, falling back to bundled icons.", candidate.version, missingRequired)
+        }
         return candidate.copy(entries = candidate.entries + fallbackEntries)
     }
 
     private fun loadBundledBundle(): Bundle {
-        val entries = REQUIRED_SPRITES.map { sprite ->
+        val allBundled = REQUIRED_SPRITES + BUNDLED_BADGES
+        val entries = allBundled.map { sprite ->
             val path = "$DEFAULT_EMOJI_PATH/$sprite.png"
             val stream = checkNotNull(javaClass.getResourceAsStream(path)) { "Missing bundled emoji $path" }
             val texture = stream.use { it.readBytes() }
             validatePng(texture, path)
 
+            val isBadge = sprite in BUNDLED_BADGES
             val listed = sprite == "fire"
+            val aliases = if (sprite == "rfunitro") listOf("server_booster") else listOf(sprite)
             Entry(
                 emoji = EmojiData(
                     sprite = sprite,
-                    aliases = listOf(sprite),
-                    height = if (listed) 8 else 16,
-                    ascent = if (listed) 7 else 11,
-                    category = if (listed) "nature" else "icons",
+                    aliases = aliases,
+                    height = if (listed || isBadge) 8 else 16,
+                    ascent = if (listed || isBadge) 7 else 11,
+                    category = when {
+                        isBadge -> "badges"
+                        listed -> "nature"
+                        else -> "icons"
+                    },
+                    id = sprite,
                 ),
                 texture = texture,
                 listed = listed,

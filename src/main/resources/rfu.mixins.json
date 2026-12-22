@@ -61,11 +61,14 @@
     "elementa.ElementaRendererImplMixin",
     "universalcraft.UFontRendererMixin",
     "universalcraft.UGraphicsMixin",
+    "universalcraft.URenderPassImplMixin",
     "elementa.MappedStateMixin",
     "elementa.AnimatingConstraintsMixin",
     "elementa.WindowScreenMixin",
     "universalcraft.UScreenMixin",
-    "ScreenMixin"
+    "ScreenMixin",
+    "PlayerTabOverlayMixin",
+    "ChatComponentMixin"
   ],
   "injectors": {
     "defaultRequire": 1

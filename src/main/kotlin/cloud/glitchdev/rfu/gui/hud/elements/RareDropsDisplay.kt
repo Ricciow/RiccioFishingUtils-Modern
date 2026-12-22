@@ -62,7 +62,6 @@ object RareDropsDisplay : AbstractFishingHudElement("rareDropsDisplay") {
 
         scope.registerRareDropEvent { _, _, _ ->
             updateState()
-            true
         }
 
         scope.registerDyeDropEvent { _, _, _ ->

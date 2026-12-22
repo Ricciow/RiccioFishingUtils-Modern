@@ -39,8 +39,8 @@ object Chat : AbstractCommand("chat") {
         val decoded = decodeUnicodeEscapes(argument.removeSurrounding("\""))
         val text = Component.literal(decoded)
         Chat.sendMessage(text)
-        ChatEventManager.runTasks(text)
-        GameEventManager.runTasks(text, true)
-        GameEventManager.runTasks(text, false)
+        val _ = ChatEventManager.runTasks(text)
+        val _ = GameEventManager.runTasks(text, true)
+        val _ = GameEventManager.runTasks(text, false)
     }
 }

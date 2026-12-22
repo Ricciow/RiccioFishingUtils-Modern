@@ -1,5 +1,5 @@
 #RFU
-mod.version = "1.21.2"
+mod.version = "1.22.0"
 mod.group = "cloud.glitchdev.rfu"
 mod.id = "rfu"
 mod.name = "RiccioFishingUtils"
@@ -52,8 +52,8 @@ resourceful_version = "6.0.2"
 
 ["26.4"]
 #Fabric
-deps.fabric_api = "0.169.4+26.4"
-modrinth.fapi_version = "0.169.4+26.4"
+deps.fabric_api = "0.170.1+26.4.1"
+modrinth.fapi_version = "0.170.1+26.4.1"
 #Minecraft
 mod.mc_dep = ">=26.4 <26.5"
 #Essential
@@ -61,3 +61,6 @@ universalcraft_mc_version = "26.4"
 #ResourcefulConfig
 resourceful_mc_version = "26.4"
 resourceful_version = "7.0.0"
+
+["26.4.1"]
+stonecutter.redirect = "26.4"

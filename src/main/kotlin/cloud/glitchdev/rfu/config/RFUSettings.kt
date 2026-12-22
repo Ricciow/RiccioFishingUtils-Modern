@@ -18,6 +18,7 @@ import cloud.glitchdev.rfu.config.categories.SeaCreatureConfig
 import cloud.glitchdev.rfu.config.categories.TrophyFishing
 import cloud.glitchdev.rfu.config.migration.ConfigMigration
 import cloud.glitchdev.rfu.constants.text.Emoji
+import cloud.glitchdev.rfu.feature.cosmetics.CosmeticsCommand
 import cloud.glitchdev.rfu.utils.Chat
 import cloud.glitchdev.rfu.utils.network.VersionHttp.isOutdated
 import com.teamresourceful.resourcefulconfig.api.types.info.ResourcefulConfigLink
@@ -154,6 +155,19 @@ object RFUSettings : ConfigKt("rfu/settings") {
                     mc.gui.setScreen(null)
 
                     Chat.sendCommand("rfuhelp")
+                }
+            }
+        }
+
+        button {
+            title = "Edit Cosmetics"
+            description = "Click it or use /rfucosmetics!"
+            text = "Open"
+
+            onClick {
+                mc.schedule {
+                    mc.gui.setScreen(null)
+                    Chat.sendCommand("rfucosmetics")
                 }
             }
         }

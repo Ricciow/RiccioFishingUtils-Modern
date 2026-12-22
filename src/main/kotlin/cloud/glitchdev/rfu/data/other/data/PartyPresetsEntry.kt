@@ -27,6 +27,7 @@ data class PartyPresetData(
     var bloodshot: Boolean = false,
     var overflow: Long? = null,
     var witherImpact: Boolean = false,
+    var frozenBlaze: Boolean = false,
     var bobbinTimeLevel: Int = 0
 ) {
     fun applyTo(party: FishingParty) {
@@ -44,6 +45,7 @@ data class PartyPresetData(
         party.setRequisite("brain_food", "Brain Food", brainFood && PartyRequirementsManager.hasBrainFood())
         party.setRequisite("bloodshot", "Bloodshot", bloodshot && PartyRequirementsManager.hasBloodshotBelt())
         party.setRequisite("wither_impact", "Wither Impact", witherImpact && PartyRequirementsManager.hasWitherImpact())
+        party.setRequisite("frozen_blaze", "Frozen Blaze", frozenBlaze && PartyRequirementsManager.hasFrozenBlaze())
         val bobbinTimeEnabled = bobbinTimeLevel in 3..5 && PartyRequirementsManager.hasBobbinTime(bobbinTimeLevel)
         party.setRequisite("bobbin_time", "Bobbin' Time", bobbinTimeEnabled, bobbinTimeLevel.takeIf { bobbinTimeEnabled })
     }
@@ -63,6 +65,7 @@ data class PartyPresetData(
         brainFood = party.getRequisite("brain_food", "Brain Food").value
         bloodshot = party.getRequisite("bloodshot", "Bloodshot").value
         witherImpact = party.getRequisite("wither_impact", "Wither Impact").value
+        frozenBlaze = party.getRequisite("frozen_blaze", "Frozen Blaze").value
         val bobbinTime = party.getRequisite("bobbin_time", "Bobbin' Time")
         bobbinTimeLevel = if (bobbinTime.value) bobbinTime.minimumLevel ?: 0 else 0
     }

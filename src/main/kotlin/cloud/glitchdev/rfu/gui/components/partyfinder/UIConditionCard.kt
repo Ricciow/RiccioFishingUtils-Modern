@@ -37,6 +37,7 @@ class UIConditionCard(
                 "enderman_9" -> UIScheme.pfConditionCardEnderman9
                 "brain_food" -> UIScheme.pfConditionCardBrainFood
                 "bloodshot" -> UIScheme.pfConditionCardBloodshot
+                "frozen_blaze" -> UIScheme.pfConditionCardFrozenBlaze
                 "location" -> UIScheme.getIslandColor(option.label)
                 else -> UIScheme.pfConditionCardUnknown
             }.toConstraint()
@@ -56,6 +57,7 @@ class UIConditionCard(
                 "enderman_9" -> UIScheme.pfConditionCardEnderman9Border
                 "brain_food" -> UIScheme.pfConditionCardBrainFoodBorder
                 "bloodshot" -> UIScheme.pfConditionCardBloodshotBorder
+                "frozen_blaze" -> UIScheme.pfConditionCardFrozenBlazeBorder
                 "location" -> UIScheme.getIslandBorderColor(option.label)
                 else -> UIScheme.pfConditionCardUnknownBorder
             }.toConstraint()
@@ -75,6 +77,7 @@ class UIConditionCard(
                 "enderman_9" -> "/assets/rfu/ui/enderman_9.png"
                 "brain_food" -> "/assets/rfu/ui/brain_food.png"
                 "bloodshot" -> "/assets/rfu/ui/water.png"
+                "frozen_blaze" -> "/assets/rfu/ui/frozen_blaze.png"
                 "location" -> "/assets/rfu/ui/location.png"
                 else -> "/assets/rfu/ui/unknown.png"
             }

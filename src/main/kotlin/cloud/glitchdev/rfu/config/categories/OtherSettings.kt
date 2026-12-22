@@ -11,7 +11,9 @@ import cloud.glitchdev.rfu.constants.ui.TooltipGuiScale
 import cloud.glitchdev.rfu.constants.ui.PartyFinderGuiScale
 import cloud.glitchdev.rfu.constants.ui.VisiblePlayerEquipment
 import cloud.glitchdev.rfu.constants.text.TextColor.LIGHT_RED
+import cloud.glitchdev.rfu.feature.cosmetics.CosmeticsCommand
 import cloud.glitchdev.rfu.gui.window.EmojiEditWindow
+import cloud.glitchdev.rfu.utils.Chat
 
 object OtherSettings : Category("Other") {
 
@@ -380,6 +382,40 @@ object OtherSettings : Category("Other") {
     var fixFailedCasts by boolean(false) {
         name = Literal("Fix failed casts")
         description = Literal("Fixes failed casts caused by duplicate interaction packets when holding a fishing rod.\n${LIGHT_RED}Use at your own risk!")
+    }
+
+    init {
+        dualSeparator {
+            title = "Cosmetics"
+        }
+    }
+
+    var cosmeticsEnabled by reloadableBoolean(true) {
+        name = Literal("Toggle cosmetics")
+        description = Literal("Enables the rfu cosmetics.")
+    }
+
+    var cosmeticsNameEmojis by boolean(true) {
+        name = Literal("Cosmetic Name Emojis")
+        description = Literal("Displays cosmetic emojis and badges next to player names.")
+        searchTerms = listOf("cosmetics", "emoji", "emojis", "badge", "badges", "name")
+        condition = { cosmeticsEnabled }
+    }
+
+    var cosmeticsBrightenDarkNames by reloadableBoolean(false) {
+        name = Literal("Brighten Dark Cosmetic Names")
+        description = Literal("Makes dark cosmetics more readable by making them brighter")
+        searchTerms = listOf("cosmetics")
+        condition = { cosmeticsEnabled }
+    }
+
+    var cosmeticsMinLuminance by int(20) {
+        name = Literal("Minimum Brightness")
+        description = Literal("Minimum brightness in dark cosmetic names.")
+        range = 5..50
+        slider = true
+        searchTerms = listOf("cosmetics", "dark", "brightness", "luminance", "readable")
+        condition = { cosmeticsEnabled && cosmeticsBrightenDarkNames }
     }
 
     class PetLevelTitleSettings : TitleSettings(

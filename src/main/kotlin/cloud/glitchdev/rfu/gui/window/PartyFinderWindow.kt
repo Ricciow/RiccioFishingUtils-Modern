@@ -1,8 +1,10 @@
 package cloud.glitchdev.rfu.gui.window
 
 import cloud.glitchdev.rfu.RiccioFishingUtils.mc
+import cloud.glitchdev.rfu.config.categories.BackendSettings
 import cloud.glitchdev.rfu.config.categories.OtherSettings
 import cloud.glitchdev.rfu.constants.skyblock.SkillType
+import cloud.glitchdev.rfu.constants.text.TextColor
 import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.events.managers.lifecycle.registerCloseConfigEvent
 import cloud.glitchdev.rfu.events.managers.render.registerHudRenderEvent
@@ -17,10 +19,14 @@ import cloud.glitchdev.rfu.events.managers.ui.registerErrorMessageEvent
 import cloud.glitchdev.rfu.events.managers.progress.registerSkillXpUpdateEvent
 import cloud.glitchdev.rfu.feature.Feature
 import cloud.glitchdev.rfu.feature.RFUFeature
+import cloud.glitchdev.rfu.feature.partyfinder.BrainFoodGuide
 import cloud.glitchdev.rfu.gui.components.UIButton
+import cloud.glitchdev.rfu.gui.components.UIChristmasComponent
 import cloud.glitchdev.rfu.gui.components.UIHalloweenComponent
 import cloud.glitchdev.rfu.gui.components.colors
 import cloud.glitchdev.rfu.gui.components.elementa.JustifiedCramSiblingConstraint
+import cloud.glitchdev.rfu.gui.components.elementa.RFUWrappedText
+import cloud.glitchdev.rfu.gui.components.elementa.UIVanillaTooltip
 import cloud.glitchdev.rfu.gui.components.elementa.group.GroupManager
 import cloud.glitchdev.rfu.gui.components.partyfinder.UICreateParty
 import cloud.glitchdev.rfu.gui.components.partyfinder.UIFilterArea
@@ -28,7 +34,10 @@ import cloud.glitchdev.rfu.gui.components.partyfinder.UIPartyCard
 import cloud.glitchdev.rfu.gui.components.partyfinder.UIPartyPresetsModal
 import cloud.glitchdev.rfu.model.party.FishingParty
 import cloud.glitchdev.rfu.party.PartyFinderManager
+import cloud.glitchdev.rfu.party.PartyRequirementsManager
+import cloud.glitchdev.rfu.utils.Chat
 import cloud.glitchdev.rfu.utils.Coroutines
+import cloud.glitchdev.rfu.utils.TextUtils
 import cloud.glitchdev.rfu.utils.World
 import cloud.glitchdev.rfu.utils.User
 import cloud.glitchdev.rfu.utils.gui.UIImages
@@ -53,6 +62,7 @@ import gg.essential.elementa.dsl.animate
 import gg.essential.elementa.dsl.childOf
 import gg.essential.elementa.dsl.constrain
 import gg.essential.elementa.dsl.effect
+import gg.essential.elementa.dsl.max
 import gg.essential.elementa.dsl.minus
 import gg.essential.elementa.dsl.percent
 import gg.essential.elementa.dsl.pixels
@@ -60,6 +70,9 @@ import gg.essential.elementa.dsl.plus
 import gg.essential.elementa.dsl.toConstraint
 import gg.essential.elementa.effects.ScissorEffect
 import kotlinx.coroutines.delay
+import net.minecraft.network.chat.Component
+import java.awt.Color
+import kotlin.time.Duration.Companion.milliseconds
 
 @RFUFeature
 object PartyFinderWindow : BaseWindow(false), Feature {
@@ -79,10 +92,13 @@ object PartyFinderWindow : BaseWindow(false), Feature {
     private lateinit var peekHoverBlocker: UIContainer
 
     lateinit var halloweenComponent : UIHalloweenComponent
+    lateinit var christmasComponent : UIChristmasComponent
     lateinit var popup: UIPopup
     private lateinit var rulesPopup: UIPopup
     lateinit var presetsModal: UIPartyPresetsModal
     lateinit var filterButton : UIButton
+    private lateinit var filterActiveDot : UIRoundedRectangle
+    private lateinit var filterActiveCountText : UIText
     lateinit var refreshButton : UIButton
     lateinit var filterArea : UIContainer
     lateinit var filterContainer : UIFilterArea
@@ -90,19 +106,42 @@ object PartyFinderWindow : BaseWindow(false), Feature {
     lateinit var creationArea : UICreateParty
     lateinit var scrollArea : ScrollComponent
     lateinit var partiesContainer : UIContainer
+    private lateinit var emptyFilteredContainer : UIContainer
+    private lateinit var emptyFilteredSubtext : RFUWrappedText
 
     override fun onOpenWindow() {
         super.onOpenWindow()
+        updateSeasonalComponents()
         newGuiScale = OtherSettings.partyFinderGuiScale.scaleValue
         PartyWebSocket.requestPlayerRequisites()
-        pendingInfoMessage?.let { (message, isWarning) ->
+        pendingInfoMessage?.let { [message, isWarning] ->
             showInfoMessage(message, isWarning)
             pendingInfoMessage = null
         }
     }
 
+    fun updateSeasonalComponents() {
+        if (::halloweenComponent.isInitialized) halloweenComponent.update()
+        if (::christmasComponent.isInitialized) christmasComponent.update()
+    }
+
     private fun showInfoMessage(message: String, isWarning: Boolean) {
         if (isWarning) popup.showWarning(message) else popup.show(message)
+    }
+
+    fun showValidationWarning(validation: PartyRequirementsManager.PartyValidationResult) {
+        if (validation.containsMissingBrainFood()) {
+            popup.showWarning(
+                validation.getErrorMessage(),
+                confirmText = "Guide me",
+                cancelText = "Ok"
+            ) {
+                closeScreen()
+                BrainFoodGuide.start()
+            }
+        } else {
+            popup.showWarning(validation.getErrorMessage())
+        }
     }
 
     fun showRules() {
@@ -134,7 +173,7 @@ object PartyFinderWindow : BaseWindow(false), Feature {
 
     override fun onInitialize(scope: EventScope) {
         scope.registerCloseConfigEvent {
-            halloweenComponent.update()
+            updateSeasonalComponents()
         }
 
         scope.registerPartyListChangedEvent { parties ->
@@ -168,7 +207,12 @@ object PartyFinderWindow : BaseWindow(false), Feature {
 
         scope.registerKeybind {
             key = { OtherSettings.peekPartyFinderKeybind }
-            onPress = {
+            onPress {
+                if (!BackendSettings.backendAccepted) {
+                    Chat.sendMessage(TextUtils.backendAcceptMessage())
+                    return@onPress
+                }
+
                 if (!World.isOnAlpha) {
                     isPeeking = true
                     peekHoverBlocker.unhide()
@@ -194,7 +238,9 @@ object PartyFinderWindow : BaseWindow(false), Feature {
             }
         }
 
-        scope.registerHudRenderEvent(50) { context, ticks ->
+        //~ if >=26.4 'context, ticks' -> 'context, _' {
+        scope.registerHudRenderEvent(50) { context, _ ->
+        //~}
             if (isPeeking) {
                 //~ if >=26.4 'extractRenderState(context, 0, 0, ticks)' -> 'context.extractWithoutMouse { extractRenderState(context) }' {
                 context.extractWithoutMouse { extractRenderState(context) }
@@ -220,7 +266,8 @@ object PartyFinderWindow : BaseWindow(false), Feature {
         } childOf window
 
         halloweenComponent = UIHalloweenComponent() childOf background
-        halloweenComponent.update()
+        christmasComponent = UIChristmasComponent() childOf background
+        updateSeasonalComponents()
 
         val useableArea = UIContainer().constrain {
             x = CenterConstraint()
@@ -315,19 +362,58 @@ object PartyFinderWindow : BaseWindow(false), Feature {
             hoverColor = UIScheme.pfInputBgHovered.toConstraint()
         } childOf rightArea
 
+        val filterButtonSlot = UIVanillaTooltip(tooltip = {
+            val activeCount = if (::filterContainer.isInitialized) filterContainer.activeFilterCount() else 0
+            if (activeCount == 0) {
+                listOf(Component.literal("${TextColor.DARK_GRAY}Filters"))
+            } else {
+                listOf(Component.literal("${TextColor.DARK_GRAY}Filters ($activeCount active)"))
+            }
+        }).constrain {
+            x = SiblingConstraint(2f, alignOpposite = true)
+            y = CenterConstraint()
+            height = 100.percent
+            width = AspectConstraint(1f)
+        } childOf rightArea
+
         val filterImage = UIImages.ofResource("/assets/rfu/ui/filter.png")
         filterButton = UIButton.withImage(filterImage, 5f) {
             filtersOpen = !filtersOpen
             onUpdate()
         }.constrain {
-            x = SiblingConstraint(2f, alignOpposite = true)
-            y = CenterConstraint()
+            x = 0.pixels
+            y = 0.pixels
             height = 100.percent
-            width = AspectConstraint(1f)
+            width = 100.percent
         }.colors {
             primaryColor = UIScheme.pfInputBg.toConstraint()
             hoverColor = UIScheme.pfInputBgHovered.toConstraint()
-        } childOf rightArea
+        } childOf filterButtonSlot
+
+        filterActiveDot = UIRoundedRectangle(5.5f).constrain {
+            x = (-1.5f).pixels(alignOpposite = true)
+            y = (-1.5f).pixels(alignOpposite = true)
+            width = ChildBasedSizeConstraint() + 2.pixels
+            height = ChildBasedSizeConstraint() + 2.pixels
+            color = Color(UIScheme.pfWindowBackground.red, UIScheme.pfWindowBackground.green, UIScheme.pfWindowBackground.blue).toConstraint()
+        } childOf filterButton
+
+        val filterActiveDotInner = UIRoundedRectangle(4.5f).constrain {
+            x = CenterConstraint()
+            y = CenterConstraint()
+            width = max(9.pixels, ChildBasedSizeConstraint() + 4.pixels)
+            height = 9.pixels
+            color = UIScheme.pfWindowSeparator.toConstraint()
+        } childOf filterActiveDot
+
+        filterActiveCountText = UIText("", shadow = false).constrain {
+            x = CenterConstraint() + 0.45f.pixels
+            y = CenterConstraint() + 0.5f.pixels
+            width = TextAspectConstraint()
+            height = ScaledTextConstraint(0.6f)
+            color = UIScheme.primaryTextColor.toConstraint()
+        } childOf filterActiveDotInner
+        filterActiveDot.hide(true)
 
         val refreshImage = UIImages.ofResource("/assets/rfu/ui/refresh.png")
         refreshButton = UIButton.withImage(refreshImage, 5f) {
@@ -335,7 +421,7 @@ object PartyFinderWindow : BaseWindow(false), Feature {
             refreshButton.disabled = true
             reloadOnCooldown = true
             Coroutines.launch {
-                delay(1000)
+                delay(1000.milliseconds)
                 reloadOnCooldown = false
                 if(!creationOpen) {
                     refreshButton.disabled = false
@@ -409,6 +495,45 @@ object PartyFinderWindow : BaseWindow(false), Feature {
 
         scrollArea.setScrollBarComponent(scrollBar, hideWhenUseless = true, isHorizontal = false)
 
+        emptyFilteredContainer = UIContainer().constrain {
+            x = CenterConstraint()
+            y = CenterConstraint()
+            width = 100.percent
+            height = ChildBasedSizeConstraint()
+        } childOf partiesContainer
+
+        RFUWrappedText("No parties match your filters", centered = true).constrain {
+            x = CenterConstraint()
+            y = 0.pixels
+            width = 100.percent
+            textScale = 1.1f.pixels
+            color = UIScheme.pfCardTitleColor.toConstraint()
+        } childOf emptyFilteredContainer
+
+        emptyFilteredSubtext = RFUWrappedText("", centered = true).constrain {
+            x = CenterConstraint()
+            y = SiblingConstraint(4f)
+            width = 100.percent
+            textScale = 0.8f.pixels
+            color = UIScheme.pfCardDescriptionColor.toConstraint()
+        } childOf emptyFilteredContainer
+
+        UIButton("Clear Filters", 4f, baseTextScale = 0.85f) {
+            filterContainer.clearFilters()
+        }.constrain {
+            x = CenterConstraint()
+            y = SiblingConstraint(8f)
+            width = 80.pixels
+            height = 18.pixels
+        }.colors {
+            primaryColor = UIScheme.pfInputBg.toConstraint()
+            hoverColor = UIScheme.pfInputBgHovered.toConstraint()
+            textColor = UIScheme.primaryTextColor.toConstraint()
+            hoverTextColor = UIScheme.primaryTextColor.toConstraint()
+        } childOf emptyFilteredContainer
+
+        emptyFilteredContainer.hide(true)
+
         updateFiltering()
     }
 
@@ -455,6 +580,17 @@ object PartyFinderWindow : BaseWindow(false), Feature {
             partyCards.clear()
             partyCards.addAll(newCards)
         }
+
+        if (::emptyFilteredContainer.isInitialized) {
+            val showEmptyFiltered = parties.isNotEmpty() && currentFilteredParties.isEmpty() && filterContainer.hasActiveFilters()
+            if (showEmptyFiltered) {
+                val hiddenCount = parties.size
+                emptyFilteredSubtext.setText("$hiddenCount ${if (hiddenCount == 1) "party" else "parties"} hidden")
+                emptyFilteredContainer.unhide(true)
+            } else {
+                emptyFilteredContainer.hide(true)
+            }
+        }
     }
 
     fun onUpdate() {
@@ -487,6 +623,17 @@ object PartyFinderWindow : BaseWindow(false), Feature {
         filterButton.disabled = creationOpen
         if(!reloadOnCooldown) {
             refreshButton.disabled = creationOpen
+        }
+
+        val activeFilterCount = if (::filterContainer.isInitialized) filterContainer.activeFilterCount() else 0
+
+        if (::filterActiveDot.isInitialized) {
+            if (activeFilterCount > 0 && !creationOpen) {
+                filterActiveCountText.setText(activeFilterCount.toString())
+                filterActiveDot.unhide(true)
+            } else {
+                filterActiveDot.hide(true)
+            }
         }
 
         if(filtersOpen) {

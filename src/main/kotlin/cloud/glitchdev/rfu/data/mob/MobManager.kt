@@ -451,11 +451,8 @@ object MobManager : RegisteredEvent {
             mobCache[id] = state
         }
         while (mobCache.size > CACHE_SIZE) {
-            val iterator = mobCache.entries.iterator()
-            if (iterator.hasNext()) {
-                iterator.next()
-                iterator.remove()
-            }
+            val oldestKey = mobCache.keys.firstOrNull() ?: break
+            mobCache.remove(oldestKey)
         }
     }
 

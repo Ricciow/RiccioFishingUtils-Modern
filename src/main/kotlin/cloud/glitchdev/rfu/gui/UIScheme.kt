@@ -68,10 +68,22 @@ object UIScheme {
 
     //Party Finder Window
     val pfWindowBackground = Color(30, 30, 30, 220)
-    val pfWindowSeparator: Color = SeasonalColor(Color(100, 128, 255), Color(160, 100, 230))
-    val pfTitleText = pfWindowSeparator
+    val pfWindowSeparator: Color = SeasonalColor(
+        normal = Color(100, 128, 255),
+        halloween = Color(160, 100, 230),
+        christmas = Color(82, 227, 36)
+    )
+    val pfTitleText: Color = SeasonalColor(
+        normal = Color(100, 128, 255),
+        halloween = Color(160, 100, 230),
+        christmas = Color(230, 72, 72)
+    )
     val pfInputBg = Color(100, 100, 100, 200)
-    val pfInputBgHovered: Color = SeasonalColor(Color(45, 75, 200, 100), Color(115, 45, 200, 100))
+    val pfInputBgHovered: Color = SeasonalColor(
+        normal = Color(45, 75, 200, 100),
+        halloween = Color(115, 45, 200, 100),
+        christmas = Color(28, 128, 48, 110)
+    )
     val pfScrollBar = pfWindowSeparator
     val pfSpacing = 10f
     val pfSmallSpacing = 4f
@@ -94,7 +106,11 @@ object UIScheme {
     val pfCardOverflowLabelScale = 0.35f
     val pfCardOverflowValueScale = 0.65f
     val pfCardBorder = Color(100, 100, 100, 100)
-    val pfCardBorderHovered = pfInputBgHovered
+    val pfCardBorderHovered: Color = SeasonalColor(
+        normal = Color(45, 75, 200, 100),
+        halloween = Color(115, 45, 200, 100),
+        christmas = Color(28, 128, 48, 110)
+    )
     val pfCardUserColor = Color(100, 100, 100)
     val pfCardTitleColor = Color.WHITE
     val pfCardTitleHoverColor = pfWindowSeparator
@@ -144,10 +160,15 @@ object UIScheme {
     val pfConditionCardWitherImpactBorder = Color(170, 170, 170)
     val pfConditionCardBobbinTime = Color(42, 85, 128)
     val pfConditionCardBobbinTimeBorder = Color(85, 170, 255)
+    val pfConditionCardFrozenBlaze = Color(30, 105, 120)
+    val pfConditionCardFrozenBlazeBorder = Color(85, 235, 255)
     val pfConditionCardCanJoin = Color(11, 104, 25)
     val pfConditionCardCanJoinBorder = Color(23, 209, 51)
     val pfConditionCardIsland = Color(45, 45, 45)
     val pfConditionCardIslandBorder = Color(100, 100, 100)
+    val pfConditionCardExclude = Color(58, 22, 22)
+    val pfConditionCardExcludeBorder = Color(220, 75, 75)
+    val pfConditionCardExcludeText = Color(235, 110, 110)
 
     fun getIslandColor(island: String): Color {
         val islandObj = FishingIslands.findIslandObject(island)
@@ -163,8 +184,51 @@ object UIScheme {
     val pfConditionCardUnknown = Color(100, 100, 100)
     val pfConditionCardUnknownBorder = Color(200, 200, 200)
 
-    private class SeasonalColor(normal: Color, private val halloween: Color) : Color(normal.rgb, true) {
-        override fun getRGB(): Int = if (SeasonalEffects.halloweenActive) halloween.rgb else super.getRGB()
+    //Cosmetics Window
+    val cosmeticsCardBg = pfCardBg
+    val cosmeticsCardHoverBg = pfInputBgHovered
+    val cosmeticsActiveBg = pfFilterButtonSelectedBg
+    val cosmeticsActiveHoverBg = pfInputBg
+    val cosmeticsApplyColor = Color(34, 168, 88, 220)
+    val cosmeticsApplyHoverColor = Color(44, 198, 104, 235)
+    val cosmeticsApplyDisabledColor = disabledColor
+    val cosmeticsIconDisabledBg = disabledColor
+    val cosmeticsIconDisabledText = pfCardDescriptionColor
+    val cosmeticsSlotBorderIdle = pfCardBorder
+    val cosmeticsSlotBorderDisabled = disabledColor
+    val cosmeticsPreviewBorder = pfCardBorder
+    val cosmeticsPreviewBg = Color(22, 22, 22, 242)
+    val cosmeticsChatMessageColor = Color(240, 240, 240)
+    val cosmeticsSliderTrackBg = pfFilterButtonSelectedBg
+    val cosmeticsSliderTrackDisabled = disabledColor
+    val cosmeticsPickerFrameBorder = pfCardBorder
+    val cosmeticsPickerSwatchBorder = pfCardLevelBorderColor
+    val cosmeticsPickerCursorInner = Color(20, 20, 20)
+    val cosmeticsPickerCursorInnerDisabled = Color(42, 42, 42)
+    val cosmeticsPickerDarkEndDisabled = Color(30, 30, 30)
+    val cosmeticsPickerInputBg = pfFilterButtonSelectedBg
+    val cosmeticsPickerInputHoverBg = pfInputBgHovered
+    val cosmeticsEmojiOverlayBg = pfWindowBackground
+    val cosmeticsEmojiTileBg = pfCardBg
+    val cosmeticsEmojiTileHoverBg = pfInputBgHovered
+    val cosmeticsEmojiTileSelectedBg = pfFilterButtonSelectedBg
+    val cosmeticsEmojiInputBg = pfFilterButtonSelectedBg
+    val cosmeticsEmojiInputHoverBg = pfInputBgHovered
+    val cosmeticsEmojiButtonBg = pfCardBg
+    val cosmeticsEmojiButtonHoverBg = pfInputBgHovered
+    val cosmeticsLockOverlayBg = Color(8, 10, 16, 178)
+    val cosmeticsLockIconTint = Color(235, 238, 245, 235)
+
+    private class SeasonalColor(
+        normal: Color,
+        private val halloween: Color = normal,
+        private val christmas: Color = normal
+    ) : Color(normal.rgb, true) {
+        override fun getRGB(): Int = when (SeasonalEffects.activeSeason) {
+            SeasonalEffects.Season.HALLOWEEN -> halloween.rgb
+            SeasonalEffects.Season.CHRISTMAS -> christmas.rgb
+            SeasonalEffects.Season.NONE -> super.getRGB()
+        }
 
         override fun equals(other: Any?): Boolean = other is Color && rgb == other.rgb
 

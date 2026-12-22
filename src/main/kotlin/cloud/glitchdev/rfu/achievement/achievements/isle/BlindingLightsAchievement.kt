@@ -56,7 +56,6 @@ object BlindingLightsAchievement : NumericAchievement() {
             if (rareDrop == DROP) {
                 unmatchedDrops.add(System.currentTimeMillis())
             }
-            true
         }
 
         scope.registerTickEvent(interval = 20) {

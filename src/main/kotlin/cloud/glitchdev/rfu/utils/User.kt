@@ -2,6 +2,10 @@ package cloud.glitchdev.rfu.utils
 
 import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.events.managers.chat.registerAnyChatEvent
+import cloud.glitchdev.rfu.events.managers.connection.HypixelModApiEvents.hypixelModAPI
+import cloud.glitchdev.rfu.events.managers.connection.registerDisconnectEvent
+import cloud.glitchdev.rfu.events.managers.connection.registerHelloEvent
+import cloud.glitchdev.rfu.events.managers.connection.registerPlayerInfoEvent
 import cloud.glitchdev.rfu.RiccioFishingUtils.mc
 import cloud.glitchdev.rfu.data.other.OtherManager
 import cloud.glitchdev.rfu.data.other.data.StringEntry
@@ -14,10 +18,16 @@ import cloud.glitchdev.rfu.party.PartyRequirementsManager
 import cloud.glitchdev.rfu.utils.network.WebSocketClient
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import net.hypixel.modapi.packet.impl.clientbound.ClientboundPlayerInfoPacket
+import net.hypixel.modapi.packet.impl.serverbound.ServerboundPlayerInfoPacket
 
 @AutoRegister
 object User : RegisteredEvent {
     var profileId: String? = (OtherManager.getField("profile_id") as? StringEntry)?.value
+        private set
+
+    @Volatile
+    var hypixelPlayerInfo: ClientboundPlayerInfoPacket? = null
         private set
 
     internal fun sameProfileId(first: String?, second: String?): Boolean =
@@ -44,6 +54,19 @@ object User : RegisteredEvent {
         scope.registerAnyChatEvent(Regex("""Profile ID:\s*([a-fA-F0-9\-]+)""")) { _, matches ->
             val id = matches?.groupValues?.getOrNull(1)?.trim() ?: return@registerAnyChatEvent
             updateProfileId(id)
+        }
+
+        scope.registerHelloEvent {
+            hypixelPlayerInfo = null
+            hypixelModAPI.sendPacket(ServerboundPlayerInfoPacket())
+        }
+
+        scope.registerPlayerInfoEvent { packet ->
+            hypixelPlayerInfo = packet
+        }
+
+        scope.registerDisconnectEvent {
+            hypixelPlayerInfo = null
         }
     }
 

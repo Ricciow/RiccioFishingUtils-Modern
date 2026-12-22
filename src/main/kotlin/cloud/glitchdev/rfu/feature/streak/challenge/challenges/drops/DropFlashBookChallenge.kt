@@ -20,7 +20,6 @@ object DropFlashBookChallenge : BaseChallenge() {
             if (drop == RareDrops.FLASH_BOOK) {
                 addProgress(1)
             }
-            true
         }
     }
 }

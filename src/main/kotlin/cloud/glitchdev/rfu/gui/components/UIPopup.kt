@@ -47,6 +47,8 @@ class UIPopup(
     private val buttons = mutableListOf<UIButton>()
     private lateinit var okButton: UIButton
     private lateinit var confirmCancelContainer: UIContainer
+    private lateinit var confirmButton: UIButton
+    private lateinit var cancelButton: UIButton
     var postConfirmationText: String? = null
     private var popupRevision = 0L
 
@@ -54,17 +56,35 @@ class UIPopup(
         create()
     }
 
-    fun show(text: String, postConfirmationText: String? = null, onConfirm: (() -> Unit)? = null) {
+    fun show(
+        text: String,
+        postConfirmationText: String? = null,
+        confirmText: String = "Confirm",
+        cancelText: String = "Cancel",
+        onConfirm: (() -> Unit)? = null
+    ) {
         textColor = UIScheme.primaryTextColor.toConstraint()
-        showPopup(text, postConfirmationText, onConfirm)
+        showPopup(text, postConfirmationText, confirmText, cancelText, onConfirm)
     }
 
-    fun showWarning(text: String, postConfirmationText: String? = null, onConfirm: (() -> Unit)? = null) {
+    fun showWarning(
+        text: String,
+        postConfirmationText: String? = null,
+        confirmText: String = "Confirm",
+        cancelText: String = "Cancel",
+        onConfirm: (() -> Unit)? = null
+    ) {
         textColor = UIScheme.errorPopupColor.toConstraint()
-        showPopup(text, postConfirmationText, onConfirm)
+        showPopup(text, postConfirmationText, confirmText, cancelText, onConfirm)
     }
 
-    private fun showPopup(text: String, postConfirmationText: String?, onConfirm: (() -> Unit)?) {
+    private fun showPopup(
+        text: String,
+        postConfirmationText: String?,
+        confirmText: String,
+        cancelText: String,
+        onConfirm: (() -> Unit)?
+    ) {
         popupRevision++
         this.text = text
         this.postConfirmationText = postConfirmationText
@@ -79,6 +99,8 @@ class UIPopup(
             okButton.unhide()
             confirmCancelContainer.hide()
         } else {
+            confirmButton.updateText(confirmText)
+            cancelButton.updateText(cancelText)
             okButton.hide()
             confirmCancelContainer.unhide()
         }
@@ -179,7 +201,7 @@ class UIPopup(
             height = 100.percent
         } childOf buttonWrapper
 
-        val confirmButton = UIButton("Confirm", 5f, isBordered = isBordered) {
+        confirmButton = UIButton("Confirm", 5f, isBordered = isBordered) {
             val confirmedRevision = popupRevision
             this@UIPopup.onConfirm?.invoke()
             if (popupRevision != confirmedRevision) return@UIButton
@@ -199,7 +221,7 @@ class UIPopup(
         } childOf confirmCancelContainer
         buttons.add(confirmButton)
 
-        val cancelButton = UIButton("Cancel", 5f, isBordered = isBordered) {
+        cancelButton = UIButton("Cancel", 5f, isBordered = isBordered) {
             this@UIPopup.hide()
         }.constrain {
             x = 0.pixels(true)
