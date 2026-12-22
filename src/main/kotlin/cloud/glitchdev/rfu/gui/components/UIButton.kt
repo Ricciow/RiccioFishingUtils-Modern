@@ -62,7 +62,11 @@ class UIButton(
         this.text = text
         if (::textArea.isInitialized) {
             textArea.setText(text)
-            updateFontSize()
+            lastWidth = -1f
+            lastHeight = -1f
+            if (getWidth() > 0f && getHeight() > 0f) {
+                updateFontSize()
+            }
         }
     }
 

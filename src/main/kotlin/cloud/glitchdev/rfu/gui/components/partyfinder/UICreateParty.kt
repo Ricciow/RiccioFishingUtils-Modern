@@ -375,7 +375,7 @@ class UICreateParty : UIContainer() {
             if (selected && !PartyRequirementsManager.hasBrainFood()) {
                 brainFoodToggle.selected = false
                 val result = PartyRequirementsManager.PartyValidationResult.MissingBrainFood
-                popup.showWarning(result.getErrorMessage())
+                PartyFinderWindow.showValidationWarning(result)
             } else {
                 updatePartyModel()
             }
@@ -522,7 +522,7 @@ class UICreateParty : UIContainer() {
             saveSessionState()
             val validation = PartyRequirementsManager.canCreateParty(party)
             if (!validation.isSuccess) {
-                popup.showWarning(validation.getErrorMessage())
+                PartyFinderWindow.showValidationWarning(validation)
                 return@UIButton
             }
 

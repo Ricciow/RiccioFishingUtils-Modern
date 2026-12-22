@@ -19,6 +19,7 @@ import cloud.glitchdev.rfu.events.managers.ui.registerErrorMessageEvent
 import cloud.glitchdev.rfu.events.managers.progress.registerSkillXpUpdateEvent
 import cloud.glitchdev.rfu.feature.Feature
 import cloud.glitchdev.rfu.feature.RFUFeature
+import cloud.glitchdev.rfu.feature.partyfinder.BrainFoodGuide
 import cloud.glitchdev.rfu.gui.components.UIButton
 import cloud.glitchdev.rfu.gui.components.UIChristmasComponent
 import cloud.glitchdev.rfu.gui.components.UIHalloweenComponent
@@ -33,6 +34,7 @@ import cloud.glitchdev.rfu.gui.components.partyfinder.UIPartyCard
 import cloud.glitchdev.rfu.gui.components.partyfinder.UIPartyPresetsModal
 import cloud.glitchdev.rfu.model.party.FishingParty
 import cloud.glitchdev.rfu.party.PartyFinderManager
+import cloud.glitchdev.rfu.party.PartyRequirementsManager
 import cloud.glitchdev.rfu.utils.Chat
 import cloud.glitchdev.rfu.utils.Coroutines
 import cloud.glitchdev.rfu.utils.TextUtils
@@ -70,6 +72,7 @@ import gg.essential.elementa.effects.ScissorEffect
 import kotlinx.coroutines.delay
 import net.minecraft.network.chat.Component
 import java.awt.Color
+import kotlin.time.Duration.Companion.milliseconds
 
 @RFUFeature
 object PartyFinderWindow : BaseWindow(false), Feature {
@@ -111,7 +114,7 @@ object PartyFinderWindow : BaseWindow(false), Feature {
         updateSeasonalComponents()
         newGuiScale = OtherSettings.partyFinderGuiScale.scaleValue
         PartyWebSocket.requestPlayerRequisites()
-        pendingInfoMessage?.let { (message, isWarning) ->
+        pendingInfoMessage?.let { [message, isWarning] ->
             showInfoMessage(message, isWarning)
             pendingInfoMessage = null
         }
@@ -124,6 +127,21 @@ object PartyFinderWindow : BaseWindow(false), Feature {
 
     private fun showInfoMessage(message: String, isWarning: Boolean) {
         if (isWarning) popup.showWarning(message) else popup.show(message)
+    }
+
+    fun showValidationWarning(validation: PartyRequirementsManager.PartyValidationResult) {
+        if (validation.containsMissingBrainFood()) {
+            popup.showWarning(
+                validation.getErrorMessage(),
+                confirmText = "Guide me",
+                cancelText = "Ok"
+            ) {
+                closeScreen()
+                BrainFoodGuide.start()
+            }
+        } else {
+            popup.showWarning(validation.getErrorMessage())
+        }
     }
 
     fun showRules() {
@@ -220,7 +238,7 @@ object PartyFinderWindow : BaseWindow(false), Feature {
             }
         }
 
-        scope.registerHudRenderEvent(50) { context, ticks ->
+        scope.registerHudRenderEvent(50) { context, _ ->
             if (isPeeking) {
                 //~ if >=26.4 'extractRenderState(context, 0, 0, ticks)' -> 'context.extractWithoutMouse { extractRenderState(context) }' {
                 context.extractWithoutMouse { extractRenderState(context) }
@@ -401,7 +419,7 @@ object PartyFinderWindow : BaseWindow(false), Feature {
             refreshButton.disabled = true
             reloadOnCooldown = true
             Coroutines.launch {
-                delay(1000)
+                delay(1000.milliseconds)
                 reloadOnCooldown = false
                 if(!creationOpen) {
                     refreshButton.disabled = false

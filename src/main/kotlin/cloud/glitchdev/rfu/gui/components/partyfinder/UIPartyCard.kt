@@ -128,7 +128,7 @@ class UIPartyCard(
             } else {
                 val validation = PartyRequirementsManager.canJoinParty(party)
                 if (!validation.isSuccess && !PartyRequirementsManager.shouldDeferJoinValidationToServer(validation)) {
-                    joinErrorPopup.showWarning(validation.getErrorMessage())
+                    PartyFinderWindow.showValidationWarning(validation)
                     return@onMouseClick
                 }
                 PartyWebSocket.joinParty(party.user)

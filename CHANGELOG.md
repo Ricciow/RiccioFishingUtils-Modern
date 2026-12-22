@@ -8,6 +8,7 @@
 - Added Name Styling for donators and server boosters with /rfucosmetics
   - Also, there's one available to everyone during Christmas!
 - Added a Christmas seasonal theme to Party Finder.
+- Added a "Guide me" button to the Party Finder Brain Food warning popup.
 
 ### Changes
 - Clarified the Connect to back-end messages. And made it repeat every so often if you haven't made a choice.
