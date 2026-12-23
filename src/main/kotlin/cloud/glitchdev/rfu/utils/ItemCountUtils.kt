@@ -93,8 +93,10 @@ object ItemCountUtils {
         return when {
             count < 1000 -> count.toString()
             count < 10000 -> {
-                val formatted = String.format(Locale.US, "%.1fk", count / 1000.0)
-                if (formatted.endsWith(".0k")) "${count / 1000}k" else formatted
+                val tenths = (count + 50) / 100
+                val whole = tenths / 10
+                val frac = tenths % 10
+                if (frac == 0) "${whole}k" else "$whole.${frac}k"
             }
             count < 1_000_000 -> "${count / 1000}k"
             else -> String.format(Locale.US, "%.1fM", count / 1_000_000.0)
