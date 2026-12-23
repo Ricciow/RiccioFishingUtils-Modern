@@ -49,6 +49,7 @@
     "SquidRenderStateMixin",
     "ClientLanguageMixin",
     "StringSplitterMixin",
+    "StringSplitterAccessor",
     "MultilineTextFieldMixin",
     "screen.AbstractSignEditScreenMixin",
     "screen.PackSelectionScreenMixin",
@@ -68,7 +69,8 @@
     "universalcraft.UScreenMixin",
     "ScreenMixin",
     "PlayerTabOverlayMixin",
-    "ChatComponentMixin"
+    "ChatComponentMixin",
+    "compat.SkyHanniTabLineMixin"
   ],
   "injectors": {
     "defaultRequire": 1
