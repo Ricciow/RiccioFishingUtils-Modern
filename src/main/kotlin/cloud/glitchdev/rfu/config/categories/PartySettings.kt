@@ -74,7 +74,7 @@ object PartySettings : Category("Party") {
         condition = { togglePartyCommands }
     }
 
-    var warpOnMutedMessage by boolean(false) {
+    var warpOnMutedMessage by boolean(true) {
         name = Literal("Warp on Muted Messages")
         description = Literal("Treats the I'm muted message as a !warp command.")
         condition = { togglePartyCommands && toggleWarpCommand }
