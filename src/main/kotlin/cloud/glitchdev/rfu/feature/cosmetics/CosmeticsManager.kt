@@ -38,6 +38,13 @@ object CosmeticsManager : Feature {
         val animatedPrepared: NameStyleFormatter.PreparedComponent?
     )
 
+    private data class CachedTabComponent(
+        val catalogToken: Any,
+        val frameBucket: Long,
+        val rendered: Component?,
+        val animatedPrepared: NameStyleFormatter.PreparedComponent?
+    )
+
     private data class CachedChatLine(
         val sourceRef: FormattedCharSequence,
         val catalogVersion: Long,
@@ -67,6 +74,7 @@ object CosmeticsManager : Feature {
 
     private val nameTagCache = ConcurrentHashMap<UUID, CachedComponent>()
     private val tabCache = ConcurrentHashMap<UUID, CachedComponent>()
+    private val componentTabCache: MutableMap<Component, CachedTabComponent> = MapMaker().weakKeys().makeMap()
     private val chatLineCache = ConcurrentHashMap<Int, CachedChatLine>()
     private val scannedChatLines: MutableMap<FormattedCharSequence, Any> = MapMaker().weakKeys().makeMap()
     private val matchedChatLines: MutableMap<FormattedCharSequence, Any> = MapMaker().weakKeys().makeMap()
@@ -158,6 +166,43 @@ object CosmeticsManager : Feature {
             prefixEmojiId = entry.prefixEmojiId,
             suffixEmojiId = entry.suffixEmojiId
         )
+    }
+
+    @JvmStatic
+    fun styleTabComponentOrNull(original: Component?): Component? {
+        if (original == null) return null
+        if (!World.isInSkyblock || !OtherSettings.cosmeticsEnabled) return null
+        if (activeStylesByNameLower.isEmpty()) return null
+
+        val token = catalogToken
+        val cached = componentTabCache[original]
+        if (cached != null && cached.catalogToken === token) {
+            val prepared = cached.animatedPrepared ?: return cached.rendered
+            val nowMs = System.currentTimeMillis()
+            val frameBucket = nowMs / ANIMATION_FRAME_MS
+            if (cached.frameBucket == frameBucket) {
+                return cached.rendered
+            }
+            val rerendered = prepared.render(nowMs)
+            componentTabCache[original] = cached.copy(frameBucket = frameBucket, rendered = rerendered)
+            return rerendered
+        }
+
+        val prepared = if (NameStyleFormatter.hasPotentialPlayerMatch(original.visualOrderText, activeStylesByNameLower)) {
+            NameStyleFormatter.prepareComponent(original, activeStylesByNameLower)
+        } else null
+
+        if (prepared == null) {
+            componentTabCache[original] = CachedTabComponent(token, 0L, null, null)
+            return null
+        }
+
+        val nowMs = System.currentTimeMillis()
+        val styled = prepared.render(nowMs)
+        val animatedPrepared = prepared.takeIf { it.isAnimated }
+        val frameBucket = if (animatedPrepared != null) nowMs / ANIMATION_FRAME_MS else 0L
+        componentTabCache[original] = CachedTabComponent(token, frameBucket, styled, animatedPrepared)
+        return styled
     }
 
     @JvmStatic
@@ -285,6 +330,7 @@ object CosmeticsManager : Feature {
     private fun clearCaches() {
         nameTagCache.clear()
         tabCache.clear()
+        componentTabCache.clear()
         chatLineCache.clear()
         scannedChatLines.clear()
         matchedChatLines.clear()
