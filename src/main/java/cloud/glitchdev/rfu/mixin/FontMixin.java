@@ -1,6 +1,6 @@
 package cloud.glitchdev.rfu.mixin;
 
-import cloud.glitchdev.rfu.feature.cosmetics.CosmeticsManager;
+import cloud.glitchdev.rfu.feature.cosmetics.ChatCosmetics;
 import cloud.glitchdev.rfu.feature.other.EmojiFeature;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
@@ -39,22 +39,27 @@ public class FontMixin {
         boolean includeEmpty,
         int backgroundColor,
         CallbackInfoReturnable<Font.PreparedText> cir,
-        @Share("rfu$isChatLine") LocalBooleanRef isChatLine
+        @Share("rfu$isChatLine") LocalBooleanRef isChatLine,
+        @Share("rfu$isChatBodyLine") LocalBooleanRef isChatBodyLine
     ) {
-        isChatLine.set(text != null && CosmeticsManager.isTrackedChatLine(text));
+        boolean tracked = text != null && ChatCosmetics.isTrackedLine(text);
+        isChatLine.set(tracked);
+        isChatBodyLine.set(tracked && ChatCosmetics.isBodyContinuation(text));
     }
 
     @ModifyVariable(
-            method = "prepareText(Lnet/minecraft/util/FormattedCharSequence;FFIZZI)Lnet/minecraft/client/gui/Font$PreparedText;",
-            at = @At("HEAD"),
-            argsOnly = true,
-            order = 2000,
-            name = "text")
+        method = "prepareText(Lnet/minecraft/util/FormattedCharSequence;FFIZZI)Lnet/minecraft/client/gui/Font$PreparedText;",
+        at = @At("HEAD"),
+        argsOnly = true,
+        order = 2000,
+        name = "text"
+    )
     private FormattedCharSequence rfu$styleChatLine(
         FormattedCharSequence text,
-        @Share("rfu$isChatLine") LocalBooleanRef isChatLine
+        @Share("rfu$isChatLine") LocalBooleanRef isChatLine,
+        @Share("rfu$isChatBodyLine") LocalBooleanRef isChatBodyLine
     ) {
         if (text == null || !isChatLine.get()) return text;
-        return CosmeticsManager.styleChatLine(text);
+        return ChatCosmetics.styleLine(text, isChatBodyLine.get());
     }
 }
