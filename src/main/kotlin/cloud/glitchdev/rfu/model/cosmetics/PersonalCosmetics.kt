@@ -5,12 +5,14 @@ data class PersonalCosmetics(
     val customUnlockMessage: String? = null,
     val unlockedBadges: List<String> = emptyList(),
     val presets: List<CosmeticPreset> = emptyList(),
-    val selection: PlayerCosmeticSelection? = null
+    val selection: PlayerCosmeticSelection? = null,
+    val lockedBadges: Map<String, String>? = null
 ) {
     fun toUnlocks(): CosmeticUnlocks = CosmeticUnlocks(
         canUseCustom = canUseCustom,
         customUnlockMessage = customUnlockMessage,
         unlockedBadges = unlockedBadges,
-        presets = presets
+        presets = presets,
+        lockedBadges = lockedBadges.orEmpty()
     )
 }

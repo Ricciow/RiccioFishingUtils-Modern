@@ -13,11 +13,13 @@ import cloud.glitchdev.rfu.gui.components.colors
 import cloud.glitchdev.rfu.gui.components.cosmetics.UIChatPreview
 import cloud.glitchdev.rfu.gui.components.cosmetics.UIColorPicker
 import cloud.glitchdev.rfu.gui.components.cosmetics.UIEmojiPickerOverlay
-import cloud.glitchdev.rfu.gui.components.cosmetics.UILockOverlay
+import cloud.glitchdev.rfu.gui.components.cosmetics.UILockIcon
 import cloud.glitchdev.rfu.gui.components.cosmetics.UINamePreview
 import cloud.glitchdev.rfu.gui.components.cosmetics.UISlider
+import cloud.glitchdev.rfu.gui.components.cosmetics.lockTooltipLines
 import cloud.glitchdev.rfu.gui.components.elementa.BoundingBoxConstraint
 import cloud.glitchdev.rfu.gui.components.elementa.UIEmoji
+import cloud.glitchdev.rfu.gui.components.elementa.UIVanillaTooltip
 import cloud.glitchdev.rfu.model.cosmetics.CosmeticEffect
 import cloud.glitchdev.rfu.model.cosmetics.CosmeticEmojis
 import cloud.glitchdev.rfu.model.cosmetics.CosmeticMode
@@ -28,7 +30,6 @@ import cloud.glitchdev.rfu.model.cosmetics.NameStyle
 import cloud.glitchdev.rfu.model.cosmetics.PlayerCosmeticSelection
 import cloud.glitchdev.rfu.utils.User
 import cloud.glitchdev.rfu.utils.gui.Gui
-import cloud.glitchdev.rfu.utils.gui.isHidden
 import cloud.glitchdev.rfu.utils.gui.setHidden
 import cloud.glitchdev.rfu.utils.network.CosmeticsWebSocket
 import cloud.glitchdev.rfu.utils.network.WebSocketClient
@@ -112,13 +113,13 @@ object CosmeticsWindow : BaseWindow() {
     private lateinit var footerStatusText: UIText
     private lateinit var resetButton: UIButton
     private lateinit var applyButton: UIButton
+    private lateinit var applyLockTooltip: UIVanillaTooltip
+    private var applyLockMessage: String? = null
 
     private lateinit var customEditorScroll: ScrollComponent
     private lateinit var customEditorScrollbar: UIRoundedRectangle
     private lateinit var presetEditorPanel: UIContainer
     private lateinit var presetBadgeSection: UIContainer
-    private lateinit var editorOverlayLayer: UIContainer
-    private lateinit var editorLockOverlay: UILockOverlay
     private lateinit var emojiPickerOverlay: UIEmojiPickerOverlay
 
     private val sidebarButtons = LinkedHashMap<SidebarTab, UIButton>()
@@ -219,6 +220,7 @@ object CosmeticsWindow : BaseWindow() {
         }
 
         if (::modesPanel.isInitialized) {
+            emojiPickerOverlay.close()
             rebuildSidebarButtonsIfNeeded()
             syncUiFromDraft(rebuildColorStops = true)
         }
@@ -436,13 +438,6 @@ object CosmeticsWindow : BaseWindow() {
             height = 100.percent()
         } childOf editorBg
 
-        editorOverlayLayer = UIContainer().constrain {
-            x = 0.pixels()
-            y = 0.pixels()
-            width = 100.percent()
-            height = 100.percent()
-        } childOf editorBg
-
         customEditorScroll = ScrollComponent(verticalScrollEnabled = true).constrain {
             x = 7.pixels()
             y = 5.pixels()
@@ -492,7 +487,7 @@ object CosmeticsWindow : BaseWindow() {
             }
         ) {
             if (!canEditCustom()) return@createEmojiSlot
-            emojiPickerOverlay.open("Before Name Emoji", draft.prefixEmojiId, customEmojiCatalog()) { selectedId ->
+            emojiPickerOverlay.open("Before Name Emoji", draft.prefixEmojiId, customEmojiCatalog(), customBadgeLocks()) { selectedId ->
                 draft = draft.copy(mode = CosmeticMode.CUSTOM, presetId = null, prefixEmojiId = selectedId)
                 syncUiFromDraft(updatePicker = false)
             }
@@ -509,7 +504,7 @@ object CosmeticsWindow : BaseWindow() {
             }
         ) {
             if (!canEditCustom()) return@createEmojiSlot
-            emojiPickerOverlay.open("After Name Emoji", draft.suffixEmojiId, customEmojiCatalog()) { selectedId ->
+            emojiPickerOverlay.open("After Name Emoji", draft.suffixEmojiId, customEmojiCatalog(), customBadgeLocks()) { selectedId ->
                 draft = draft.copy(mode = CosmeticMode.CUSTOM, presetId = null, suffixEmojiId = selectedId)
                 syncUiFromDraft(updatePicker = false)
             }
@@ -777,16 +772,8 @@ object CosmeticsWindow : BaseWindow() {
         } childOf colorSection
 
         createPresetEditorPanel(editorContentLayer)
-        editorLockOverlay = UILockOverlay(radius = 4f, iconScale = 2.0f) childOf editorOverlayLayer
-        emojiPickerOverlay = UIEmojiPickerOverlay {
-            syncOverlayLayerVisibility()
-        } childOf editorOverlayLayer
-    }
-
-    private fun syncOverlayLayerVisibility() {
-        if (!::editorOverlayLayer.isInitialized || !::editorLockOverlay.isInitialized || !::emojiPickerOverlay.isInitialized) return
-        val anyVisible = !editorLockOverlay.isHidden() || !emojiPickerOverlay.isHidden()
-        editorOverlayLayer.setHidden(!anyVisible)
+        emojiPickerOverlay = UIEmojiPickerOverlay() childOf editorBg
+        emojiPickerOverlay.setHidden(true)
     }
 
     private fun createPresetEditorPanel(parent: UIComponent) {
@@ -814,7 +801,6 @@ object CosmeticsWindow : BaseWindow() {
 
         presetLevelCheckbox = UICheckbox("Level", defaultState = hasFlag(CosmeticPartFlags.STYLE_LEVEL)) { checked ->
             val preset = activePreset() ?: return@UICheckbox
-            if (!canEditPreset()) return@UICheckbox
             if (!CosmeticPartFlags.has(preset.style.flags, CosmeticPartFlags.STYLE_LEVEL)) return@UICheckbox
             draft = draft.copy(mode = CosmeticMode.PRESET, presetId = preset.id, flags = setFlag(CosmeticPartFlags.STYLE_LEVEL, checked))
             syncUiFromDraft(updatePicker = false)
@@ -827,7 +813,6 @@ object CosmeticsWindow : BaseWindow() {
 
         presetLevelBracketsCheckbox = UICheckbox("Level []", defaultState = hasFlag(CosmeticPartFlags.STYLE_LEVEL_BRACKETS)) { checked ->
             val preset = activePreset() ?: return@UICheckbox
-            if (!canEditPreset()) return@UICheckbox
             if (!CosmeticPartFlags.has(preset.style.flags, CosmeticPartFlags.STYLE_LEVEL_BRACKETS)) return@UICheckbox
             draft = draft.copy(mode = CosmeticMode.PRESET, presetId = preset.id, flags = setFlag(CosmeticPartFlags.STYLE_LEVEL_BRACKETS, checked))
             syncUiFromDraft(updatePicker = false)
@@ -847,7 +832,6 @@ object CosmeticsWindow : BaseWindow() {
 
         presetRankCheckbox = UICheckbox("Rank", defaultState = hasFlag(CosmeticPartFlags.STYLE_RANK)) { checked ->
             val preset = activePreset() ?: return@UICheckbox
-            if (!canEditPreset()) return@UICheckbox
             if (!CosmeticPartFlags.has(preset.style.flags, CosmeticPartFlags.STYLE_RANK)) return@UICheckbox
             draft = draft.copy(mode = CosmeticMode.PRESET, presetId = preset.id, flags = setFlag(CosmeticPartFlags.STYLE_RANK, checked))
             syncUiFromDraft(updatePicker = false)
@@ -860,7 +844,6 @@ object CosmeticsWindow : BaseWindow() {
 
         presetRankPlusCheckbox = UICheckbox("Rank +", defaultState = hasFlag(CosmeticPartFlags.STYLE_RANK_PLUS)) { checked ->
             val preset = activePreset() ?: return@UICheckbox
-            if (!canEditPreset()) return@UICheckbox
             if (!CosmeticPartFlags.has(preset.style.flags, CosmeticPartFlags.STYLE_RANK_PLUS)) return@UICheckbox
             draft = draft.copy(mode = CosmeticMode.PRESET, presetId = preset.id, flags = setFlag(CosmeticPartFlags.STYLE_RANK_PLUS, checked))
             syncUiFromDraft(updatePicker = false)
@@ -880,7 +863,6 @@ object CosmeticsWindow : BaseWindow() {
 
         presetEmblemCheckbox = UICheckbox("Emblem", defaultState = hasFlag(CosmeticPartFlags.STYLE_EMBLEM)) { checked ->
             val preset = activePreset() ?: return@UICheckbox
-            if (!canEditPreset()) return@UICheckbox
             if (!CosmeticPartFlags.has(preset.style.flags, CosmeticPartFlags.STYLE_EMBLEM)) return@UICheckbox
             draft = draft.copy(mode = CosmeticMode.PRESET, presetId = preset.id, flags = setFlag(CosmeticPartFlags.STYLE_EMBLEM, checked))
             syncUiFromDraft(updatePicker = false)
@@ -893,7 +875,6 @@ object CosmeticsWindow : BaseWindow() {
 
         presetMentionsCheckbox = UICheckbox("Mentions", defaultState = hasFlag(CosmeticPartFlags.STYLE_MENTIONS)) { checked ->
             val preset = activePreset() ?: return@UICheckbox
-            if (!canEditPreset()) return@UICheckbox
             if (!CosmeticPartFlags.has(preset.style.flags, CosmeticPartFlags.STYLE_MENTIONS)) return@UICheckbox
             draft = draft.copy(mode = CosmeticMode.PRESET, presetId = preset.id, flags = setFlag(CosmeticPartFlags.STYLE_MENTIONS, checked))
             syncUiFromDraft(updatePicker = false)
@@ -932,13 +913,12 @@ object CosmeticsWindow : BaseWindow() {
             alignRight = false,
             onClear = {
                 val preset = activePreset() ?: return@createEmojiSlot
-                if (!canEditPreset() || preset.resolveBadge(draft.prefixEmojiId, draft.presetPrefixBadge) == null) return@createEmojiSlot
+                if (preset.resolveBadge(draft.prefixEmojiId, draft.presetPrefixBadge) == null) return@createEmojiSlot
                 draft = draft.copy(mode = CosmeticMode.PRESET, presetId = preset.id, prefixEmojiId = null, presetPrefixBadge = false)
                 syncUiFromDraft(updatePicker = false)
             }
         ) {
             val preset = activePreset() ?: return@createEmojiSlot
-            if (!canEditPreset()) return@createEmojiSlot
             val currentId = preset.resolveBadge(draft.prefixEmojiId, draft.presetPrefixBadge)
             emojiPickerOverlay.open("Before Name Emoji", currentId, presetEmojiCatalog(preset)) { selectedId ->
                 draft = draft.copy(
@@ -957,13 +937,12 @@ object CosmeticsWindow : BaseWindow() {
             alignRight = true,
             onClear = {
                 val preset = activePreset() ?: return@createEmojiSlot
-                if (!canEditPreset() || preset.resolveBadge(draft.suffixEmojiId, draft.presetSuffixBadge) == null) return@createEmojiSlot
+                if (preset.resolveBadge(draft.suffixEmojiId, draft.presetSuffixBadge) == null) return@createEmojiSlot
                 draft = draft.copy(mode = CosmeticMode.PRESET, presetId = preset.id, suffixEmojiId = null, presetSuffixBadge = false)
                 syncUiFromDraft(updatePicker = false)
             }
         ) {
             val preset = activePreset() ?: return@createEmojiSlot
-            if (!canEditPreset()) return@createEmojiSlot
             val currentId = preset.resolveBadge(draft.suffixEmojiId, draft.presetSuffixBadge)
             emojiPickerOverlay.open("After Name Emoji", currentId, presetEmojiCatalog(preset)) { selectedId ->
                 draft = draft.copy(
@@ -992,9 +971,7 @@ object CosmeticsWindow : BaseWindow() {
             color = UIScheme.cosmeticsCardBg.toConstraint()
         }.apply {
             onMouseEnter {
-                if (canEditCustom() || canEditPreset()) {
-                    setColor(UIScheme.cosmeticsCardHoverBg.toConstraint())
-                }
+                setColor(UIScheme.cosmeticsCardHoverBg.toConstraint())
             }
             onMouseLeave {
                 setColor(UIScheme.cosmeticsCardBg.toConstraint())
@@ -1116,7 +1093,7 @@ object CosmeticsWindow : BaseWindow() {
             if (isSaving) return@UIButton
             val defaultRgb = resolveCurrentNameRgb()
             val effectiveDraft = canonicalizeSelection(draft, defaultRgb)
-            if (!canApplySelection(effectiveDraft) || !hasPendingChanges(effectiveDraft, defaultRgb)) return@UIButton
+            if (applyLockReason(effectiveDraft) != null || !hasPendingChanges(effectiveDraft, defaultRgb)) return@UIButton
             if (!WebSocketClient.isConnected) {
                 setStatus("Not connected to RFU Backend.", isError = true)
                 return@UIButton
@@ -1141,6 +1118,18 @@ object CosmeticsWindow : BaseWindow() {
             width = 66.pixels()
             height = 20.pixels()
         } childOf footer
+
+        applyLockTooltip = UIVanillaTooltip(emptyList()).constrain {
+            x = 0.pixels()
+            y = 0.pixels()
+            width = 100.percent()
+            height = 100.percent()
+        } childOf applyButton
+        UILockIcon(0.8f).constrain {
+            x = 9.pixels()
+            y = CenterConstraint()
+        } childOf applyLockTooltip
+        applyLockTooltip.setHidden(true)
     }
 
     private fun setStatus(message: String, isError: Boolean) {
@@ -1337,19 +1326,19 @@ object CosmeticsWindow : BaseWindow() {
         }
     }
 
-    private fun syncPartCards(hasCustomAccess: Boolean) {
+    private fun syncPartCards(isCustomTab: Boolean) {
         val primaryRgb = draft.colors.firstOrNull() ?: resolveCurrentNameRgb()
         for ([target, card] in partCards) {
             val isSelected = activeColorTarget == target
             card.frame.setColor(
                 when {
-                    !hasCustomAccess -> UIScheme.cosmeticsSlotBorderDisabled
+                    !isCustomTab -> UIScheme.cosmeticsSlotBorderDisabled
                     isSelected -> UIScheme.pfWindowSeparator
                     else -> UIScheme.cosmeticsSlotBorderIdle
                 }.toConstraint()
             )
             card.bg.setColor(
-                (if (isSelected && hasCustomAccess) UIScheme.cosmeticsActiveBg else UIScheme.cosmeticsCardBg).toConstraint()
+                (if (isSelected && isCustomTab) UIScheme.cosmeticsActiveBg else UIScheme.cosmeticsCardBg).toConstraint()
             )
 
             if (target == ColorTarget.NAME) {
@@ -1363,13 +1352,13 @@ object CosmeticsWindow : BaseWindow() {
                     card.modeLabel.setText("RGB")
                     card.modeLabel.constrain { x = CenterConstraint() }
                 }
-                card.modeLabel.setColor((if (hasCustomAccess) UIScheme.primaryTextColor else UIScheme.disabledTextColor).toConstraint())
+                card.modeLabel.setColor((if (isCustomTab) UIScheme.primaryTextColor else UIScheme.disabledTextColor).toConstraint())
                 continue
             }
 
             val enabled = isPartEnabled(target)
             val partStyle = if (enabled) getPartStyle(target) else null
-            card.checkbox?.isEnabled = hasCustomAccess
+            card.checkbox?.isEnabled = isCustomTab
             card.checkbox?.state = enabled
 
             if (partStyle != null) {
@@ -1384,14 +1373,14 @@ object CosmeticsWindow : BaseWindow() {
                     card.modeLabel.setText("RGB")
                     card.modeLabel.constrain { x = CenterConstraint() }
                 }
-                card.modeLabel.setColor((if (hasCustomAccess) UIScheme.primaryTextColor else UIScheme.disabledTextColor).toConstraint())
+                card.modeLabel.setColor((if (isCustomTab) UIScheme.primaryTextColor else UIScheme.disabledTextColor).toConstraint())
             } else {
                 card.modeSwatch.setHidden(true)
                 card.modeLabel.setText(if (enabled) "Sync" else "Orig")
                 card.modeLabel.constrain { x = CenterConstraint() }
                 card.modeLabel.setColor(
                     (when {
-                        !hasCustomAccess -> UIScheme.disabledTextColor
+                        !isCustomTab -> UIScheme.disabledTextColor
                         enabled -> UIScheme.primaryTextColor
                         else -> UIScheme.secondaryTextColor
                     }).toConstraint()
@@ -1543,13 +1532,10 @@ object CosmeticsWindow : BaseWindow() {
         val selectedPreset = activePreset()
         val presetAllowed = selectedPreset?.style?.flags?.and(CosmeticPartFlags.PRESET_ALLOWED_MASK) ?: 0
         val isPresetTab = activeTab is SidebarTab.Preset
-        val hasCustomAccess = isCustomTab && unlocks.canUseCustom
-        val hasPresetAccess = isPresetTab && selectedPreset?.unlocked == true
-        val editorUnlocked = hasCustomAccess || hasPresetAccess
 
         val editingName = activeColorTarget == ColorTarget.NAME
         val activeTargetEnabled = isPartEnabled(activeColorTarget)
-        val canEditTarget = hasCustomAccess && activeTargetEnabled
+        val canEditTarget = isCustomTab && activeTargetEnabled
         val shownStyle = activeEffectiveStyle()
         val shownEffect = shownStyle.effect
         val shownColors = shownStyle.colors
@@ -1557,15 +1543,6 @@ object CosmeticsWindow : BaseWindow() {
         customEditorScroll.setHidden(isPresetTab)
         customEditorScrollbar.setHidden(isPresetTab)
         presetEditorPanel.setHidden(!isPresetTab)
-        val lockMessage = when {
-            !hasSyncedFromServer -> "Waiting for cosmetics from RFU Backend..."
-            isCustomTab -> unlocks.customUnlockMessage
-            else -> selectedPreset?.unlockMessage
-        }
-        editorLockOverlay.setMessage(lockMessage)
-        editorLockOverlay.setHidden(editorUnlocked)
-        syncOverlayLayerVisibility()
-
         partControlBar.setHidden(editingName)
         partControlBar.constrain {
             y = SiblingConstraint(if (editingName) 0f else 4f)
@@ -1591,19 +1568,19 @@ object CosmeticsWindow : BaseWindow() {
                 hoverColor = (if (isSelected) UIScheme.cosmeticsActiveHoverBg else UIScheme.cosmeticsCardHoverBg).toConstraint()
                 disabledColor = (if (isSelected) UIScheme.cosmeticsActiveBg else UIScheme.cosmeticsIconDisabledBg).toConstraint()
                 textColor = UIScheme.primaryTextColor.toConstraint()
-                secondaryTextColor = (if (isSelected && hasCustomAccess) UIScheme.primaryTextColor else UIScheme.disabledTextColor).toConstraint()
+                secondaryTextColor = (if (isSelected) UIScheme.primaryTextColor else UIScheme.disabledTextColor).toConstraint()
             }
         }
 
         boldCheckbox.isEnabled = canEditTarget
         italicCheckbox.isEnabled = canEditTarget
-        mentionsCheckbox.isEnabled = hasCustomAccess
+        mentionsCheckbox.isEnabled = isCustomTab
 
         boldCheckbox.state = activeTargetEnabled && hasFlag(activeColorTarget.boldBit)
         italicCheckbox.state = activeTargetEnabled && hasFlag(activeColorTarget.italicBit)
         mentionsCheckbox.state = hasFlag(CosmeticPartFlags.STYLE_MENTIONS)
 
-        syncPartCards(hasCustomAccess)
+        syncPartCards(isCustomTab)
 
         val presetCheckboxes = listOf(
             presetLevelCheckbox to CosmeticPartFlags.STYLE_LEVEL,
@@ -1615,7 +1592,7 @@ object CosmeticsWindow : BaseWindow() {
         )
         for ([checkbox, bit] in presetCheckboxes) {
             val allowed = CosmeticPartFlags.has(presetAllowed, bit)
-            checkbox.isEnabled = hasPresetAccess && allowed
+            checkbox.isEnabled = allowed
             checkbox.state = allowed && hasFlag(bit)
         }
 
@@ -1666,7 +1643,14 @@ object CosmeticsWindow : BaseWindow() {
         }
 
         resetButton.disabled = isSaving || effectiveDraft == null
-        applyButton.disabled = isSaving || !canApplySelection(effectiveDraft) || !hasPendingChanges(effectiveDraft, defaultRgb)
+        val lockMessage = applyLockReason(effectiveDraft)
+        applyButton.disabled = isSaving || lockMessage != null || !hasPendingChanges(effectiveDraft, defaultRgb)
+        if (applyLockMessage != lockMessage) {
+            applyLockMessage = lockMessage
+            val tooltipLines = lockMessage?.let(::lockTooltipLines).orEmpty()
+            applyLockTooltip.tooltip = { tooltipLines }
+            applyLockTooltip.setHidden(lockMessage == null)
+        }
     }
 
     private fun hasPendingChanges(
@@ -1841,31 +1825,73 @@ object CosmeticsWindow : BaseWindow() {
         return CosmeticsManager.unlocks.findPreset(tab.id)
     }
 
-    private fun canEditCustom(): Boolean =
-        activeTab is SidebarTab.Custom && CosmeticsManager.unlocks.canUseCustom
+    private fun canEditCustom(): Boolean = activeTab is SidebarTab.Custom
 
-    private fun canEditPreset(): Boolean =
-        activeTab is SidebarTab.Preset && activePreset()?.unlocked == true
+    private fun applyLockReason(selection: PlayerCosmeticSelection?): String? {
+        if (selection == null && CosmeticsManager.localSelection != null) return null
+        if (!hasSyncedFromServer) return "Waiting for cosmetics from RFU Backend..."
 
-    private fun canApplySelection(selection: PlayerCosmeticSelection?): Boolean = when (selection?.mode) {
-        null -> true
-        CosmeticMode.PRESET -> CosmeticsManager.unlocks.isPresetUnlocked(selection.presetId)
-        CosmeticMode.CUSTOM -> CosmeticsManager.unlocks.canUseCustom
+        val unlocks = CosmeticsManager.unlocks
+        if (selection?.mode == CosmeticMode.PRESET) {
+            val preset = unlocks.findPreset(selection.presetId)
+            return if (preset?.unlocked == true) null
+            else preset?.unlockMessage?.takeIf { it.isNotBlank() } ?: "Unlock this preset to apply it."
+        }
+        if (!unlocks.canUseCustom) {
+            return unlocks.customUnlockMessage?.takeIf { it.isNotBlank() } ?: "Unlock Custom cosmetics to apply this style."
+        }
+
+        val lockedBadges = customBadgeLocks()
+        val badgeMessage = sequenceOf(selection?.prefixEmojiId, selection?.suffixEmojiId)
+            .mapNotNull { id ->
+                val normalized = CosmeticEmojis.findById(id)?.id?.lowercase() ?: id?.trim()?.lowercase()
+                normalized?.let { lockedBadges[it] }
+            }
+            .firstOrNull() ?: return null
+        return badgeMessage.ifBlank { "Remove or unlock the selected emoji to apply this style." }
     }
 
-    private fun presetEmojiCatalog(preset: CosmeticPreset?): List<EmojiData> =
-        preset?.effectiveBadgeEmojiIds
-            ?.mapNotNull { CosmeticEmojis.findById(it) }
-            ?.distinctBy { it.id.lowercase() }
-            .orEmpty()
-
-    private fun customEmojiCatalog(): List<EmojiData> {
-        val exclusive = CosmeticsManager.unlocks.unlockedBadges
+    private fun presetEmojiCatalog(preset: CosmeticPreset): List<EmojiData> =
+        preset.effectiveBadgeEmojiIds
             .mapNotNull { CosmeticEmojis.findById(it) }
             .distinctBy { it.id.lowercase() }
-        if (exclusive.isEmpty()) return CosmeticEmojis.catalog
-        val exclusiveIds = exclusive.mapTo(HashSet()) { it.id.lowercase() }
-        return exclusive + CosmeticEmojis.catalog.filterNot { it.id.lowercase() in exclusiveIds }
+
+    private fun customEmojiCatalog(): List<EmojiData> {
+        val unlocks = CosmeticsManager.unlocks
+        val unlocked = unlocks.unlockedBadges
+            .mapNotNull { CosmeticEmojis.findById(it) }
+            .distinctBy { it.id.lowercase() }
+        val unlockedIds = unlocked.mapTo(HashSet()) { it.id.lowercase() }
+
+        val lockedBadges = customBadgeLocks()
+        val lockedPresetExtras = unlocks.presets
+            .asSequence()
+            .flatMap { it.effectiveBadgeEmojiIds.asSequence() }
+            .mapNotNull { CosmeticEmojis.findById(it) }
+            .filter { emoji ->
+                val id = emoji.id.lowercase()
+                id !in unlockedIds && id in lockedBadges
+            }
+            .distinctBy { it.id.lowercase() }
+            .toList()
+
+        val catalogIds = HashSet<String>(CosmeticEmojis.catalog.size)
+        val listedRest = CosmeticEmojis.catalog.filter { emoji ->
+            val id = emoji.id.lowercase()
+            catalogIds.add(id)
+            id !in unlockedIds
+        }
+        val extraUnlisted = lockedPresetExtras.filterNot { it.id.lowercase() in catalogIds }
+        val rest = if (extraUnlisted.isEmpty()) {
+            listedRest
+        } else {
+            (listedRest + extraUnlisted).sortedBy { it.displayName.lowercase() }
+        }
+        return if (unlocked.isEmpty()) rest else unlocked + rest
+    }
+
+    private fun customBadgeLocks(): Map<String, String> = CosmeticsManager.unlocks.lockedBadges.mapKeys { (id, _) ->
+        CosmeticEmojis.findById(id)?.id?.lowercase() ?: id.trim().lowercase()
     }
 
     private fun buildPreviewCaption(selection: PlayerCosmeticSelection?): String = when (selection?.mode) {

@@ -11,8 +11,10 @@ object CosmeticEmojis {
 
     private val byId: Map<String, EmojiData> by lazy {
         buildMap {
-            for (emoji in Emoji.EMOJIS) {
+            for (emoji in Emoji.allEmojis) {
                 put(emoji.id.lowercase(), emoji)
+            }
+            for (emoji in Emoji.EMOJIS) {
                 for (alias in emoji.aliases) {
                     putIfAbsent(alias.lowercase(), emoji)
                 }

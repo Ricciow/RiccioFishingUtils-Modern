@@ -55,7 +55,7 @@ data class EmojiData(
 }
 
 object Emoji {
-    private val allEmojis = EmojiPack.entries.map { it.emoji }
+    internal val allEmojis = EmojiPack.entries.map { it.emoji }
     val EMOJIS: List<EmojiData> = EmojiPack.entries.filter { it.listed }.map { it.emoji }
 
     private val sprites = allEmojis.mapNotNull { emoji ->

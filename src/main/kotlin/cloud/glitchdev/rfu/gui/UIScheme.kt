@@ -212,6 +212,7 @@ object UIScheme {
     val cosmeticsEmojiTileBg = pfCardBg
     val cosmeticsEmojiTileHoverBg = pfInputBgHovered
     val cosmeticsEmojiTileSelectedBg = pfFilterButtonSelectedBg
+    val cosmeticsLockedEmojiTint = Color(160, 160, 160)
     val cosmeticsEmojiInputBg = pfFilterButtonSelectedBg
     val cosmeticsEmojiInputHoverBg = pfInputBgHovered
     val cosmeticsEmojiButtonBg = pfCardBg

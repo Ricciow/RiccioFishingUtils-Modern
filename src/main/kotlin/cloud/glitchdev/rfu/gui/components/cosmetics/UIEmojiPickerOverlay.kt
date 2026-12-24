@@ -9,7 +9,6 @@ import cloud.glitchdev.rfu.gui.components.colors
 import cloud.glitchdev.rfu.gui.components.elementa.UIEmoji
 import cloud.glitchdev.rfu.gui.components.elementa.UIVanillaTooltip
 import cloud.glitchdev.rfu.gui.components.textinput.UIDecoratedTextInput
-import cloud.glitchdev.rfu.model.cosmetics.CosmeticEmojis
 import cloud.glitchdev.rfu.utils.gui.isHidden
 import cloud.glitchdev.rfu.utils.gui.setHidden
 import gg.essential.elementa.components.ScrollComponent
@@ -34,9 +33,7 @@ import java.awt.Color
 import kotlin.math.ceil
 import kotlin.math.floor
 
-class UIEmojiPickerOverlay(
-    private val onVisibilityChange: (Boolean) -> Unit = {}
-) : UIRoundedRectangle(4f) {
+class UIEmojiPickerOverlay : UIRoundedRectangle(4f) {
     companion object {
         private const val TILE_SIZE = 22f
         private const val TILE_GAP = 3f
@@ -47,6 +44,7 @@ class UIEmojiPickerOverlay(
     private var onSelectCallback: ((String?) -> Unit)? = null
     private var selectedEmojiId: String? = null
     private var availableCatalog: List<EmojiData> = emptyList()
+    private var lockedBadges: Map<String, String> = emptyMap()
     private var displayedItems: List<EmojiData?> = emptyList()
     private var currentColumns: Int = 0
     private val renderedRows = HashMap<Int, UIContainer>()
@@ -59,22 +57,22 @@ class UIEmojiPickerOverlay(
 
     init {
         create()
-        setHidden(true)
     }
 
     fun open(
         title: String,
         currentEmojiId: String?,
-        emojis: List<EmojiData> = CosmeticEmojis.catalog,
+        emojis: List<EmojiData>,
+        lockedBadges: Map<String, String> = emptyMap(),
         onSelect: (String?) -> Unit
     ) {
         onSelectCallback = onSelect
         selectedEmojiId = currentEmojiId
         availableCatalog = emojis
+        this.lockedBadges = lockedBadges
         titleText.setText(title)
         searchInput.setText("")
         setHidden(false)
-        onVisibilityChange(true)
         applyFilter("")
     }
 
@@ -85,7 +83,6 @@ class UIEmojiPickerOverlay(
         clearRenderedRows()
         onSelectCallback = null
         setHidden(true)
-        onVisibilityChange(false)
     }
 
     override fun extractComponent(extractor: ElementaExtractor) {
@@ -360,6 +357,8 @@ class UIEmojiPickerOverlay(
     }
 
     private fun addEmojiTile(row: UIContainer, col: Int, emoji: EmojiData) {
+        val unlockMessage = lockedBadges[emoji.id.lowercase()]
+        val emojiTint = if (unlockMessage == null) Color.WHITE else UIScheme.cosmeticsLockedEmojiTint
         val isSelected = selectedEmojiId != null && emoji.id.equals(selectedEmojiId, ignoreCase = true)
         val baseColor = if (isSelected) UIScheme.cosmeticsEmojiTileSelectedBg else UIScheme.cosmeticsEmojiTileBg
 
@@ -371,13 +370,14 @@ class UIEmojiPickerOverlay(
             color = baseColor.toConstraint()
         }.apply {
             onMouseEnter {
-                if (!isSelected) setColor(UIScheme.cosmeticsEmojiTileHoverBg.toConstraint())
+                if (!isSelected && unlockMessage == null) setColor(UIScheme.cosmeticsEmojiTileHoverBg.toConstraint())
             }
             onMouseLeave {
                 setColor(baseColor.toConstraint())
             }
             onMouseClick { event ->
                 event.stopPropagation()
+                if (unlockMessage != null) return@onMouseClick
                 onSelectCallback?.invoke(emoji.id)
                 close()
             }
@@ -386,6 +386,10 @@ class UIEmojiPickerOverlay(
         val tooltipLines = buildList {
             add(Component.literal(emoji.displayName).withStyle(ChatFormatting.YELLOW))
             add(Component.literal(":${emoji.primaryAlias}:").withStyle(ChatFormatting.GRAY))
+            if (unlockMessage != null) {
+                add(Component.literal("Locked").withStyle(ChatFormatting.RED))
+                if (unlockMessage.isNotBlank()) addAll(lockTooltipLines(unlockMessage))
+            }
         }
         val tooltip = UIVanillaTooltip(tooltipLines).constrain {
             x = 0.pixels()
@@ -401,7 +405,7 @@ class UIEmojiPickerOverlay(
             UIEmoji(emoji, spriteScale).constrain {
                 x = CenterConstraint()
                 y = CenterConstraint()
-                color = Color.WHITE.toConstraint()
+                color = emojiTint.toConstraint()
             } childOf tooltip
         } else {
             tile effect ScissorEffect()
@@ -412,13 +416,27 @@ class UIEmojiPickerOverlay(
                 y = CenterConstraint()
                 width = TextAspectConstraint()
                 height = (9f * textScale).pixels()
-                color = Color.WHITE.toConstraint()
+                color = emojiTint.toConstraint()
             } childOf tooltip
+        }
+
+        if (unlockMessage != null) {
+            val lockBackground = UIRoundedRectangle(2f).constrain {
+                x = 0.pixels(alignOpposite = true)
+                y = 0.pixels(alignOpposite = true)
+                width = 9.pixels()
+                height = 11.pixels()
+                color = UIScheme.cosmeticsLockOverlayBg.toConstraint()
+            } childOf tooltip
+            UILockIcon(0.5f).constrain {
+                x = CenterConstraint()
+                y = CenterConstraint()
+            } childOf lockBackground
         }
     }
 
     private fun searchRank(emoji: EmojiData, query: String): Int? {
-        val shortcuts = emoji.aliases + emoji.customTriggers.map { it.trim(':') }
+        val shortcuts = emoji.aliases + emoji.id + emoji.customTriggers.map { it.trim(':') }
         if (shortcuts.any { it.equals(query, ignoreCase = true) }) return 0
 
         val fields = shortcuts + listOfNotNull(
