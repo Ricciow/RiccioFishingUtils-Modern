@@ -3,6 +3,7 @@ package cloud.glitchdev.rfu.gui.components.cosmetics
 import cloud.glitchdev.rfu.RiccioFishingUtils.mc
 import cloud.glitchdev.rfu.constants.text.Emoji
 import cloud.glitchdev.rfu.constants.text.EmojiData
+import cloud.glitchdev.rfu.constants.text.EmojiSpriteMetrics
 import cloud.glitchdev.rfu.gui.UIScheme
 import cloud.glitchdev.rfu.gui.components.UIButton
 import cloud.glitchdev.rfu.gui.components.colors
@@ -400,7 +401,8 @@ class UIEmojiPickerOverlay : UIRoundedRectangle(4f) {
 
         val maxContentWidth = TILE_SIZE - 4f
         if (emoji.font != null) {
-            val baseWidth = mc.font.width(emoji.component()).toFloat().coerceAtLeast(1f)
+            val sprite = mc.atlasManager.getAtlasOrThrow(emoji.font.atlasId()).getSprite(emoji.font.spriteId())
+            val baseWidth = EmojiSpriteMetrics.of(sprite.contents()).visibleWidth(emoji).coerceAtLeast(1f)
             val spriteScale = (maxContentWidth / baseWidth).coerceIn(0.4f, 1.35f)
             UIEmoji(emoji, spriteScale).constrain {
                 x = CenterConstraint()

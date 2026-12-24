@@ -135,7 +135,7 @@ class UICosmeticUsername(
 
     private fun appendEmoji(emoji: EmojiData) {
         if (emoji.font != null) {
-            UIEmoji(emoji, scale).constrain {
+            UIEmoji(emoji, scale, includeSpacing = true).constrain {
                 x = if (children.isEmpty()) 0.pixels() else SiblingConstraint()
                 y = CenterConstraint()
                 color = Color.WHITE.toConstraint()

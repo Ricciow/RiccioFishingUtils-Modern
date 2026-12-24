@@ -267,7 +267,7 @@ class UINamePreview(private val showPlayerModel: Boolean = true) : UIRoundedRect
 
     private fun appendEmoji(row: UIContainer, emoji: EmojiData) {
         if (emoji.font != null) {
-            UIEmoji(emoji, PREVIEW_SCALE).constrain {
+            UIEmoji(emoji, PREVIEW_SCALE, includeSpacing = true).constrain {
                 x = if (row.children.isEmpty()) 0.pixels() else SiblingConstraint()
                 y = CenterConstraint()
                 color = Color.WHITE.toConstraint()

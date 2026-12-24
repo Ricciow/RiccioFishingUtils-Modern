@@ -2,6 +2,7 @@ package cloud.glitchdev.rfu.gui.components.elementa
 
 import cloud.glitchdev.rfu.RiccioFishingUtils.mc
 import cloud.glitchdev.rfu.constants.text.EmojiData
+import cloud.glitchdev.rfu.constants.text.EmojiSpriteMetrics
 import gg.essential.elementa.UIComponent
 import gg.essential.elementa.dsl.basicWidthConstraint
 import gg.essential.elementa.dsl.constrain
@@ -13,9 +14,12 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite
 import kotlin.math.roundToInt
 
 /** An explicit atlas icon; text aliases and the emoji replacement toggle do not apply. */
-class UIEmoji(private val emoji: EmojiData, scale: Float = 1f) : UIComponent() {
+class UIEmoji(
+    private val emoji: EmojiData,
+    scale: Float = 1f,
+    private val includeSpacing: Boolean = false,
+) : UIComponent() {
     private val font = requireNotNull(emoji.font)
-    private val component = emoji.component()
     private var cachedSprite: TextureAtlasSprite? = null
     private var cachedWidth: Float = 0f
 
@@ -25,7 +29,8 @@ class UIEmoji(private val emoji: EmojiData, scale: Float = 1f) : UIComponent() {
                 val sprite = mc.atlasManager.getAtlasOrThrow(font.atlasId()).getSprite(font.spriteId())
                 if (sprite !== cachedSprite) {
                     cachedSprite = sprite
-                    cachedWidth = mc.font.width(component).toFloat() * scale
+                    val metrics = EmojiSpriteMetrics.of(sprite.contents())
+                    cachedWidth = (if (includeSpacing) metrics.advance(emoji).toFloat() else metrics.visibleWidth(emoji)) * scale
                 }
                 cachedWidth
             }
@@ -36,15 +41,17 @@ class UIEmoji(private val emoji: EmojiData, scale: Float = 1f) : UIComponent() {
     override fun extractComponent(extractor: ElementaExtractor) {
         val atlas = mc.atlasManager.getAtlasOrThrow(font.atlasId())
         val sprite = atlas.getSprite(font.spriteId())
+        val metrics = EmojiSpriteMetrics.of(sprite.contents())
+        if (metrics.opaqueWidth == 0) return
         val scale = getHeight() / 8f
         val height = emoji.height * scale
-        val width = sprite.contents().width() * height / sprite.contents().height()
-        val x = getLeft()
+        val width = metrics.visibleWidth(emoji) * scale
+        val x = getLeft() + if (includeSpacing) metrics.offsetX(emoji) * scale else 0f
         val y = getTop() + (7 - emoji.ascent) * scale
         extractor.blit(
             (x * extractor.guiScale).roundToInt(), (y * extractor.guiScale).roundToInt(),
             ((x + width) * extractor.guiScale).roundToInt(), ((y + height) * extractor.guiScale).roundToInt(),
-            sprite.u0, sprite.v0, sprite.u1, sprite.v1,
+            metrics.u0(sprite), sprite.v0, metrics.u1(sprite), sprite.v1,
             //~ if >=26.4 'atlas.textureView' -> 'atlas.texture.textureView()' {
             UGraphics.getPlatformAdapter().textureView(atlas.texture.textureView()),
             //~}

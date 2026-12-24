@@ -127,7 +127,7 @@ object DailyStreakWindow : BaseWindow(false) {
             height = ChildBasedMaxSizeConstraint()
         } childOf statsArea
 
-        UIEmoji(Emoji.icon("fire")) childOf streakStat
+        UIEmoji(Emoji.icon("fire"), includeSpacing = true) childOf streakStat
         streakTextComponent = UIText("").constrain {
             x = SiblingConstraint()
             y = 0.pixels()
