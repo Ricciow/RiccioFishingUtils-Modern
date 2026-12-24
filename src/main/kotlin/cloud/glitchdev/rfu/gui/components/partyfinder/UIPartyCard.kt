@@ -255,7 +255,7 @@ class UIPartyCard(
             .takeIf { it.isNotEmpty() }
             ?: "${party.island.island} fishing."
 
-        val description = RFUWrappedText(descriptionText, maxLines = maxDescriptionLines).constrain {
+        val description = RFUWrappedText(descriptionText, maxLines = maxDescriptionLines, expandEmojiLine = true).constrain {
             x = SiblingConstraint(UIScheme.pfCardSmallPadding)
             y = CenterConstraint()
             width = FillConstraint()

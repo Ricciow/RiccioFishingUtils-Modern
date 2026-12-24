@@ -9,6 +9,7 @@ package cloud.glitchdev.rfu.gui.components.elementa
 import cloud.glitchdev.rfu.config.categories.OtherSettings
 import cloud.glitchdev.rfu.data.other.EmojiPreferences
 import cloud.glitchdev.rfu.feature.other.EmojiFeature
+import com.ibm.icu.text.UnicodeSet
 import gg.essential.elementa.VanillaFontRenderer
 import gg.essential.elementa.components.UIWrappedText
 import gg.essential.elementa.constraints.CenterConstraint
@@ -21,9 +22,13 @@ import gg.essential.elementa.utils.getStringSplitToWidth
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.StringSplitter
+import net.minecraft.client.gui.navigation.ScreenRectangle
+import net.minecraft.network.chat.FontDescription
 import net.minecraft.network.chat.FormattedText
 import net.minecraft.network.chat.Style
 import net.minecraft.network.chat.TextColor
+import net.minecraft.util.FormattedCharSink
+import net.minecraft.util.StringDecomposer
 import java.awt.Color
 import kotlin.math.floor
 
@@ -34,7 +39,12 @@ class RFUWrappedText(
     shadowColor: Color? = null,
     private val centered: Boolean = false,
     private val maxLines: Int = Int.MAX_VALUE,
+    private val expandEmojiLine: Boolean = false,
 ) : UIWrappedText(text, shadow, shadowColor, centered) {
+    private data class ExpandedLine(val text: String, val scale: Float, val bounds: ScreenRectangle) {
+        val height: Float get() = bounds.height() * scale
+    }
+
     private var cachedText: String? = null
     private var cachedWidth: Float = Float.NaN
     private var cachedScale: Float = Float.NaN
@@ -43,10 +53,14 @@ class RFUWrappedText(
     private var cachedEmojiVersion: Long = -1L
     private var cachedFullLines: List<String> = emptyList()
     private var cachedWrappedLines: List<String> = emptyList()
+    private var cachedExpandedLine: ExpandedLine? = null
 
     init {
         require(maxLines > 0)
-        setHeight(basicHeightConstraint { getHeightForLines(getWrappedLines().size) })
+        setHeight(basicHeightConstraint {
+            refreshWrappedCache()
+            cachedExpandedLine?.height ?: getHeightForLines(cachedWrappedLines.size)
+        })
     }
 
     private fun refreshWrappedCache() {
@@ -88,6 +102,33 @@ class RFUWrappedText(
         cachedEmojiVersion = emojiVersion
         cachedFullLines = fullLines
         cachedWrappedLines = wrappedLines
+        cachedExpandedLine = if (expandEmojiLine && fullLines.size == 1 && font is VanillaFontRenderer && !LINE_BREAK.containsMatchIn(text)) {
+            fitEmojiLine(text.replace(AMPERSAND_COLOR_REGEX, "§$1").trim(), width, scale)
+        } else null
+    }
+
+    private fun fitEmojiLine(line: String, width: Float, scale: Float): ExpandedLine? {
+        if (line.isEmpty() || width <= 0f || scale <= 0f) return null
+        val plainText = StringBuilder()
+        var hasSprite = false
+        val sink = FormattedCharSink { _, style, codepoint ->
+            if (style.font is FontDescription.AtlasSprite) {
+                hasSprite = true
+                plainText.append(' ')
+            } else {
+                plainText.appendCodePoint(codepoint)
+            }
+            true
+        }
+        val replaced = EmojiFeature.replaceEmojisInString(line, Style.EMPTY)
+        if (replaced != null) replaced.accept(sink) else StringDecomposer.iterateFormatted(line, Style.EMPTY, sink)
+        if (!hasSprite && plainText.isBlank()) return null
+        if (EMOJI_AND_SPACE.span(plainText, UnicodeSet.SpanCondition.CONTAINED) != plainText.length) return null
+
+        val bounds = Minecraft.getInstance().font.prepareText(line, 0f, 0f, -1, getShadow(), 0).bounds() ?: return null
+        val fittedScale = minOf(width / bounds.width(), getHeightForLines(maxLines) / bounds.height())
+        if (fittedScale <= scale) return null
+        return ExpandedLine(line, fittedScale, bounds)
     }
 
     fun getHeightForLines(lineCount: Int): Float {
@@ -110,20 +151,35 @@ class RFUWrappedText(
     }
 
     override fun extractComponent(extractor: ElementaExtractor) {
-        val scale = getTextScale()
+        refreshWrappedCache()
         val font = getFontProvider()
+        val shadowColor = if (getShadow()) getShadowColor() else null
+        val expandedLine = cachedExpandedLine
+        if (expandedLine != null) {
+            val (line, scale, bounds) = expandedLine
+            val xOffset = if (centered) (getWidth() - bounds.width() * scale) / 2f else 0f
+            font.extractMcScale(
+                extractor, line, getColor(), getLeft() + xOffset - bounds.left() * scale,
+                getTop() - bounds.top() * scale, scale, getShadow(), shadowColor
+            )
+            return
+        }
+
+        val scale = getTextScale()
         val y = getTop() + if (constraints.y is CenterConstraint) font.getBelowLineHeight() * scale else 0f
-        getWrappedLines().forEachIndexed { index, line ->
+        cachedWrappedLines.forEachIndexed { index, line ->
             val xOffset = if (centered) (getWidth() - line.width(scale, font)) / 2f else 0f
             font.extractMcScale(
                 extractor, line, getColor(), getLeft() + xOffset, y + index * 9f * scale,
-                scale, getShadow(), if (getShadow()) getShadowColor() else null
+                scale, getShadow(), shadowColor
             )
         }
     }
 
     companion object {
         private val AMPERSAND_COLOR_REGEX = Regex("&([0-9a-fk-or])")
+        private val LINE_BREAK = Regex("\\R")
+        private val EMOJI_AND_SPACE = UnicodeSet("[[:RGI_Emoji:][:White_Space:]]").freeze()
         private val LEGACY_COLORS: Map<TextColor, ChatFormatting> = ChatFormatting.entries.mapNotNull { format ->
             TextColor.fromLegacyFormat(format)?.let { it to format }
         }.toMap()
