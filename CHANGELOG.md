@@ -2,7 +2,8 @@
 
 ### Features
 - Added a way to save custom styles.
-- 
+- Added a character counter inside the party description field.
+
 ### Changes
 - Locked cosmetics can now be edited and previewed before unlocking.
 - Party descriptions made entirely of emojis now display them larger in the Party Finder.

@@ -30,6 +30,7 @@ import kotlin.jvm.optionals.getOrNull
 import cloud.glitchdev.rfu.gui.UIScheme
 import cloud.glitchdev.rfu.gui.components.colors
 import cloud.glitchdev.rfu.gui.components.elementa.BoundingBoxConstraint
+import cloud.glitchdev.rfu.gui.components.elementa.CopyComponentSizeConstraint
 import cloud.glitchdev.rfu.gui.components.elementa.CramAwareMaxSizeConstraint
 import cloud.glitchdev.rfu.gui.window.PartyFinderWindow
 import cloud.glitchdev.rfu.utils.gui.isHidden
@@ -242,7 +243,24 @@ class UICreateParty : UIContainer() {
             primaryColor = UIScheme.pfInputBg.toConstraint()
             hoverColor = UIScheme.pfInputBgHovered.toConstraint()
         } childOf parent
-        descriptionField.setText(party.description)
+
+        val descriptionCount = UIText("", shadow = false).constrain {
+            x = UIScheme.pfCardSmallPadding.pixels(alignOpposite = true)
+            y = UIScheme.pfLabelSpacing.pixels(alignOpposite = true)
+            width = TextAspectConstraint()
+            height = ScaledTextConstraint(UIScheme.pfLabelScale)
+            color = UIScheme.secondaryTextColor.toConstraint()
+        } childOf descriptionField
+
+        descriptionField.textInput.constrain {
+            y = UIScheme.pfLabelSpacing.pixels()
+            height = max(0.pixels(), 100.percent() - CopyComponentSizeConstraint(descriptionCount) - (2 * UIScheme.pfLabelSpacing + UIScheme.pfCardTinyPadding).pixels())
+        }
+
+        descriptionField.onChange = { text ->
+            descriptionCount.setText(ColorCodeText.toFormatted(text).length.toString())
+        }
+        descriptionField.setText(party.description, triggerOnChange = true)
 
         UIText("Use &0-9 or &a-f for colors in the title and description.").constrain {
             x = 0.pixels()
@@ -643,7 +661,7 @@ class UICreateParty : UIContainer() {
 
     private fun updateFields() {
         titleField.setText(party.title)
-        descriptionField.setText(party.description)
+        descriptionField.setText(party.description, triggerOnChange = true)
         islandField.setSelected(party.island.toDataOption())
 
         updatePartyTypeVisibility(party.island)

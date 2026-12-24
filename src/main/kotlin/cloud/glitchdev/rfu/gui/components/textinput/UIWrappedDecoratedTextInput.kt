@@ -94,16 +94,13 @@ class UIWrappedDecoratedTextInput(
     }
 
     fun setText(text : String, triggerOnChange: Boolean = false) {
-        if (triggerOnChange) {
-            handleTextChange(text)
-        } else {
-            isUpdatingText = true
-            try {
-                textInput.setText(text)
-            } finally {
-                isUpdatingText = false
-            }
+        isUpdatingText = true
+        try {
+            textInput.setText(text)
+        } finally {
+            isUpdatingText = false
         }
+        if (triggerOnChange) handleTextChange(getText())
         updateTextColor()
     }
 
