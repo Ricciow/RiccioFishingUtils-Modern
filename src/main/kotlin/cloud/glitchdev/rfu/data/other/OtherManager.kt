@@ -8,6 +8,7 @@ import cloud.glitchdev.rfu.data.other.data.InstantEntry
 import cloud.glitchdev.rfu.data.other.data.LongEntry
 import cloud.glitchdev.rfu.data.other.data.MobyDuckEntry
 import cloud.glitchdev.rfu.data.other.data.PartyPresetsEntry
+import cloud.glitchdev.rfu.data.other.data.SavedCosmeticStylesEntry
 import cloud.glitchdev.rfu.data.other.data.StringEntry
 import cloud.glitchdev.rfu.data.other.data.StringSetEntry
 import cloud.glitchdev.rfu.utils.JsonFile
@@ -40,6 +41,7 @@ object OtherManager {
                         "StringSetEntry" -> context.deserialize(json, StringSetEntry::class.java)
                         "BooleanEntry" -> context.deserialize(json, BooleanEntry::class.java)
                         "PartyPresetsEntry" -> context.deserialize(json, PartyPresetsEntry::class.java)
+                        "SavedCosmeticStylesEntry" -> context.deserialize(json, SavedCosmeticStylesEntry::class.java)
                         "InstantEntry" -> context.deserialize(json, InstantEntry::class.java)
                         "LongEntry" -> context.deserialize(json, LongEntry::class.java)
                         "MobyDuckEntry" -> context.deserialize(json, MobyDuckEntry::class.java)

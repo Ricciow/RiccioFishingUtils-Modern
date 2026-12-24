@@ -15,6 +15,7 @@ import cloud.glitchdev.rfu.gui.components.cosmetics.UIColorPicker
 import cloud.glitchdev.rfu.gui.components.cosmetics.UIEmojiPickerOverlay
 import cloud.glitchdev.rfu.gui.components.cosmetics.UILockIcon
 import cloud.glitchdev.rfu.gui.components.cosmetics.UINamePreview
+import cloud.glitchdev.rfu.gui.components.cosmetics.UISavedStylesModal
 import cloud.glitchdev.rfu.gui.components.cosmetics.UISlider
 import cloud.glitchdev.rfu.gui.components.cosmetics.lockTooltipLines
 import cloud.glitchdev.rfu.gui.components.elementa.BoundingBoxConstraint
@@ -30,6 +31,7 @@ import cloud.glitchdev.rfu.model.cosmetics.NameStyle
 import cloud.glitchdev.rfu.model.cosmetics.PlayerCosmeticSelection
 import cloud.glitchdev.rfu.utils.User
 import cloud.glitchdev.rfu.utils.gui.Gui
+import cloud.glitchdev.rfu.utils.gui.isHidden
 import cloud.glitchdev.rfu.utils.gui.setHidden
 import cloud.glitchdev.rfu.utils.network.CosmeticsWebSocket
 import cloud.glitchdev.rfu.utils.network.WebSocketClient
@@ -44,6 +46,7 @@ import gg.essential.elementa.constraints.FillConstraint
 import gg.essential.elementa.constraints.SiblingConstraint
 import gg.essential.elementa.constraints.TextAspectConstraint
 import gg.essential.elementa.dsl.basicHeightConstraint
+import gg.essential.elementa.dsl.basicWidthConstraint
 import gg.essential.elementa.dsl.childOf
 import gg.essential.elementa.dsl.constrain
 import gg.essential.elementa.dsl.effect
@@ -121,6 +124,8 @@ object CosmeticsWindow : BaseWindow() {
     private lateinit var presetEditorPanel: UIContainer
     private lateinit var presetBadgeSection: UIContainer
     private lateinit var emojiPickerOverlay: UIEmojiPickerOverlay
+    private lateinit var savedStylesButton: UIButton
+    private lateinit var savedStylesModal: UISavedStylesModal
 
     private val sidebarButtons = LinkedHashMap<SidebarTab, UIButton>()
     private var renderedPresetSignature: List<String> = emptyList()
@@ -171,6 +176,7 @@ object CosmeticsWindow : BaseWindow() {
     override fun onOpenWindow() {
         isWindowOpen = true
         emojiPickerOverlay.close()
+        savedStylesModal.close()
         namePreview.refreshPlayerContext()
         chatPreview.refreshPlayerContext()
         if (!hasSyncedDefaultColor && CosmeticsManager.localSelection == null) {
@@ -187,6 +193,7 @@ object CosmeticsWindow : BaseWindow() {
         if (::emojiPickerOverlay.isInitialized) {
             emojiPickerOverlay.close()
         }
+        savedStylesModal.close()
         val returnScreen = parentScreen
         parentScreen = null
         if (returnScreen != null) {
@@ -255,6 +262,7 @@ object CosmeticsWindow : BaseWindow() {
     }
 
     override fun initializeWindow(scope: EventScope) {
+        scope.onClose(savedStylesModal::releaseRenderResources)
         scope.registerPlayerInfoEvent {
             mc.execute {
                 chatPreview.refreshPlayerContext()
@@ -298,6 +306,21 @@ object CosmeticsWindow : BaseWindow() {
         createLeftColumn(body)
         createEditorPane(body)
         createFooter(inner)
+
+        savedStylesModal = UISavedStylesModal(
+            currentDraft = { draft },
+            previewStyle = { selection ->
+                canonicalizeSelection(selection, resolveCurrentNameRgb())
+                    ?.resolveEffectiveStyle(CosmeticsManager.unlocks, ignoreLocks = true)
+            }
+        ) { selection ->
+            draft = selection
+            activeColorTarget = ColorTarget.NAME
+            selectedColorIndex = 0
+            clearStatus()
+            syncUiFromDraft(rebuildColorStops = true)
+        } childOf window
+        savedStylesModal.close()
     }
 
     private fun createHeader(parent: UIComponent) {
@@ -1052,7 +1075,10 @@ object CosmeticsWindow : BaseWindow() {
         val statusClip = UIContainer().constrain {
             x = 2.pixels()
             y = 0.pixels()
-            width = max(0.pixels(), 100.percent() - 138.pixels())
+            width = basicWidthConstraint {
+                val firstButton = if (savedStylesButton.isHidden()) resetButton else savedStylesButton
+                (firstButton.getLeft() - footer.getLeft() - 7f).coerceAtLeast(0f)
+            }
             height = 100.percent()
         } childOf footer effect ScissorEffect()
 
@@ -1064,6 +1090,22 @@ object CosmeticsWindow : BaseWindow() {
             color = UIScheme.secondaryTextColor.toConstraint()
         } childOf statusClip
         footerStatusText.setHidden(true)
+
+        savedStylesButton = UIButton("Saved Styles", radiusProps = 3f, baseTextScale = 0.85f) {
+            if (!canEditCustom() || !CosmeticsManager.unlocks.canUseCustom) return@UIButton
+            emojiPickerOverlay.close()
+            savedStylesModal.open()
+        }.colors {
+            primaryColor = UIScheme.cosmeticsCardBg.toConstraint()
+            hoverColor = UIScheme.cosmeticsCardHoverBg.toConstraint()
+            disabledColor = UIScheme.cosmeticsApplyDisabledColor.toConstraint()
+            secondaryTextColor = UIScheme.disabledTextColor.toConstraint()
+        }.constrain {
+            x = 134.pixels(alignOpposite = true)
+            y = CenterConstraint()
+            width = min(76.pixels(), max(0.pixels(), 100.percent() - 134.pixels()))
+            height = 20.pixels()
+        } childOf footer
 
         resetButton = UIButton("Reset", radiusProps = 3f, baseTextScale = 0.9f) {
             if (isSaving) return@UIButton
@@ -1529,6 +1571,15 @@ object CosmeticsWindow : BaseWindow() {
         }
 
         val isCustomTab = activeTab is SidebarTab.Custom
+        val canManageSavedStyles = isCustomTab && unlocks.canUseCustom
+        savedStylesButton.setHidden(!canManageSavedStyles)
+        savedStylesButton.disabled = isSaving
+        if (canManageSavedStyles) {
+            savedStylesModal.refreshDraftPreview()
+        } else {
+            savedStylesModal.close()
+        }
+
         val selectedPreset = activePreset()
         val presetAllowed = selectedPreset?.style?.flags?.and(CosmeticPartFlags.PRESET_ALLOWED_MASK) ?: 0
         val isPresetTab = activeTab is SidebarTab.Preset
