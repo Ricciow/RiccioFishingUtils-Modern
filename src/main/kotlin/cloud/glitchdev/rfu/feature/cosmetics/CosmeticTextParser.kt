@@ -15,11 +15,15 @@ internal object CosmeticTextParser {
 
     // Non-emblem Hypixel SkyBlock icons
     private const val NON_EMBLEM_ICONS = "\u2692\u127E\u2672\u2600\u24B7"
-    private const val EMBLEM_EXCLUDED_CHARS = "$NON_EMBLEM_ICONS\uE000-\uF8FF\uFFFC"
+
+    // List status indicators
+    private const val STATUS_AND_SEPARATOR_CHARS = "\u25CF"
+
+    private const val EMBLEM_EXCLUDED_CHARS = "$NON_EMBLEM_ICONS$STATUS_AND_SEPARATOR_CHARS\uE000-\uF8FF\uFFFC"
 
     // Optional non-level bracketed badges/tags and decorative symbols
     private const val INTERVENING_TAGS_PATTERN =
-        """(?:\s+(?:\[(?!\d{1,4}\])[^\]]{1,24}\]|[^\sA-Za-z0-9_\[\]:]+))*"""
+        """(?:\s+(?:\[(?!\d{1,4}\])[^\]]{1,24}\]|[^\sA-Za-z0-9_\[\]:$STATUS_AND_SEPARATOR_CHARS]+))*"""
 
     // Trailing non-level bracketed badges/tags immediately before a rank or username.
     private val TRAILING_NON_LEVEL_TAG_REGEX = Regex(
