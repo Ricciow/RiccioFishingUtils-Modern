@@ -1,6 +1,7 @@
 package cloud.glitchdev.rfu.gui.window
 
 import cloud.glitchdev.rfu.RiccioFishingUtils.mc
+import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.gui.UIScheme
 import cloud.glitchdev.rfu.gui.components.UIButton
 import cloud.glitchdev.rfu.gui.components.colors
@@ -203,6 +204,7 @@ object BestPetsWindow : BaseWindow(false) {
         GroupManager.clearGroup("PetCardInnerBg")
         GroupManager.clearGroup("PetCardInner")
         GroupManager.clearGroup("PetCardRight")
+        GroupManager.clearGroup("PetCardHeader")
         
         pets.forEach { pet ->
             UIPetCard(pet, 5f).constrain {
@@ -233,6 +235,14 @@ object BestPetsWindow : BaseWindow(false) {
             }
             filterArea.animate {
                 setHeightAnimation(Animations.OUT_EXP, 0.5f, 0.pixels)
+            }
+        }
+    }
+
+    override fun initializeWindow(scope: EventScope) {
+        scope.onClose {
+            if (::filterContainer.isInitialized) {
+                filterContainer.releaseRenderResources()
             }
         }
     }

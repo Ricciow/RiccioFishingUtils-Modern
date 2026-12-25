@@ -1,10 +1,18 @@
 package cloud.glitchdev.rfu.utils.dsl
 
+import com.google.common.collect.ImmutableMultimap
+import com.mojang.authlib.GameProfile
+import com.mojang.authlib.properties.Property
+import com.mojang.authlib.properties.PropertyMap
 import gg.essential.universal.utils.toUnformattedString
 import net.minecraft.core.component.DataComponents
 import net.minecraft.network.chat.Component
 import net.minecraft.world.item.FishingRodItem
 import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.Items
+import net.minecraft.world.item.component.ResolvableProfile
+import java.util.Base64
+import java.util.UUID
 
 fun ItemStack.hasDescriptionText(text : String) : Boolean {
     if(this.isEmpty) return false
@@ -41,4 +49,22 @@ fun ItemStack.getEnchantedBookName() : Component? {
 
     if (!ENCHANT_LINE_REGEX.matches(line.toUnformattedString().trim())) return null
     return line.copy().withStyle { it.withBold(false) }
+}
+
+fun createPlayerHeadItemStack(skinTexture: String?): ItemStack? {
+    val normalized = skinTexture?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    val decoded = runCatching { Base64.getDecoder().decode(normalized) }.getOrNull() ?: return null
+    if (decoded.isEmpty()) return null
+
+    val properties = PropertyMap(
+        ImmutableMultimap.of("textures", Property("textures", normalized))
+    )
+    val profile = GameProfile(
+        UUID.nameUUIDFromBytes(normalized.toByteArray(Charsets.UTF_8)),
+        "",
+        properties
+    )
+    return ItemStack(Items.PLAYER_HEAD).apply {
+        set(DataComponents.PROFILE, ResolvableProfile.createResolved(profile))
+    }
 }

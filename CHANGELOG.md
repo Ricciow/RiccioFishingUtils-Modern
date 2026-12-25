@@ -3,6 +3,7 @@
 ### Features
 - Added a way to save custom styles.
 - Added a character counter inside the party description field.
+- /rfupets now displays the pets.
 
 ### Changes
 - Locked cosmetics can now be edited and previewed before unlocking.

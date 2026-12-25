@@ -29,8 +29,11 @@ import net.minecraft.client.gui.GuiPipeline
 *///?}
 
 /** Composites an interactive Elementa overlay above earlier vanilla draws, such as the player model. */
-internal class VanillaForegroundEffect : Effect(), AutoCloseable {
+internal class VanillaForegroundEffect(
+    private val isEnabled: () -> Boolean = { true },
+) : Effect(), AutoCloseable {
     private var capturing = false
+    private var pushedScissor = false
     private var renderer: ElementaRenderer? = null
     private var textureView: UGpuTextureView? = null
     private val captureWindow = Window(ElementaVersion.V11).also { window ->
@@ -45,7 +48,7 @@ internal class VanillaForegroundEffect : Effect(), AutoCloseable {
     }
 
     override fun extractBefore(extractor: ElementaExtractor) {
-        if (capturing) return
+        if (capturing || !isEnabled()) return
         capturing = true
         val state = try {
             captureWindow.extractRenderState()
@@ -80,10 +83,14 @@ internal class VanillaForegroundEffect : Effect(), AutoCloseable {
         }
         // Its tree stays mounted for input, but only the foreground pass draws it.
         extractor.pushScissor(0, 0, 0, 0)
+        pushedScissor = true
     }
 
     override fun extractAfter(extractor: ElementaExtractor) {
-        if (!capturing) extractor.popScissor()
+        if (pushedScissor) {
+            pushedScissor = false
+            extractor.popScissor()
+        }
     }
 
     private fun getTextureView(width: Int, height: Int): UGpuTextureView {

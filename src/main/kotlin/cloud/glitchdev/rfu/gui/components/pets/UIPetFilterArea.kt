@@ -4,6 +4,7 @@ import cloud.glitchdev.rfu.gui.UIScheme
 import cloud.glitchdev.rfu.gui.components.colors
 import cloud.glitchdev.rfu.gui.components.dropdown.UIDropdown
 import cloud.glitchdev.rfu.gui.components.elementa.JustifiedCramSiblingConstraint
+import cloud.glitchdev.rfu.gui.components.elementa.VanillaForegroundEffect
 import cloud.glitchdev.rfu.gui.components.partyfinder.UIToggleCard
 import cloud.glitchdev.rfu.gui.components.textinput.UIDecoratedTextInput
 import cloud.glitchdev.rfu.model.data.DataOption
@@ -27,6 +28,8 @@ class UIPetFilterArea(var onSearch: () -> Unit = {}) : UIContainer() {
     lateinit var uniqueToggle: UIToggleCard
 
     private var debounceTimer: Timer? = null
+    private lateinit var categoryDropdownForeground: VanillaForegroundEffect
+    private lateinit var rarityDropdownForeground: VanillaForegroundEffect
 
     init {
         create()
@@ -63,6 +66,8 @@ class UIPetFilterArea(var onSearch: () -> Unit = {}) : UIContainer() {
         }.apply {
             onSelect = { triggerUpdate() }
         } childOf topArea
+        categoryDropdownForeground = VanillaForegroundEffect { categoryDropdown.isOpen }
+        categoryDropdown.background effect categoryDropdownForeground
 
         val rarities = arrayListOf<DataOption>()
         ItemRarity.entries
@@ -79,6 +84,8 @@ class UIPetFilterArea(var onSearch: () -> Unit = {}) : UIContainer() {
         }.apply {
             onSelect = { triggerUpdate() }
         } childOf topArea
+        rarityDropdownForeground = VanillaForegroundEffect { rarityDropdown.isOpen }
+        rarityDropdown.background effect rarityDropdownForeground
 
         maxLevelField = UIDecoratedTextInput("Max Lvl", 2f, true, 3).constrain {
             x = JustifiedCramSiblingConstraint(2f)
@@ -134,4 +141,9 @@ class UIPetFilterArea(var onSearch: () -> Unit = {}) : UIContainer() {
     fun getMaxLevel(): Int? = maxLevelField.getText().toIntOrNull()
     fun getFilterCandy(): Boolean = candyToggle.selected
     fun getUnique(): Boolean = uniqueToggle.selected
+
+    fun releaseRenderResources() {
+        if (::categoryDropdownForeground.isInitialized) categoryDropdownForeground.close()
+        if (::rarityDropdownForeground.isInitialized) rarityDropdownForeground.close()
+    }
 }
