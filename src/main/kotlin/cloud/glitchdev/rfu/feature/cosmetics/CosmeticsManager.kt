@@ -203,6 +203,7 @@ object CosmeticsManager : Feature {
         if (uuidToNameLower[uuid] != lower) {
             uuidToNameLower[uuid] = lower
             activeStylesByNameLower[lower] = playerName to style
+            ItemLoreCosmetics.clearCaches()
         }
 
         val token = catalogToken
@@ -303,5 +304,6 @@ object CosmeticsManager : Feature {
         tabCache.clear()
         componentTabCache.clear()
         ChatCosmetics.clearCaches()
+        ItemLoreCosmetics.clearCaches()
     }
 }
