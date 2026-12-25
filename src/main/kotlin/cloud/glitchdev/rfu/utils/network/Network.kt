@@ -52,11 +52,24 @@ import kotlin.time.TimeSource
 
 @AutoRegister
 object Network : RegisteredEvent {
-    class Response(val statusCode: Int?, val body: String?) {
-        constructor(response: HttpResponse<String>?) : this(response?.statusCode(), response?.body())
+    class Response(
+        val statusCode: Int?,
+        val body: String?,
+        val etag: String? = null,
+        val fromCache: Boolean = false
+    ) {
+        constructor(response: HttpResponse<String>?) : this(
+            response?.statusCode(),
+            response?.body(),
+            response?.headers()?.firstValue("ETag")?.orElse(null)?.takeIf { it.isNotBlank() }
+        )
 
         fun isSuccessful(): Boolean {
-            return statusCode != null && statusCode in 200..299
+            return (statusCode != null && statusCode in 200..299) || (isNotModified() && fromCache)
+        }
+
+        fun isNotModified(): Boolean {
+            return statusCode == 304
         }
     }
 
@@ -164,8 +177,39 @@ object Network : RegisteredEvent {
         }
     }
 
-    fun getRequest(url : String, useToken : Boolean = false, callback: (Response) -> Unit) {
+    fun clearCache(url: String) {
+        HttpEtagCache.clearPersistent(url)
+    }
+
+    private fun readCachedEntry(url: String, cache: CachePolicy): HttpEtagCache.Entry? = when (cache) {
+        CachePolicy.None -> null
+        is CachePolicy.Memory -> HttpEtagCache.getMemory(url)
+            ?.takeIf { !cache.storeBody || it.body != null }
+        is CachePolicy.Persistent -> HttpEtagCache.readPersistent(url, variant = cache.variant)
+            ?.takeIf { !cache.storeBody || it.body != null }
+    }
+
+    private fun writeCachedEntry(url: String, cache: CachePolicy, etag: String, body: String?) {
+        when (cache) {
+            CachePolicy.None -> Unit
+            is CachePolicy.Memory -> HttpEtagCache.putMemory(url, etag, if (cache.storeBody) body else null)
+            is CachePolicy.Persistent -> HttpEtagCache.writePersistent(
+                url = url,
+                etag = etag,
+                body = if (cache.storeBody) body else null,
+                variant = cache.variant
+            )
+        }
+    }
+
+    fun getRequest(
+        url: String,
+        useToken: Boolean = false,
+        cache: CachePolicy = CachePolicy.None,
+        callback: (Response) -> Unit
+    ) {
         try {
+            val cached = readCachedEntry(url, cache)
             val requestBuilder = HttpRequest.newBuilder()
                 .uri(URI.create(url))
                 .header("User-Agent", USER_AGENT)
@@ -176,6 +220,10 @@ object Network : RegisteredEvent {
                 requestBuilder.header("Authorization", "Bearer $token")
             }
 
+            if (cached != null) {
+                requestBuilder.header("If-None-Match", cached.etag)
+            }
+
             val request = requestBuilder.build()
 
             client.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray())
@@ -183,8 +231,24 @@ object Network : RegisteredEvent {
                     if (ex != null || res == null) {
                         callback(Response(null, null))
                     } else {
-                        val decoded = runCatching { decodeResponseBody(res) }.getOrNull()
-                        callback(Response(res.statusCode(), decoded))
+                        val responseEtag = res.headers().firstValue("ETag").orElse(null)?.takeIf { it.isNotBlank() }
+                        if (res.statusCode() == 304) {
+                            if (cached != null) {
+                                val effectiveEtag = responseEtag ?: cached.etag
+                                if (effectiveEtag != cached.etag) {
+                                    writeCachedEntry(url, cache, effectiveEtag, cached.body)
+                                }
+                                callback(Response(304, cached.body, effectiveEtag, fromCache = true))
+                            } else {
+                                callback(Response(304, null, responseEtag, fromCache = false))
+                            }
+                        } else {
+                            val decoded = runCatching { decodeResponseBody(res) }.getOrNull()
+                            if (res.statusCode() in 200..299 && responseEtag != null && decoded != null) {
+                                writeCachedEntry(url, cache, responseEtag, decoded)
+                            }
+                            callback(Response(res.statusCode(), decoded, responseEtag, fromCache = false))
+                        }
                     }
                 }
         }

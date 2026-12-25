@@ -1,6 +1,7 @@
 package cloud.glitchdev.rfu.constants.text
 
 import cloud.glitchdev.rfu.config.categories.OtherSettings
+import cloud.glitchdev.rfu.utils.FileUtils
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.google.gson.annotations.SerializedName
@@ -13,7 +14,6 @@ import java.net.http.HttpResponse
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.time.Duration
 import java.util.HexFormat
@@ -144,7 +144,7 @@ internal object EmojiUpdater {
         }
 
         val bundle = EmojiPack.parseBundle(zipBytes)
-        writeBytesAtomically(zipPath, zipBytes)
+        FileUtils.writeAtomically(zipPath, zipBytes)
         writeMetadata(metaPath, CacheMetadata(tag = tagName, etag = responseEtag, sha256 = actualSha256, source = latestReleaseUrl))
         logger.info("[RFU] Updated emoji pack to {} ({} entries).", tagName, bundle.entries.size)
         return bundle
@@ -220,24 +220,7 @@ internal object EmojiUpdater {
     }
 
     private fun writeMetadata(path: Path, metadata: CacheMetadata) {
-        writeBytesAtomically(path, gson.toJson(metadata).toByteArray(StandardCharsets.UTF_8))
-    }
-
-    private fun writeBytesAtomically(target: Path, bytes: ByteArray) {
-        val parent = target.parent
-        if (parent != null) Files.createDirectories(parent)
-        val temp = (parent ?: Path.of(".")).resolve("${target.fileName}.tmp")
-        try {
-            Files.write(temp, bytes)
-            try {
-                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-            } catch (_: Exception) {
-                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING)
-            }
-        } catch (e: Exception) {
-            Files.deleteIfExists(temp)
-            throw e
-        }
+        FileUtils.writeAtomically(path, gson.toJson(metadata))
     }
 
     internal fun sha256Hex(bytes: ByteArray): String =

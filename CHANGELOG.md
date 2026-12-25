@@ -11,3 +11,6 @@
 ### Fixes
 - Fixed narrow emojis being misaligned horizontally.
 - Player cosmetics now appear on item tooltips.
+
+### Back-end
+- Added HTTP ETag caching

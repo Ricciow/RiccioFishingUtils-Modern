@@ -16,12 +16,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import java.io.File
-import java.io.FileOutputStream
 import java.nio.charset.StandardCharsets
-import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.NoSuchFileException
-import java.nio.file.StandardCopyOption
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.UUID
@@ -76,7 +73,7 @@ object BackupManager {
 
     @Synchronized
     fun savePrimary(file: File, content: String) {
-        if (readPrimary(file) != content) writeAtomically(file, content)
+        if (readPrimary(file) != content) FileUtils.writeAtomically(file, content)
     }
 
     private fun scheduleBackups(scope: EventScope) {
@@ -144,35 +141,12 @@ object BackupManager {
     }
 
     private fun writeGzBackup(backupName: String, content: String) {
-        replaceFile(File(backupDir, backupName)) { output ->
+        FileUtils.replaceFile(File(backupDir, backupName).toPath()) { output ->
             GZIPOutputStream(output).use { gzip ->
                 gzip.write(content.toByteArray(StandardCharsets.UTF_8))
                 gzip.finish()
                 output.fd.sync()
             }
-        }
-    }
-
-    private fun writeAtomically(file: File, content: String) {
-        replaceFile(file) { output ->
-            output.write(content.toByteArray(StandardCharsets.UTF_8))
-            output.fd.sync()
-        }
-    }
-
-    private fun replaceFile(file: File, write: (FileOutputStream) -> Unit) {
-        val target = file.toPath().toAbsolutePath()
-        Files.createDirectories(target.parent)
-        val temp = Files.createTempFile(target.parent, "${file.name}-", ".tmp")
-        try {
-            FileOutputStream(temp.toFile()).use(write)
-            try {
-                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-            } catch (_: AtomicMoveNotSupportedException) {
-                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING)
-            }
-        } finally {
-            Files.deleteIfExists(temp)
         }
     }
 
@@ -206,7 +180,7 @@ object BackupManager {
             val content = readGzBackup(name) ?: continue
             val data = parseOrNull(File(backupDir, name), content, parse) ?: continue
             try {
-                writeAtomically(file, content)
+                FileUtils.writeAtomically(file, content)
                 queueNotification("${TextColor.LIGHT_GREEN}Restored ${TextColor.YELLOW}${file.name}${TextColor.LIGHT_GREEN} from backups/$name.")
                 RFULogger.info("[${file.name}] Restored from backups/$name")
             } catch (e: Exception) {

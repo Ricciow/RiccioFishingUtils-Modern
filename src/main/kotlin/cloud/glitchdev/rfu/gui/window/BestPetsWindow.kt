@@ -185,9 +185,14 @@ object BestPetsWindow : BaseWindow(false) {
             unique = filterContainer.getUnique(),
             maxLevel = filterContainer.getMaxLevel()
         ) { fetchedPets ->
-            pets = fetchedPets
-            reloading = false
-            mc.execute { updatePetsList() }
+            mc.execute {
+                val unchanged = fetchedPets == pets && scrollArea.children.isNotEmpty()
+                pets = fetchedPets
+                reloading = false
+                if (!unchanged) {
+                    updatePetsList()
+                }
+            }
         }
     }
 

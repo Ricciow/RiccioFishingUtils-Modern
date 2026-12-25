@@ -1,6 +1,7 @@
 package cloud.glitchdev.rfu.feature.announcements
 
 import cloud.glitchdev.rfu.RiccioFishingUtils.API_URL
+import cloud.glitchdev.rfu.RiccioFishingUtils.RFU_VERSION
 import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.events.managers.ui.registerAnnouncementUpdateEvent
 import cloud.glitchdev.rfu.events.managers.connection.registerDisconnectEvent
@@ -15,6 +16,7 @@ import cloud.glitchdev.rfu.utils.World
 import cloud.glitchdev.rfu.utils.command.AbstractCommand
 import cloud.glitchdev.rfu.utils.command.Command
 import cloud.glitchdev.rfu.utils.dsl.toInteractiveText
+import cloud.glitchdev.rfu.utils.network.CachePolicy
 import cloud.glitchdev.rfu.utils.network.Network
 import cloud.glitchdev.rfu.utils.network.WebSocketClient
 import com.google.gson.Gson
@@ -81,7 +83,8 @@ object Announcements : Feature {
             callback(announcement)
             return
         }
-        Network.getRequest("${API_URL}/announcement/latest") { response ->
+        val url = "${API_URL}/announcement/latest"
+        Network.getRequest(url, cache = CachePolicy.Persistent(RFU_VERSION.friendlyString)) { response ->
             if (WebSocketClient.isConnected) {
                 callback(announcement)
                 return@getRequest
@@ -93,6 +96,7 @@ object Announcements : Feature {
                     callback(latest)
                 } catch (e: Exception) {
                     RFULogger.error("Error while fetching latest announcement: ", e)
+                    Network.clearCache(url)
                     callback(null)
                 }
             } else {

@@ -238,14 +238,16 @@ object PartyWebSocket : RegisteredEvent {
     }
 
     fun requestRules(callback: (String?) -> Unit) {
-        Network.getRequest("$API_URL/party/rules") { response ->
+        val url = "$API_URL/party/rules"
+        Network.getRequest(url, cache = CachePolicy.Persistent()) { response ->
             val rules = try {
-                if (response.isSuccessful()) {
+                if (response.isSuccessful() && response.body != null) {
                     gson.fromJson(response.body, JsonObject::class.java)?.get("rules")
                         ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
                 } else null
             } catch (e: Exception) {
                 RFULogger.error("Error parsing Party Finder rules: ", e)
+                Network.clearCache(url)
                 null
             }
             mc.execute { callback(rules) }

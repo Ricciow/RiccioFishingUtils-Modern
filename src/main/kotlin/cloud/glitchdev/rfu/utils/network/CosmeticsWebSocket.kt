@@ -41,17 +41,23 @@ object CosmeticsWebSocket : RegisteredEvent {
     private val personalStateType = object : TypeToken<WebSocketEvent<PersonalCosmetics>>() {}.type
     private val presetMapType = object : TypeToken<Map<String, NameStyle>>() {}.type
 
-    private class CatalogFetch {
+    private class CatalogFetch(val url: String) {
         val playerChanges = mutableMapOf<UUID, ActiveCosmetic?>()
     }
+
+    private class PresetFetch(val url: String)
 
     private data class PresetChange(val revision: Long, val style: NameStyle?)
 
     private var activeScope: EventScope? = null
     private var catalogRefreshJob: Job? = null
     private var catalogFetch: CatalogFetch? = null
+    private var appliedCatalogUrl: String? = null
+    private var appliedCatalogEtag: String? = null
     private var presetRefreshJob: Job? = null
-    private var presetFetch: Any? = null
+    private var presetFetch: PresetFetch? = null
+    private var appliedPresetUrl: String? = null
+    private var appliedPresetEtag: String? = null
     private var presetSnapshotRevision = -1L
     private val presetChanges = mutableMapOf<String, PresetChange>()
 
@@ -138,9 +144,10 @@ object CosmeticsWebSocket : RegisteredEvent {
     @Synchronized
     private fun executeCatalogHttpFetch(allowDisconnected: Boolean = false) {
         if (!allowDisconnected && !WebSocketClient.isConnected) return
-        val fetch = CatalogFetch()
+        val url = "$API_URL/cosmetics"
+        val fetch = CatalogFetch(url)
         catalogFetch = fetch
-        Network.getRequest("$API_URL/cosmetics") { response ->
+        Network.getRequest(url, cache = CachePolicy.Persistent()) { response ->
             finishCatalogFetch(fetch, response)
         }
     }
@@ -149,25 +156,44 @@ object CosmeticsWebSocket : RegisteredEvent {
     private fun finishCatalogFetch(fetch: CatalogFetch, response: Network.Response) {
         if (catalogFetch !== fetch) return
         catalogFetch = null
+        if (response.isNotModified() && appliedCatalogUrl == fetch.url && appliedCatalogEtag != null) {
+            appliedCatalogEtag = response.etag ?: appliedCatalogEtag
+            RFULogger.dev("Cosmetics catalog unchanged (304 Not Modified)")
+            return
+        }
         if (!response.isSuccessful()) {
             RFULogger.warn("Failed to fetch cosmetics catalog via HTTP (status=${response.statusCode})")
             return
         }
         val body = response.body ?: return
-        try {
-            val snapshot = gson.fromJson<List<ActiveCosmetic>>(body, playerListType) ?: return
+        if (applyCatalogSnapshot(body, fetch.playerChanges)) {
+            appliedCatalogUrl = if (response.etag != null) fetch.url else null
+            appliedCatalogEtag = response.etag
+            if (response.isNotModified()) {
+                RFULogger.dev("Hydrated cosmetics catalog from ETag cache (304 Not Modified)")
+            }
+        } else {
+            Network.clearCache(fetch.url)
+        }
+    }
+
+    private fun applyCatalogSnapshot(body: String, pendingChanges: Map<UUID, ActiveCosmetic?>): Boolean {
+        return try {
+            val snapshot = gson.fromJson<List<ActiveCosmetic>>(body, playerListType) ?: return false
             val players = mutableMapOf<UUID, ActiveCosmetic>()
             for (entry in snapshot) {
                 val uuid = runCatching { UUID.fromString(entry.uuid) }.getOrNull() ?: continue
                 players[uuid] = entry
             }
-            for ([uuid, entry] in fetch.playerChanges) {
+            for ([uuid, entry] in pendingChanges) {
                 if (entry == null) players.remove(uuid) else players[uuid] = entry
             }
             CosmeticsManager.syncRemotePlayers(players)
             RFULogger.dev("Synced ${players.size} active cosmetic(s) via HTTP")
+            true
         } catch (e: Exception) {
             RFULogger.error("Error parsing cosmetics catalog HTTP response: ", e)
+            false
         }
     }
 
@@ -202,32 +228,60 @@ object CosmeticsWebSocket : RegisteredEvent {
     @Synchronized
     private fun fetchPresetsHttp(allowDisconnected: Boolean = false) {
         if (!allowDisconnected && !WebSocketClient.isConnected) return
-        val fetch = Any()
+        val url = "$API_URL/cosmetics/presets"
+        val fetch = PresetFetch(url)
         presetFetch = fetch
-        Network.getRequest("$API_URL/cosmetics/presets") { response ->
+        Network.getRequest(url, cache = CachePolicy.Persistent()) { response ->
             finishPresetFetch(fetch, response)
         }
     }
 
     @Synchronized
-    private fun finishPresetFetch(fetch: Any, response: Network.Response) {
+    private fun finishPresetFetch(fetch: PresetFetch, response: Network.Response) {
         if (presetFetch !== fetch) return
         presetFetch = null
-        if (!response.isSuccessful()) {
+        val body = response.body
+        if (response.isNotModified() && appliedPresetUrl == fetch.url && appliedPresetEtag != null) {
+            appliedPresetEtag = response.etag ?: appliedPresetEtag
+            if (body != null) {
+                runCatching { JsonParser.parseString(body).asJsonObject.get("revision").asLong }
+                    .getOrNull()
+                    ?.let { rev ->
+                        presetSnapshotRevision = maxOf(presetSnapshotRevision, rev)
+                        presetChanges.values.removeIf { it.revision <= presetSnapshotRevision }
+                    }
+            }
+            RFULogger.dev("Cosmetic presets unchanged (304 Not Modified)")
+            return
+        }
+        if (!response.isSuccessful() || body == null) {
             RFULogger.warn("Failed to fetch cosmetic presets via HTTP (status=${response.statusCode})")
             return
         }
-        val body = response.body ?: return
-        try {
+        if (applyPresetSnapshot(body)) {
+            appliedPresetUrl = if (response.etag != null) fetch.url else null
+            appliedPresetEtag = response.etag
+            if (response.isNotModified()) {
+                RFULogger.dev("Hydrated cosmetic presets from ETag cache (304 Not Modified)")
+            }
+        } else {
+            Network.clearCache(fetch.url)
+        }
+    }
+
+    private fun applyPresetSnapshot(body: String): Boolean {
+        return try {
             val snapshot = JsonParser.parseString(body).asJsonObject
             val revision = snapshot.get("revision").asLong
-            if (revision <= presetSnapshotRevision) return
-            val presets = gson.fromJson<Map<String, NameStyle>>(snapshot.get("data"), presetMapType) ?: return
+            if (revision <= presetSnapshotRevision) return true
+            val presets = gson.fromJson<Map<String, NameStyle>>(snapshot.get("data"), presetMapType) ?: return false
             CosmeticsManager.syncRemotePresets(withPresetChanges(presets, revision))
             presetSnapshotRevision = revision
             presetChanges.values.removeIf { it.revision <= revision }
+            true
         } catch (e: Exception) {
             RFULogger.error("Error parsing cosmetic presets HTTP response: ", e)
+            false
         }
     }
 
