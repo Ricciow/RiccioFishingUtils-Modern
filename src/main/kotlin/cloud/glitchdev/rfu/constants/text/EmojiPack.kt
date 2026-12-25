@@ -13,7 +13,7 @@ import java.util.zip.ZipInputStream
 internal object EmojiPack {
     private const val DEFAULT_EMOJI_PATH = "/assets/rfu/defaults/emojis"
     private val PNG_SIGNATURE = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
-    private val REQUIRED_SPRITES = setOf("discord", "github", "patreon", "fire")
+    private val REQUIRED_SPRITES = setOf("discord", "github", "patreon", "kofi", "fire")
     private val BUNDLED_BADGES = setOf("rfunitro")
     private val formattingCode = Regex("&([0-9a-fk-or])", RegexOption.IGNORE_CASE)
     private val logger = LoggerFactory.getLogger("rfu")

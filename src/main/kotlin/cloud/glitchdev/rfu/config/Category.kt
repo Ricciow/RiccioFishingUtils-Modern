@@ -24,6 +24,9 @@ open class Category(id: String) : CategoryKt(id) {
         ResourcefulConfigLink.create(
             "https://www.patreon.com/cw/Ricciow", "rfu:emoji/patreon", Literal("Patreon")
         ),
+        ResourcefulConfigLink.create(
+            "https://ko-fi.com/ricciow", "rfu:emoji/kofi", Literal("Ko-fi")
+        ),
     )
 
     inline fun <reified T : Any> list(
