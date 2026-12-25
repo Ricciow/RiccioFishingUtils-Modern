@@ -23,10 +23,12 @@ import gg.essential.elementa.dsl.toConstraint
 import java.awt.Color
 
 class UIColorPicker(
-    initialRgb: Int = NameStyle.DEFAULT_PRIMARY_RGB,
-    var onColorChange: (Int) -> Unit = {}
+    initialColors: List<Int> = listOf(NameStyle.DEFAULT_PRIMARY_RGB),
+    var onColorsChange: (List<Int>) -> Unit = {}
 ) : UIContainer() {
     companion object {
+        private const val STOP_BAR_HEIGHT = 18f
+        private const val STOP_BAR_GAP = 5f
         private const val HUE_BAR_WIDTH = 16f
         private const val PICKER_GAP = 6f
         private const val SV_CURSOR_SIZE = 7f
@@ -42,27 +44,34 @@ class UIColorPicker(
         )
     }
 
+    private val colors = initialColors
+        .ifEmpty { listOf(NameStyle.DEFAULT_PRIMARY_RGB) }
+        .map { it and NameStyle.RGB_MASK }
+        .toMutableList()
+    private var selectedIndex = 0
+    private var multiColor = false
+
     private var hue = 0f
     private var saturation = 1f
     private var brightness = 1f
-    private var currentRgb = initialRgb and NameStyle.RGB_MASK
+    private var currentRgb = colors.first()
     private var isDraggingSv = false
     private var isDraggingHue = false
     private var suppressHexCallback = false
 
-    var isEnabled = true
+    private var enabledState = true
+    var isEnabled: Boolean
+        get() = enabledState
         set(value) {
-            field = value
-            if (!value) {
-                isDraggingSv = false
-                isDraggingHue = false
-            }
-            if (::hexInput.isInitialized) {
-                hexInput.isEnabled = value
-            }
+            if (enabledState == value) return
+            applyEnabled(value)
             updateVisuals()
+            if (::stopBar.isInitialized) {
+                syncStopBar(rebuild = false)
+            }
         }
 
+    private lateinit var stopBar: UIColorStopBar
     private lateinit var svFrame: UIRoundedRectangle
     private lateinit var svBox: UIContainer
     private lateinit var svHueLayer: GradientComponent
@@ -84,33 +93,127 @@ class UIColorPicker(
         saturation = hsv[1]
         brightness = hsv[2]
         create()
+        syncStopBar(rebuild = true)
         updateVisuals(updateHexText = true)
     }
 
-    fun getColorRgb(): Int = currentRgb
+    fun getColors(): List<Int> = colors.toList()
 
-    fun setColorRgb(rgb: Int, notify: Boolean = false) {
-        val clean = rgb and NameStyle.RGB_MASK
-        currentRgb = clean
-        val hsv = NameStyle.rgbToHsv(clean)
-        if (hsv[1] > 0.001f && hsv[2] > 0.001f) {
-            hue = hsv[0]
+    fun resetSelection() {
+        selectedIndex = 0
+        if (::stopBar.isInitialized) {
+            stopBar.cancelDrag(refresh = false)
         }
-        saturation = hsv[1]
-        brightness = hsv[2]
-        updateVisuals(updateHexText = true)
-        if (notify) {
-            onColorChange(currentRgb)
+    }
+
+    fun cancelDrag() {
+        isDraggingSv = false
+        isDraggingHue = false
+        if (::stopBar.isInitialized) {
+            stopBar.cancelDrag()
+        }
+    }
+
+    fun setState(
+        colors: List<Int>,
+        multiColor: Boolean,
+        enabled: Boolean = isEnabled,
+        updatePicker: Boolean = true,
+        rebuildStops: Boolean = false
+    ) {
+        val enabledChanged = enabled != enabledState
+        if (enabledChanged) {
+            applyEnabled(enabled)
+        }
+        this.multiColor = multiColor
+
+        if (!stopBar.isDragging || rebuildStops) {
+            this.colors.clear()
+            val cleanColors = colors
+                .ifEmpty { listOf(NameStyle.DEFAULT_PRIMARY_RGB) }
+                .map { it and NameStyle.RGB_MASK }
+            this.colors.addAll(cleanColors)
+            selectedIndex = if (!multiColor) {
+                0
+            } else {
+                selectedIndex.coerceIn(0, this.colors.lastIndex)
+            }
+        }
+
+        syncStopBar(rebuild = rebuildStops)
+        if (updatePicker) {
+            loadSelectedColorIntoPicker()
+        } else if (enabledChanged) {
+            updateVisuals(updateHexText = false)
+        }
+    }
+
+    private fun applyEnabled(value: Boolean) {
+        enabledState = value
+        if (!value) {
+            isDraggingSv = false
+            isDraggingHue = false
+            if (::stopBar.isInitialized) {
+                stopBar.cancelDrag(refresh = false)
+            }
+        }
+        if (::hexInput.isInitialized) {
+            hexInput.isEnabled = value
         }
     }
 
     private fun create() {
+        stopBar = UIColorStopBar(
+            onSelect = { index ->
+                if (!isEnabled) return@UIColorStopBar
+                selectedIndex = index.coerceIn(0, colors.lastIndex)
+                loadSelectedColorIntoPicker()
+            },
+            onReorder = { fromIndex, toIndex ->
+                if (!isEnabled || !multiColor) return@UIColorStopBar
+                if (fromIndex !in colors.indices || toIndex !in colors.indices) return@UIColorStopBar
+                val moved = colors.removeAt(fromIndex)
+                colors.add(toIndex, moved)
+                selectedIndex = toIndex
+                onColorsChange(colors.toList())
+            },
+            onAdd = {
+                if (!isEnabled || !multiColor || colors.size >= NameStyle.MAX_COLORS) return@UIColorStopBar
+                colors.add(0xFFFFFF)
+                selectedIndex = colors.lastIndex
+                loadSelectedColorIntoPicker()
+                syncStopBar(rebuild = true)
+                onColorsChange(colors.toList())
+            },
+            onRemove = {
+                if (!isEnabled || !multiColor || colors.size <= NameStyle.MIN_MULTI_COLORS) return@UIColorStopBar
+                val idx = selectedIndex.coerceIn(0, colors.lastIndex)
+                colors.removeAt(idx)
+                selectedIndex = idx.coerceAtMost(colors.lastIndex)
+                loadSelectedColorIntoPicker()
+                syncStopBar(rebuild = true)
+                onColorsChange(colors.toList())
+            }
+        ).constrain {
+            x = 0.pixels()
+            y = 0.pixels()
+            width = 100.percent()
+            height = STOP_BAR_HEIGHT.pixels()
+        } childOf this
+
+        val pickerBody = UIContainer().constrain {
+            x = 0.pixels()
+            y = SiblingConstraint(STOP_BAR_GAP)
+            width = 100.percent()
+            height = max(58.pixels(), 100.percent() - (STOP_BAR_HEIGHT + STOP_BAR_GAP).pixels())
+        } childOf this
+
         val pickerArea = UIContainer().constrain {
             x = 0.pixels()
             y = 0.pixels()
             width = 100.percent()
             height = max(36.pixels(), 100.percent() - 23.pixels())
-        } childOf this
+        } childOf pickerBody
 
         svFrame = UIRoundedRectangle(3f).constrain {
             x = 0.pixels()
@@ -226,7 +329,7 @@ class UIColorPicker(
             y = 0.pixels(alignOpposite = true)
             width = 100.percent()
             height = 18.pixels()
-        } childOf this
+        } childOf pickerBody
 
         swatchBorder = UIRoundedRectangle(3f).constrain {
             x = 0.pixels()
@@ -264,7 +367,7 @@ class UIColorPicker(
                 saturation = hsv[1]
                 brightness = hsv[2]
                 updateVisuals(updateHexText = false)
-                onColorChange(currentRgb)
+                commitSelectedColor(currentRgb)
             }
         }.colors {
             primaryColor = UIScheme.cosmeticsPickerInputBg.toConstraint()
@@ -278,8 +381,33 @@ class UIColorPicker(
         } childOf hexRow
 
         constrain {
-            height = 99.pixels()
+            height = 104.pixels()
         }
+    }
+
+    private fun loadSelectedColorIntoPicker() {
+        val idx = selectedIndex.coerceIn(0, colors.lastIndex)
+        val clean = colors[idx] and NameStyle.RGB_MASK
+        currentRgb = clean
+        val hsv = NameStyle.rgbToHsv(clean)
+        if (hsv[1] > 0.001f && hsv[2] > 0.001f) {
+            hue = hsv[0]
+        }
+        saturation = hsv[1]
+        brightness = hsv[2]
+        updateVisuals(updateHexText = true)
+    }
+
+    private fun syncStopBar(rebuild: Boolean) {
+        stopBar.setState(
+            colors = colors,
+            selectedIndex = selectedIndex,
+            multiColor = multiColor,
+            enabled = isEnabled,
+            canAdd = isEnabled && multiColor && colors.size < NameStyle.MAX_COLORS,
+            canRemove = isEnabled && multiColor && colors.size > NameStyle.MIN_MULTI_COLORS,
+            rebuild = rebuild
+        )
     }
 
     private fun updateSvFromMouse(relativeX: Float, relativeY: Float) {
@@ -300,7 +428,14 @@ class UIColorPicker(
         val nextRgb = NameStyle.hsvToRgb(hue, saturation, brightness)
         currentRgb = nextRgb
         updateVisuals(updateHexText = true)
-        onColorChange(currentRgb)
+        commitSelectedColor(currentRgb)
+    }
+
+    private fun commitSelectedColor(rgb: Int) {
+        val idx = selectedIndex.coerceIn(0, colors.lastIndex)
+        colors[idx] = rgb and NameStyle.RGB_MASK
+        stopBar.updateColor(idx, colors[idx])
+        onColorsChange(colors.toList())
     }
 
     private fun toDisabledColor(color: Color): Color {

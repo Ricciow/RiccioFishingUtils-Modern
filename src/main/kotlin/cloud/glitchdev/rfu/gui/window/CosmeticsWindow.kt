@@ -13,14 +13,17 @@ import cloud.glitchdev.rfu.gui.components.colors
 import cloud.glitchdev.rfu.gui.components.cosmetics.UIChatPreview
 import cloud.glitchdev.rfu.gui.components.cosmetics.UIColorPicker
 import cloud.glitchdev.rfu.gui.components.cosmetics.UIEmojiPickerOverlay
+import cloud.glitchdev.rfu.gui.components.cosmetics.UIEmojiSlot
 import cloud.glitchdev.rfu.gui.components.cosmetics.UILockIcon
 import cloud.glitchdev.rfu.gui.components.cosmetics.UINamePreview
+import cloud.glitchdev.rfu.gui.components.cosmetics.UIPartSelector
+import cloud.glitchdev.rfu.gui.components.cosmetics.UIPresetEditorPanel
 import cloud.glitchdev.rfu.gui.components.cosmetics.UISavedStylesModal
 import cloud.glitchdev.rfu.gui.components.cosmetics.UISlider
 import cloud.glitchdev.rfu.gui.components.cosmetics.lockTooltipLines
 import cloud.glitchdev.rfu.gui.components.elementa.BoundingBoxConstraint
-import cloud.glitchdev.rfu.gui.components.elementa.UIEmoji
 import cloud.glitchdev.rfu.gui.components.elementa.UIVanillaTooltip
+import cloud.glitchdev.rfu.model.cosmetics.CosmeticColorTarget
 import cloud.glitchdev.rfu.model.cosmetics.CosmeticEffect
 import cloud.glitchdev.rfu.model.cosmetics.CosmeticEmojis
 import cloud.glitchdev.rfu.model.cosmetics.CosmeticMode
@@ -62,7 +65,6 @@ import net.hypixel.data.rank.MonthlyPackageRank
 import net.hypixel.data.rank.PackageRank
 import net.hypixel.data.rank.PlayerRank
 import net.minecraft.client.gui.screens.Screen
-import java.awt.Color
 
 object CosmeticsWindow : BaseWindow() {
 
@@ -70,31 +72,6 @@ object CosmeticsWindow : BaseWindow() {
         data object Custom : SidebarTab
         data class Preset(val id: String) : SidebarTab
     }
-
-    private enum class ColorTarget(
-        val label: String,
-        val key: String?,
-        val enabledBit: Int,
-        val boldBit: Int,
-        val italicBit: Int
-    ) {
-        NAME("Name", null, 0, CosmeticPartFlags.NAME_BOLD, CosmeticPartFlags.NAME_ITALIC),
-        LEVEL("Level", CosmeticPartFlags.KEY_LEVEL, CosmeticPartFlags.STYLE_LEVEL, CosmeticPartFlags.LEVEL_BOLD, CosmeticPartFlags.LEVEL_ITALIC),
-        LEVEL_BRACKETS("Level []", CosmeticPartFlags.KEY_LEVEL_BRACKETS, CosmeticPartFlags.STYLE_LEVEL_BRACKETS, CosmeticPartFlags.LEVEL_BRACKETS_BOLD, CosmeticPartFlags.LEVEL_BRACKETS_ITALIC),
-        RANK("Rank", CosmeticPartFlags.KEY_RANK, CosmeticPartFlags.STYLE_RANK, CosmeticPartFlags.RANK_BOLD, CosmeticPartFlags.RANK_ITALIC),
-        RANK_PLUS("Rank +", CosmeticPartFlags.KEY_RANK_PLUS, CosmeticPartFlags.STYLE_RANK_PLUS, CosmeticPartFlags.RANK_PLUS_BOLD, CosmeticPartFlags.RANK_PLUS_ITALIC),
-        EMBLEM("Emblem", CosmeticPartFlags.KEY_EMBLEM, CosmeticPartFlags.STYLE_EMBLEM, CosmeticPartFlags.EMBLEM_BOLD, CosmeticPartFlags.EMBLEM_ITALIC)
-    }
-
-    private data class PartCardUi(
-        val target: ColorTarget,
-        val frame: UIRoundedRectangle,
-        val bg: UIRoundedRectangle,
-        val checkbox: UICheckbox?,
-        val modeBtn: UIRoundedRectangle,
-        val modeSwatch: UIRoundedRectangle,
-        val modeLabel: UIText
-    )
 
     private var draft: PlayerCosmeticSelection = CosmeticsManager.localSelection ?: PlayerCosmeticSelection()
     private var hasSyncedDefaultColor: Boolean = CosmeticsManager.localSelection != null
@@ -104,8 +81,7 @@ object CosmeticsWindow : BaseWindow() {
     private var statusMessage: String? = null
     private var statusIsError: Boolean = false
     private var activeTab: SidebarTab = initialTabFromSelection(CosmeticsManager.localSelection)
-    private var activeColorTarget: ColorTarget = ColorTarget.NAME
-    private var selectedColorIndex: Int = 0
+    private var activeColorTarget: CosmeticColorTarget = CosmeticColorTarget.NAME
     private var parentScreen: Screen? = null
 
     private lateinit var namePreview: UINamePreview
@@ -121,8 +97,7 @@ object CosmeticsWindow : BaseWindow() {
 
     private lateinit var customEditorScroll: ScrollComponent
     private lateinit var customEditorScrollbar: UIRoundedRectangle
-    private lateinit var presetEditorPanel: UIContainer
-    private lateinit var presetBadgeSection: UIContainer
+    private lateinit var presetEditorPanel: UIPresetEditorPanel
     private lateinit var emojiPickerOverlay: UIEmojiPickerOverlay
     private lateinit var savedStylesButton: UIButton
     private lateinit var savedStylesModal: UISavedStylesModal
@@ -131,36 +106,14 @@ object CosmeticsWindow : BaseWindow() {
     private var renderedPresetSignature: List<String> = emptyList()
     private val effectButtons = LinkedHashMap<CosmeticEffect, UIButton>()
 
+    private lateinit var prefixEmojiSlot: UIEmojiSlot
+    private lateinit var suffixEmojiSlot: UIEmojiSlot
+    private lateinit var partSelector: UIPartSelector
     private lateinit var boldCheckbox: UICheckbox
     private lateinit var italicCheckbox: UICheckbox
     private lateinit var mentionsCheckbox: UICheckbox
-    private val partCards = LinkedHashMap<ColorTarget, PartCardUi>()
-    private lateinit var presetLevelCheckbox: UICheckbox
-    private lateinit var presetLevelBracketsCheckbox: UICheckbox
-    private lateinit var presetRankCheckbox: UICheckbox
-    private lateinit var presetRankPlusCheckbox: UICheckbox
-    private lateinit var presetEmblemCheckbox: UICheckbox
-    private lateinit var presetMentionsCheckbox: UICheckbox
     private lateinit var speedSlider: UISlider
     private lateinit var spreadSlider: UISlider
-    private lateinit var prefixEmojiContent: UIContainer
-    private lateinit var suffixEmojiContent: UIContainer
-    private lateinit var presetPrefixEmojiContent: UIContainer
-    private lateinit var presetSuffixEmojiContent: UIContainer
-    private var renderedPrefixEmojiId: String? = ""
-    private var renderedSuffixEmojiId: String? = ""
-    private var renderedPresetPrefixEmojiId: String? = ""
-    private var renderedPresetSuffixEmojiId: String? = ""
-
-    private data class ColorStopChip(val swatch: UIRoundedRectangle, val hexLabel: UIText?)
-
-    private lateinit var colorStopsContainer: UIContainer
-    private val colorStopChips = mutableListOf<ColorStopChip>()
-    private lateinit var addColorButton: UIButton
-    private lateinit var removeColorButton: UIButton
-    private lateinit var partControlBar: UIContainer
-    private lateinit var partControlLabel: UIText
-    private lateinit var partSyncCheckbox: UICheckbox
     private lateinit var colorPicker: UIColorPicker
 
     init {
@@ -181,7 +134,7 @@ object CosmeticsWindow : BaseWindow() {
         chatPreview.refreshPlayerContext()
         if (!hasSyncedDefaultColor && CosmeticsManager.localSelection == null) {
             draft = defaultDraftForCurrentPlayer()
-            selectedColorIndex = 0
+            colorPicker.resetSelection()
             hasSyncedDefaultColor = true
         }
         rebuildSidebarButtonsIfNeeded()
@@ -190,6 +143,9 @@ object CosmeticsWindow : BaseWindow() {
 
     override fun onWindowClose() {
         isWindowOpen = false
+        if (::colorPicker.isInitialized) {
+            colorPicker.cancelDrag()
+        }
         if (::emojiPickerOverlay.isInitialized) {
             emojiPickerOverlay.close()
         }
@@ -217,7 +173,9 @@ object CosmeticsWindow : BaseWindow() {
             val serverSelection = CosmeticsManager.localSelection
             draft = serverSelection ?: defaultDraftForCurrentPlayer()
             hasSyncedDefaultColor = true
-            selectedColorIndex = 0
+            if (::colorPicker.isInitialized) {
+                colorPicker.resetSelection()
+            }
             activeTab = initialTabFromSelection(serverSelection)
         } else {
             val currentTab = activeTab
@@ -315,8 +273,8 @@ object CosmeticsWindow : BaseWindow() {
             }
         ) { selection ->
             draft = selection
-            activeColorTarget = ColorTarget.NAME
-            selectedColorIndex = 0
+            activeColorTarget = CosmeticColorTarget.NAME
+            colorPicker.resetSelection()
             clearStatus()
             syncUiFromDraft(rebuildColorStops = true)
         } childOf window
@@ -499,39 +457,47 @@ object CosmeticsWindow : BaseWindow() {
             height = 18.pixels()
         } childOf content
 
-        prefixEmojiContent = createEmojiSlot(
-            parent = emojisRow,
+        prefixEmojiSlot = UIEmojiSlot(
             label = "Before:",
-            alignRight = false,
             onClear = {
-                if (!canEditCustom() || draft.prefixEmojiId == null) return@createEmojiSlot
+                if (!canEditCustom() || draft.prefixEmojiId == null) return@UIEmojiSlot
                 draft = draft.copy(mode = CosmeticMode.CUSTOM, presetId = null, prefixEmojiId = null)
                 syncUiFromDraft(updatePicker = false)
+            },
+            onOpen = {
+                if (!canEditCustom()) return@UIEmojiSlot
+                emojiPickerOverlay.open("Before Name Emoji", draft.prefixEmojiId, customEmojiCatalog(), customBadgeLocks()) { selectedId ->
+                    draft = draft.copy(mode = CosmeticMode.CUSTOM, presetId = null, prefixEmojiId = selectedId)
+                    syncUiFromDraft(updatePicker = false)
+                }
             }
-        ) {
-            if (!canEditCustom()) return@createEmojiSlot
-            emojiPickerOverlay.open("Before Name Emoji", draft.prefixEmojiId, customEmojiCatalog(), customBadgeLocks()) { selectedId ->
-                draft = draft.copy(mode = CosmeticMode.CUSTOM, presetId = null, prefixEmojiId = selectedId)
-                syncUiFromDraft(updatePicker = false)
-            }
-        }
+        ).constrain {
+            x = 0.pixels()
+            y = 0.pixels()
+            width = 50.percent() - 3.pixels()
+            height = 100.percent()
+        } childOf emojisRow
 
-        suffixEmojiContent = createEmojiSlot(
-            parent = emojisRow,
+        suffixEmojiSlot = UIEmojiSlot(
             label = "After:",
-            alignRight = true,
             onClear = {
-                if (!canEditCustom() || draft.suffixEmojiId == null) return@createEmojiSlot
+                if (!canEditCustom() || draft.suffixEmojiId == null) return@UIEmojiSlot
                 draft = draft.copy(mode = CosmeticMode.CUSTOM, presetId = null, suffixEmojiId = null)
                 syncUiFromDraft(updatePicker = false)
+            },
+            onOpen = {
+                if (!canEditCustom()) return@UIEmojiSlot
+                emojiPickerOverlay.open("After Name Emoji", draft.suffixEmojiId, customEmojiCatalog(), customBadgeLocks()) { selectedId ->
+                    draft = draft.copy(mode = CosmeticMode.CUSTOM, presetId = null, suffixEmojiId = selectedId)
+                    syncUiFromDraft(updatePicker = false)
+                }
             }
-        ) {
-            if (!canEditCustom()) return@createEmojiSlot
-            emojiPickerOverlay.open("After Name Emoji", draft.suffixEmojiId, customEmojiCatalog(), customBadgeLocks()) { selectedId ->
-                draft = draft.copy(mode = CosmeticMode.CUSTOM, presetId = null, suffixEmojiId = selectedId)
-                syncUiFromDraft(updatePicker = false)
-            }
-        }
+        ).constrain {
+            x = 0.pixels(alignOpposite = true)
+            y = 0.pixels()
+            width = 50.percent() - 3.pixels()
+            height = 100.percent()
+        } childOf emojisRow
 
         UIText("Parts").constrain {
             x = 0.pixels()
@@ -541,61 +507,50 @@ object CosmeticsWindow : BaseWindow() {
             color = UIScheme.secondaryTextColor.toConstraint()
         } childOf content
 
-        val partsGrid = UIContainer().constrain {
+        partSelector = UIPartSelector(
+            onSelectTarget = { target ->
+                if (!canEditCustom() || activeColorTarget == target) return@UIPartSelector
+                activeColorTarget = target
+                colorPicker.resetSelection()
+                syncUiFromDraft(updatePicker = true, rebuildColorStops = true)
+            },
+            onTogglePart = { target, checked ->
+                if (!canEditCustom()) return@UIPartSelector
+                draft = draft.copy(
+                    mode = CosmeticMode.CUSTOM,
+                    presetId = null,
+                    flags = setFlag(target.enabledBit, checked)
+                )
+                syncUiFromDraft(updatePicker = true, rebuildColorStops = true)
+            },
+            onResetPartStyle = { target ->
+                if (!canEditCustom() || !isPartEnabled(target) || getPartStyle(target) == null) {
+                    false
+                } else {
+                    setPartStyle(target, null)
+                    if (activeColorTarget == target) {
+                        colorPicker.resetSelection()
+                    }
+                    syncUiFromDraft(updatePicker = true, rebuildColorStops = true)
+                    true
+                }
+            },
+            onToggleSyncColor = { checked ->
+                val target = activeColorTarget
+                if (!canEditCustom() || target == CosmeticColorTarget.NAME || !isPartEnabled(target)) return@UIPartSelector
+                if (checked) {
+                    setPartStyle(target, null)
+                } else {
+                    setPartStyle(target, nameStyleSnapshot())
+                }
+                colorPicker.resetSelection()
+                syncUiFromDraft(updatePicker = true, rebuildColorStops = true)
+            }
+        ).constrain {
             x = 0.pixels()
             y = SiblingConstraint(3f)
             width = 100.percent()
-            height = 58.pixels()
         } childOf content
-
-        val partRows = listOf(
-            ColorTarget.NAME to ColorTarget.EMBLEM,
-            ColorTarget.LEVEL to ColorTarget.LEVEL_BRACKETS,
-            ColorTarget.RANK to ColorTarget.RANK_PLUS
-        )
-        partRows.forEachIndexed { rowIdx, [leftTarget, rightTarget] ->
-            val row = UIContainer().constrain {
-                x = 0.pixels()
-                y = (rowIdx * 20).pixels()
-                width = 100.percent()
-                height = 18.pixels()
-            } childOf partsGrid
-            partCards[leftTarget] = createPartCard(row, leftTarget, alignRight = false)
-            partCards[rightTarget] = createPartCard(row, rightTarget, alignRight = true)
-        }
-
-        partControlBar = UIContainer().constrain {
-            x = 0.pixels()
-            y = SiblingConstraint(0f)
-            width = 100.percent()
-            height = 0.pixels()
-        } childOf content
-
-        partControlLabel = UIText("Editing: Name").constrain {
-            x = 0.pixels()
-            y = CenterConstraint()
-            width = TextAspectConstraint()
-            height = (9f * 0.78f).pixels()
-            color = UIScheme.secondaryTextColor.toConstraint()
-        } childOf partControlBar
-
-        partSyncCheckbox = UICheckbox("Sync Color", defaultState = true) { checked ->
-            val target = activeColorTarget
-            if (!canEditCustom() || target == ColorTarget.NAME || !isPartEnabled(target)) return@UICheckbox
-            if (checked) {
-                setPartStyle(target, null)
-            } else {
-                setPartStyle(target, nameStyleSnapshot())
-            }
-            selectedColorIndex = 0
-            syncUiFromDraft(updatePicker = true, rebuildColorStops = true)
-        }.constrain {
-            x = 52.percent()
-            y = CenterConstraint()
-            width = 48.percent()
-            height = 100.percent()
-        } childOf partControlBar
-        partControlBar.setHidden(true)
 
         UIText("Effect").constrain {
             x = 0.pixels()
@@ -719,349 +674,72 @@ object CosmeticsWindow : BaseWindow() {
             width = 50.percent() - 4.pixels()
         } childOf slidersRow
 
-        val colorSection = UIContainer().constrain {
+        colorPicker = UIColorPicker(draft.colors.ifEmpty { listOf(NameStyle.DEFAULT_PRIMARY_RGB) }) { updatedColors ->
+            if (!canEditActiveTarget()) return@UIColorPicker
+            val currentStyle = activeEffectiveStyle()
+            if (!currentStyle.effect.usesColors) return@UIColorPicker
+            mutateActiveStyle { it.copy(colors = updatedColors) }
+            syncUiFromDraft(updatePicker = false, rebuildColorStops = false)
+        }.constrain {
             x = 0.pixels()
             y = SiblingConstraint(5f)
             width = 100.percent()
             height = 104.pixels()
         } childOf content
 
-        val stopsRow = UIContainer().constrain {
-            x = 0.pixels()
-            y = 0.pixels()
-            width = 100.percent()
-            height = 18.pixels()
-        } childOf colorSection
-
-        colorStopsContainer = UIContainer().constrain {
-            x = 0.pixels()
-            y = 0.pixels()
-            width = max(20.pixels(), 100.percent() - 40.pixels())
-            height = 100.percent()
-        } childOf stopsRow
-
-        addColorButton = UIButton("+", radiusProps = 3f, baseTextScale = 1.0f) {
-            addColorStop()
-        }.colors {
-            primaryColor = UIScheme.cosmeticsCardBg.toConstraint()
-            hoverColor = UIScheme.cosmeticsCardHoverBg.toConstraint()
-            disabledColor = UIScheme.cosmeticsIconDisabledBg.toConstraint()
-            textColor = UIScheme.primaryTextColor.toConstraint()
-            secondaryTextColor = UIScheme.cosmeticsIconDisabledText.toConstraint()
-        }.constrain {
-            x = 0.pixels(alignOpposite = true)
-            y = 0.pixels()
-            width = 17.pixels()
-            height = 100.percent()
-        } childOf stopsRow
-
-        removeColorButton = UIButton("-", radiusProps = 3f, baseTextScale = 1.0f) {
-            removeSelectedColorStop()
-        }.colors {
-            primaryColor = UIScheme.cosmeticsCardBg.toConstraint()
-            hoverColor = UIScheme.cosmeticsCardHoverBg.toConstraint()
-            disabledColor = UIScheme.cosmeticsIconDisabledBg.toConstraint()
-            textColor = UIScheme.primaryTextColor.toConstraint()
-            secondaryTextColor = UIScheme.cosmeticsIconDisabledText.toConstraint()
-        }.constrain {
-            x = 20.pixels(alignOpposite = true)
-            y = 0.pixels()
-            width = 17.pixels()
-            height = 100.percent()
-        } childOf stopsRow
-
-        colorPicker = UIColorPicker(draft.colors.firstOrNull() ?: NameStyle.DEFAULT_PRIMARY_RGB) { rgb ->
-            if (!canEditActiveTarget()) return@UIColorPicker
-            val currentStyle = activeEffectiveStyle()
-            if (!currentStyle.effect.usesColors) return@UIColorPicker
-            val updated = currentStyle.colors.toMutableList()
-            val idx = selectedColorIndex.coerceIn(0, (updated.size - 1).coerceAtLeast(0))
-            if (updated.isEmpty()) {
-                updated.add(rgb)
-            } else {
-                updated[idx] = rgb
+        presetEditorPanel = UIPresetEditorPanel(
+            onToggleFlag = { bit, checked ->
+                val preset = activePreset() ?: return@UIPresetEditorPanel
+                if (!CosmeticPartFlags.has(preset.style.flags, bit)) return@UIPresetEditorPanel
+                draft = draft.copy(mode = CosmeticMode.PRESET, presetId = preset.id, flags = setFlag(bit, checked))
+                syncUiFromDraft(updatePicker = false)
+            },
+            onOpenPrefixEmoji = {
+                val preset = activePreset() ?: return@UIPresetEditorPanel
+                val currentId = preset.resolveBadge(draft.prefixEmojiId, draft.presetPrefixBadge)
+                emojiPickerOverlay.open("Before Name Emoji", currentId, presetEmojiCatalog(preset)) { selectedId ->
+                    draft = draft.copy(
+                        mode = CosmeticMode.PRESET,
+                        presetId = preset.id,
+                        prefixEmojiId = selectedId,
+                        presetPrefixBadge = selectedId != null
+                    )
+                    syncUiFromDraft(updatePicker = false)
+                }
+            },
+            onClearPrefixEmoji = {
+                val preset = activePreset() ?: return@UIPresetEditorPanel
+                if (preset.resolveBadge(draft.prefixEmojiId, draft.presetPrefixBadge) == null) return@UIPresetEditorPanel
+                draft = draft.copy(mode = CosmeticMode.PRESET, presetId = preset.id, prefixEmojiId = null, presetPrefixBadge = false)
+                syncUiFromDraft(updatePicker = false)
+            },
+            onOpenSuffixEmoji = {
+                val preset = activePreset() ?: return@UIPresetEditorPanel
+                val currentId = preset.resolveBadge(draft.suffixEmojiId, draft.presetSuffixBadge)
+                emojiPickerOverlay.open("After Name Emoji", currentId, presetEmojiCatalog(preset)) { selectedId ->
+                    draft = draft.copy(
+                        mode = CosmeticMode.PRESET,
+                        presetId = preset.id,
+                        suffixEmojiId = selectedId,
+                        presetSuffixBadge = selectedId != null
+                    )
+                    syncUiFromDraft(updatePicker = false)
+                }
+            },
+            onClearSuffixEmoji = {
+                val preset = activePreset() ?: return@UIPresetEditorPanel
+                if (preset.resolveBadge(draft.suffixEmojiId, draft.presetSuffixBadge) == null) return@UIPresetEditorPanel
+                draft = draft.copy(mode = CosmeticMode.PRESET, presetId = preset.id, suffixEmojiId = null, presetSuffixBadge = false)
+                syncUiFromDraft(updatePicker = false)
             }
-            mutateActiveStyle { it.copy(colors = updated) }
-            colorStopChips.getOrNull(idx)?.let { chip ->
-                chip.swatch.setColor(Color(rgb).toConstraint())
-                chip.hexLabel?.setText(NameStyle.formatHex(rgb))
-            }
-            syncUiFromDraft(updatePicker = false, rebuildColorStops = false)
-        }.constrain {
-            x = 0.pixels()
-            y = SiblingConstraint(5f)
-            width = 100.percent()
-            height = max(58.pixels(), 100.percent() - 23.pixels())
-        } childOf colorSection
-
-        createPresetEditorPanel(editorContentLayer)
-        emojiPickerOverlay = UIEmojiPickerOverlay() childOf editorBg
-        emojiPickerOverlay.setHidden(true)
-    }
-
-    private fun createPresetEditorPanel(parent: UIComponent) {
-        presetEditorPanel = UIContainer().constrain {
+        ).constrain {
             x = 7.pixels()
             y = 7.pixels()
             width = 100.percent() - 14.pixels()
             height = 100.percent() - 14.pixels()
-        } childOf parent
-
-        UIText("Apply Style To").constrain {
-            x = 0.pixels()
-            y = 0.pixels()
-            width = TextAspectConstraint()
-            height = (9f * 0.85f).pixels()
-            color = UIScheme.secondaryTextColor.toConstraint()
-        } childOf presetEditorPanel
-
-        val row1 = UIContainer().constrain {
-            x = 0.pixels()
-            y = SiblingConstraint(6f)
-            width = 100.percent()
-            height = 13.pixels()
-        } childOf presetEditorPanel
-
-        presetLevelCheckbox = UICheckbox("Level", defaultState = hasFlag(CosmeticPartFlags.STYLE_LEVEL)) { checked ->
-            val preset = activePreset() ?: return@UICheckbox
-            if (!CosmeticPartFlags.has(preset.style.flags, CosmeticPartFlags.STYLE_LEVEL)) return@UICheckbox
-            draft = draft.copy(mode = CosmeticMode.PRESET, presetId = preset.id, flags = setFlag(CosmeticPartFlags.STYLE_LEVEL, checked))
-            syncUiFromDraft(updatePicker = false)
-        }.constrain {
-            x = 0.percent()
-            y = CenterConstraint()
-            width = 50.percent()
-            height = 100.percent()
-        } childOf row1
-
-        presetLevelBracketsCheckbox = UICheckbox("Level []", defaultState = hasFlag(CosmeticPartFlags.STYLE_LEVEL_BRACKETS)) { checked ->
-            val preset = activePreset() ?: return@UICheckbox
-            if (!CosmeticPartFlags.has(preset.style.flags, CosmeticPartFlags.STYLE_LEVEL_BRACKETS)) return@UICheckbox
-            draft = draft.copy(mode = CosmeticMode.PRESET, presetId = preset.id, flags = setFlag(CosmeticPartFlags.STYLE_LEVEL_BRACKETS, checked))
-            syncUiFromDraft(updatePicker = false)
-        }.constrain {
-            x = 50.percent()
-            y = CenterConstraint()
-            width = 50.percent()
-            height = 100.percent()
-        } childOf row1
-
-        val row2 = UIContainer().constrain {
-            x = 0.pixels()
-            y = SiblingConstraint(5f)
-            width = 100.percent()
-            height = 13.pixels()
-        } childOf presetEditorPanel
-
-        presetRankCheckbox = UICheckbox("Rank", defaultState = hasFlag(CosmeticPartFlags.STYLE_RANK)) { checked ->
-            val preset = activePreset() ?: return@UICheckbox
-            if (!CosmeticPartFlags.has(preset.style.flags, CosmeticPartFlags.STYLE_RANK)) return@UICheckbox
-            draft = draft.copy(mode = CosmeticMode.PRESET, presetId = preset.id, flags = setFlag(CosmeticPartFlags.STYLE_RANK, checked))
-            syncUiFromDraft(updatePicker = false)
-        }.constrain {
-            x = 0.percent()
-            y = CenterConstraint()
-            width = 50.percent()
-            height = 100.percent()
-        } childOf row2
-
-        presetRankPlusCheckbox = UICheckbox("Rank +", defaultState = hasFlag(CosmeticPartFlags.STYLE_RANK_PLUS)) { checked ->
-            val preset = activePreset() ?: return@UICheckbox
-            if (!CosmeticPartFlags.has(preset.style.flags, CosmeticPartFlags.STYLE_RANK_PLUS)) return@UICheckbox
-            draft = draft.copy(mode = CosmeticMode.PRESET, presetId = preset.id, flags = setFlag(CosmeticPartFlags.STYLE_RANK_PLUS, checked))
-            syncUiFromDraft(updatePicker = false)
-        }.constrain {
-            x = 50.percent()
-            y = CenterConstraint()
-            width = 50.percent()
-            height = 100.percent()
-        } childOf row2
-
-        val row3 = UIContainer().constrain {
-            x = 0.pixels()
-            y = SiblingConstraint(5f)
-            width = 100.percent()
-            height = 13.pixels()
-        } childOf presetEditorPanel
-
-        presetEmblemCheckbox = UICheckbox("Emblem", defaultState = hasFlag(CosmeticPartFlags.STYLE_EMBLEM)) { checked ->
-            val preset = activePreset() ?: return@UICheckbox
-            if (!CosmeticPartFlags.has(preset.style.flags, CosmeticPartFlags.STYLE_EMBLEM)) return@UICheckbox
-            draft = draft.copy(mode = CosmeticMode.PRESET, presetId = preset.id, flags = setFlag(CosmeticPartFlags.STYLE_EMBLEM, checked))
-            syncUiFromDraft(updatePicker = false)
-        }.constrain {
-            x = 0.percent()
-            y = CenterConstraint()
-            width = 50.percent()
-            height = 100.percent()
-        } childOf row3
-
-        presetMentionsCheckbox = UICheckbox("Mentions", defaultState = hasFlag(CosmeticPartFlags.STYLE_MENTIONS)) { checked ->
-            val preset = activePreset() ?: return@UICheckbox
-            if (!CosmeticPartFlags.has(preset.style.flags, CosmeticPartFlags.STYLE_MENTIONS)) return@UICheckbox
-            draft = draft.copy(mode = CosmeticMode.PRESET, presetId = preset.id, flags = setFlag(CosmeticPartFlags.STYLE_MENTIONS, checked))
-            syncUiFromDraft(updatePicker = false)
-        }.constrain {
-            x = 50.percent()
-            y = CenterConstraint()
-            width = 50.percent()
-            height = 100.percent()
-        } childOf row3
-
-        presetBadgeSection = UIContainer().constrain {
-            x = 0.pixels()
-            y = SiblingConstraint(12f)
-            width = 100.percent()
-            height = 36.pixels()
-        } childOf presetEditorPanel
-
-        UIText("Emoji").constrain {
-            x = 0.pixels()
-            y = 0.pixels()
-            width = TextAspectConstraint()
-            height = (9f * 0.85f).pixels()
-            color = UIScheme.secondaryTextColor.toConstraint()
-        } childOf presetBadgeSection
-
-        val presetEmojisRow = UIContainer().constrain {
-            x = 0.pixels()
-            y = SiblingConstraint(5f)
-            width = 100.percent()
-            height = 18.pixels()
-        } childOf presetBadgeSection
-
-        presetPrefixEmojiContent = createEmojiSlot(
-            parent = presetEmojisRow,
-            label = "Before:",
-            alignRight = false,
-            onClear = {
-                val preset = activePreset() ?: return@createEmojiSlot
-                if (preset.resolveBadge(draft.prefixEmojiId, draft.presetPrefixBadge) == null) return@createEmojiSlot
-                draft = draft.copy(mode = CosmeticMode.PRESET, presetId = preset.id, prefixEmojiId = null, presetPrefixBadge = false)
-                syncUiFromDraft(updatePicker = false)
-            }
-        ) {
-            val preset = activePreset() ?: return@createEmojiSlot
-            val currentId = preset.resolveBadge(draft.prefixEmojiId, draft.presetPrefixBadge)
-            emojiPickerOverlay.open("Before Name Emoji", currentId, presetEmojiCatalog(preset)) { selectedId ->
-                draft = draft.copy(
-                    mode = CosmeticMode.PRESET,
-                    presetId = preset.id,
-                    prefixEmojiId = selectedId,
-                    presetPrefixBadge = selectedId != null
-                )
-                syncUiFromDraft(updatePicker = false)
-            }
-        }
-
-        presetSuffixEmojiContent = createEmojiSlot(
-            parent = presetEmojisRow,
-            label = "After:",
-            alignRight = true,
-            onClear = {
-                val preset = activePreset() ?: return@createEmojiSlot
-                if (preset.resolveBadge(draft.suffixEmojiId, draft.presetSuffixBadge) == null) return@createEmojiSlot
-                draft = draft.copy(mode = CosmeticMode.PRESET, presetId = preset.id, suffixEmojiId = null, presetSuffixBadge = false)
-                syncUiFromDraft(updatePicker = false)
-            }
-        ) {
-            val preset = activePreset() ?: return@createEmojiSlot
-            val currentId = preset.resolveBadge(draft.suffixEmojiId, draft.presetSuffixBadge)
-            emojiPickerOverlay.open("After Name Emoji", currentId, presetEmojiCatalog(preset)) { selectedId ->
-                draft = draft.copy(
-                    mode = CosmeticMode.PRESET,
-                    presetId = preset.id,
-                    suffixEmojiId = selectedId,
-                    presetSuffixBadge = selectedId != null
-                )
-                syncUiFromDraft(updatePicker = false)
-            }
-        }
-    }
-
-    private fun createEmojiSlot(
-        parent: UIComponent,
-        label: String,
-        alignRight: Boolean,
-        onClear: () -> Unit,
-        onOpen: () -> Unit
-    ): UIContainer {
-        val card = UIRoundedRectangle(3f).constrain {
-            x = if (alignRight) 0.pixels(alignOpposite = true) else 0.pixels()
-            y = 0.pixels()
-            width = 50.percent() - 3.pixels()
-            height = 100.percent()
-            color = UIScheme.cosmeticsCardBg.toConstraint()
-        }.apply {
-            onMouseEnter {
-                setColor(UIScheme.cosmeticsCardHoverBg.toConstraint())
-            }
-            onMouseLeave {
-                setColor(UIScheme.cosmeticsCardBg.toConstraint())
-            }
-            onMouseClick { event ->
-                event.stopPropagation()
-                if (event.mouseButton == 1) {
-                    onClear()
-                } else {
-                    onOpen()
-                }
-            }
-        } childOf parent effect ScissorEffect()
-
-        UIText(label).constrain {
-            x = 5.pixels()
-            y = CenterConstraint()
-            width = TextAspectConstraint()
-            height = (9f * 0.78f).pixels()
-            color = UIScheme.secondaryTextColor.toConstraint()
-        } childOf card
-
-        return UIContainer().constrain {
-            x = SiblingConstraint(4f)
-            y = CenterConstraint()
-            width = max(10.pixels(), FillConstraint() - 4.pixels())
-            height = 100.percent()
-        } childOf card
-    }
-
-    private fun refreshEmojiSlot(container: UIContainer, emojiId: String?) {
-        container.clearChildren()
-        val emoji = CosmeticEmojis.findById(emojiId)
-        if (emoji == null) {
-            UIText("None").constrain {
-                x = 0.pixels()
-                y = CenterConstraint()
-                width = TextAspectConstraint()
-                height = (9f * 0.78f).pixels()
-                color = UIScheme.cosmeticsIconDisabledText.toConstraint()
-            } childOf container
-            return
-        }
-
-        if (emoji.font != null) {
-            UIEmoji(emoji, 1.0f).constrain {
-                x = 0.pixels()
-                y = CenterConstraint()
-                color = Color.WHITE.toConstraint()
-            } childOf container
-        } else {
-            UIText(emoji.text).constrain {
-                x = 0.pixels()
-                y = CenterConstraint()
-                width = TextAspectConstraint()
-                height = (9f * 0.85f).pixels()
-                color = Color.WHITE.toConstraint()
-            } childOf container
-        }
-
-        UIText(emoji.displayName).constrain {
-            x = SiblingConstraint(4f)
-            y = CenterConstraint()
-            width = TextAspectConstraint()
-            height = (9f * 0.78f).pixels()
-            color = UIScheme.primaryTextColor.toConstraint()
-        } childOf container
+        } childOf editorContentLayer
+        emojiPickerOverlay = UIEmojiPickerOverlay() childOf editorBg
+        emojiPickerOverlay.setHidden(true)
     }
 
     private fun createFooter(parent: UIComponent) {
@@ -1114,8 +792,8 @@ object CosmeticsWindow : BaseWindow() {
             emojiPickerOverlay.close()
             clearStatus()
             activeTab = SidebarTab.Custom
-            activeColorTarget = ColorTarget.NAME
-            selectedColorIndex = 0
+            activeColorTarget = CosmeticColorTarget.NAME
+            colorPicker.resetSelection()
             draft = defaultDraftForCurrentPlayer()
             syncUiFromDraft(rebuildColorStops = true)
         }.colors {
@@ -1191,133 +869,17 @@ object CosmeticsWindow : BaseWindow() {
         }
     }
 
-    private fun createPartCard(
-        parent: UIComponent,
-        target: ColorTarget,
-        alignRight: Boolean
-    ): PartCardUi {
-        val frame = UIRoundedRectangle(3f).constrain {
-            x = if (alignRight) 0.pixels(alignOpposite = true) else 0.pixels()
-            y = 0.pixels()
-            width = 50.percent() - 2.pixels()
-            height = 100.percent()
-            color = UIScheme.cosmeticsSlotBorderIdle.toConstraint()
-        }.apply {
-            onMouseClick { event ->
-                event.stopPropagation()
-                if (!canEditCustom()) return@onMouseClick
-                if (activeColorTarget != target) {
-                    activeColorTarget = target
-                    selectedColorIndex = 0
-                    syncUiFromDraft(updatePicker = true, rebuildColorStops = true)
-                }
-            }
-        } childOf parent
-
-        val bg = UIRoundedRectangle(2f).constrain {
-            x = CenterConstraint()
-            y = CenterConstraint()
-            width = 100.percent() - 2.pixels()
-            height = 100.percent() - 2.pixels()
-            color = UIScheme.cosmeticsCardBg.toConstraint()
-        } childOf frame
-
-        val isName = target == ColorTarget.NAME
-        val checkbox = if (isName) {
-            UIText("Name").constrain {
-                x = 6.pixels()
-                y = CenterConstraint()
-                width = TextAspectConstraint()
-                height = (9f * 0.8f).pixels()
-                color = UIScheme.primaryTextColor.toConstraint()
-            } childOf bg
-            null
-        } else {
-            val cb = UICheckbox("", defaultState = isPartEnabled(target)) { checked ->
-                if (!canEditCustom()) return@UICheckbox
-                draft = draft.copy(
-                    mode = CosmeticMode.CUSTOM,
-                    presetId = null,
-                    flags = setFlag(target.enabledBit, checked)
-                )
-                syncUiFromDraft(updatePicker = true, rebuildColorStops = true)
-            }.apply {
-                onMouseClick { event ->
-                    event.stopPropagation()
-                }
-            }.constrain {
-                x = 3.pixels()
-                y = CenterConstraint()
-                width = 12.pixels()
-                height = 12.pixels()
-            } childOf bg
-
-            UIText(target.label).constrain {
-                x = 17.pixels()
-                y = CenterConstraint()
-                width = TextAspectConstraint()
-                height = (9f * 0.78f).pixels()
-                color = UIScheme.primaryTextColor.toConstraint()
-            } childOf bg
-            cb
-        }
-
-        val modeBtn = UIRoundedRectangle(2f).constrain {
-            x = 3.pixels(alignOpposite = true)
-            y = CenterConstraint()
-            width = 42.pixels()
-            height = 12.pixels()
-            color = UIScheme.cosmeticsPreviewBg.toConstraint()
-        }.apply {
-            onMouseClick { event ->
-                event.stopPropagation()
-                if (!canEditCustom()) return@onMouseClick
-                if (!isName && event.mouseButton == 1 && isPartEnabled(target) && getPartStyle(target) != null) {
-                    setPartStyle(target, null)
-                    if (activeColorTarget == target) {
-                        selectedColorIndex = 0
-                    }
-                    syncUiFromDraft(updatePicker = true, rebuildColorStops = true)
-                    return@onMouseClick
-                }
-                if (activeColorTarget != target) {
-                    activeColorTarget = target
-                    selectedColorIndex = 0
-                    syncUiFromDraft(updatePicker = true, rebuildColorStops = true)
-                }
-            }
-        } childOf bg
-
-        val modeSwatch = UIRoundedRectangle(1.5f).constrain {
-            x = 3.pixels()
-            y = CenterConstraint()
-            width = 7.pixels()
-            height = 7.pixels()
-            color = Color(NameStyle.DEFAULT_PRIMARY_RGB).toConstraint()
-        } childOf modeBtn
-
-        val modeLabel = UIText(if (isName) "Edit" else "Orig").constrain {
-            x = CenterConstraint()
-            y = CenterConstraint()
-            width = TextAspectConstraint()
-            height = (9f * 0.65f).pixels()
-            color = UIScheme.secondaryTextColor.toConstraint()
-        } childOf modeBtn
-
-        return PartCardUi(target, frame, bg, checkbox, modeBtn, modeSwatch, modeLabel)
-    }
-
     private fun hasFlag(bit: Int): Boolean = CosmeticPartFlags.has(draft.flags, bit)
 
     private fun setFlag(bit: Int, enabled: Boolean): Int = CosmeticPartFlags.with(draft.flags, bit, enabled)
 
-    private fun isPartEnabled(target: ColorTarget): Boolean =
-        target == ColorTarget.NAME || hasFlag(target.enabledBit)
+    private fun isPartEnabled(target: CosmeticColorTarget): Boolean =
+        target == CosmeticColorTarget.NAME || hasFlag(target.enabledBit)
 
     private fun canEditActiveTarget(): Boolean =
         canEditCustom() && isPartEnabled(activeColorTarget)
 
-    private fun getPartStyle(target: ColorTarget): CosmeticPartStyle? =
+    private fun getPartStyle(target: CosmeticColorTarget): CosmeticPartStyle? =
         target.key?.let { draft.parts?.get(it) }
 
     private fun nameStyleSnapshot(): CosmeticPartStyle = CosmeticPartStyle(
@@ -1328,13 +890,13 @@ object CosmeticsWindow : BaseWindow() {
     )
 
     private fun activeEffectiveStyle(): CosmeticPartStyle =
-        if (activeColorTarget == ColorTarget.NAME) {
+        if (activeColorTarget == CosmeticColorTarget.NAME) {
             nameStyleSnapshot()
         } else {
             getPartStyle(activeColorTarget) ?: nameStyleSnapshot()
         }
 
-    private fun setPartStyle(target: ColorTarget, style: CosmeticPartStyle?) {
+    private fun setPartStyle(target: CosmeticColorTarget, style: CosmeticPartStyle?) {
         val key = target.key ?: return
         val updatedParts = draft.parts?.toMutableMap() ?: LinkedHashMap()
         if (style == null) {
@@ -1352,7 +914,7 @@ object CosmeticsWindow : BaseWindow() {
     private fun mutateActiveStyle(transform: (CosmeticPartStyle) -> CosmeticPartStyle) {
         if (!canEditActiveTarget()) return
         val target = activeColorTarget
-        if (target == ColorTarget.NAME) {
+        if (target == CosmeticColorTarget.NAME) {
             val next = transform(nameStyleSnapshot())
             draft = draft.copy(
                 mode = CosmeticMode.CUSTOM,
@@ -1368,75 +930,12 @@ object CosmeticsWindow : BaseWindow() {
         }
     }
 
-    private fun syncPartCards(isCustomTab: Boolean) {
-        val primaryRgb = draft.colors.firstOrNull() ?: resolveCurrentNameRgb()
-        for ([target, card] in partCards) {
-            val isSelected = activeColorTarget == target
-            card.frame.setColor(
-                when {
-                    !isCustomTab -> UIScheme.cosmeticsSlotBorderDisabled
-                    isSelected -> UIScheme.pfWindowSeparator
-                    else -> UIScheme.cosmeticsSlotBorderIdle
-                }.toConstraint()
-            )
-            card.bg.setColor(
-                (if (isSelected && isCustomTab) UIScheme.cosmeticsActiveBg else UIScheme.cosmeticsCardBg).toConstraint()
-            )
-
-            if (target == ColorTarget.NAME) {
-                val showSwatch = draft.effect.usesColors
-                card.modeSwatch.setHidden(!showSwatch)
-                if (showSwatch) {
-                    card.modeSwatch.setColor(Color(primaryRgb and NameStyle.RGB_MASK).toConstraint())
-                    card.modeLabel.setText(NameStyle.formatHex(primaryRgb))
-                    card.modeLabel.constrain { x = SiblingConstraint(2f) }
-                } else {
-                    card.modeLabel.setText("RGB")
-                    card.modeLabel.constrain { x = CenterConstraint() }
-                }
-                card.modeLabel.setColor((if (isCustomTab) UIScheme.primaryTextColor else UIScheme.disabledTextColor).toConstraint())
-                continue
-            }
-
-            val enabled = isPartEnabled(target)
-            val partStyle = if (enabled) getPartStyle(target) else null
-            card.checkbox?.isEnabled = isCustomTab
-            card.checkbox?.state = enabled
-
-            if (partStyle != null) {
-                val showSwatch = partStyle.effect.usesColors
-                card.modeSwatch.setHidden(!showSwatch)
-                if (showSwatch) {
-                    val rgb = partStyle.colors.firstOrNull() ?: primaryRgb
-                    card.modeSwatch.setColor(Color(rgb and NameStyle.RGB_MASK).toConstraint())
-                    card.modeLabel.setText(NameStyle.formatHex(rgb))
-                    card.modeLabel.constrain { x = SiblingConstraint(2f) }
-                } else {
-                    card.modeLabel.setText("RGB")
-                    card.modeLabel.constrain { x = CenterConstraint() }
-                }
-                card.modeLabel.setColor((if (isCustomTab) UIScheme.primaryTextColor else UIScheme.disabledTextColor).toConstraint())
-            } else {
-                card.modeSwatch.setHidden(true)
-                card.modeLabel.setText(if (enabled) "Sync" else "Orig")
-                card.modeLabel.constrain { x = CenterConstraint() }
-                card.modeLabel.setColor(
-                    (when {
-                        !isCustomTab -> UIScheme.disabledTextColor
-                        enabled -> UIScheme.primaryTextColor
-                        else -> UIScheme.secondaryTextColor
-                    }).toConstraint()
-                )
-            }
-        }
-    }
-
     private fun selectSidebarTab(tab: SidebarTab) {
         emojiPickerOverlay.close()
         clearStatus()
         activeTab = tab
-        activeColorTarget = ColorTarget.NAME
-        selectedColorIndex = 0
+        activeColorTarget = CosmeticColorTarget.NAME
+        colorPicker.resetSelection()
         draft = when (tab) {
             is SidebarTab.Preset -> draft.copy(mode = CosmeticMode.PRESET, presetId = tab.id)
             SidebarTab.Custom -> draft.copy(mode = CosmeticMode.CUSTOM, presetId = null)
@@ -1453,102 +952,7 @@ object CosmeticsWindow : BaseWindow() {
             current.colors.ifEmpty { listOf(NameStyle.DEFAULT_PRIMARY_RGB) }
         }
         mutateActiveStyle { it.copy(effect = effect, colors = nextColors) }
-        selectedColorIndex = if (!effect.usesMultipleColors) {
-            0
-        } else {
-            selectedColorIndex.coerceIn(0, nextColors.lastIndex)
-        }
         syncUiFromDraft(rebuildColorStops = true)
-    }
-
-    private fun addColorStop() {
-        if (!canEditActiveTarget()) return
-        val current = activeEffectiveStyle()
-        if (!current.effect.usesMultipleColors || current.colors.size >= NameStyle.MAX_COLORS) return
-        val updated = current.colors + 0xFFFFFF
-        mutateActiveStyle { it.copy(colors = updated) }
-        selectedColorIndex = updated.lastIndex
-        syncUiFromDraft(rebuildColorStops = true)
-    }
-
-    private fun removeSelectedColorStop() {
-        if (!canEditActiveTarget()) return
-        val current = activeEffectiveStyle()
-        if (!current.effect.usesMultipleColors || current.colors.size <= NameStyle.MIN_MULTI_COLORS) return
-        val updated = current.colors.toMutableList()
-        val idx = selectedColorIndex.coerceIn(0, updated.lastIndex)
-        updated.removeAt(idx)
-        mutateActiveStyle { it.copy(colors = updated) }
-        selectedColorIndex = idx.coerceAtMost(updated.lastIndex)
-        syncUiFromDraft(rebuildColorStops = true)
-    }
-
-    private fun rebuildColorStopChips() {
-        colorStopsContainer.clearChildren()
-        colorStopChips.clear()
-        val editable = canEditActiveTarget()
-        val currentStyle = activeEffectiveStyle()
-        val effect = currentStyle.effect
-        val colors = currentStyle.colors
-        val multi = effect.usesMultipleColors
-        val visibleCount = if (multi) colors.size.coerceAtLeast(1) else 1
-        val activeIndex = if (editable) selectedColorIndex.coerceIn(0, visibleCount - 1) else 0
-        val gap = 3f
-
-        val colorsEnabled = editable && effect.usesColors
-        for (i in 0 until visibleCount) {
-            val rgb = colors.getOrElse(i) { NameStyle.DEFAULT_PRIMARY_RGB }
-            val isSelected = i == activeIndex
-
-            val frame = UIRoundedRectangle(3f).constrain {
-                x = if (i == 0) 0.pixels() else SiblingConstraint(gap)
-                y = 0.pixels()
-                width = (100f / visibleCount).percent() - ((gap * (visibleCount - 1)) / visibleCount).pixels()
-                height = 100.percent()
-                color = (when {
-                    !colorsEnabled -> UIScheme.cosmeticsSlotBorderDisabled
-                    isSelected -> UIScheme.pfWindowSeparator
-                    else -> UIScheme.cosmeticsSlotBorderIdle
-                }).toConstraint()
-            }.apply {
-                onMouseClick { event ->
-                    event.stopPropagation()
-                    if (canEditActiveTarget() && activeEffectiveStyle().effect.usesColors) {
-                        selectedColorIndex = i
-                        syncUiFromDraft(updatePicker = true, rebuildColorStops = true)
-                    }
-                }
-            } childOf colorStopsContainer
-
-            val inner = UIRoundedRectangle(2f).constrain {
-                x = CenterConstraint()
-                y = CenterConstraint()
-                width = 100.percent() - 2.pixels()
-                height = 100.percent() - 2.pixels()
-                color = (if (colorsEnabled) UIScheme.cosmeticsCardBg else UIScheme.cosmeticsIconDisabledBg).toConstraint()
-            } childOf frame
-
-            val swatch = UIRoundedRectangle(2f).constrain {
-                x = if (visibleCount <= 3) 4.pixels() else CenterConstraint()
-                y = CenterConstraint()
-                width = if (visibleCount <= 3) 10.pixels() else 100.percent() - 4.pixels()
-                height = 10.pixels()
-                color = (if (colorsEnabled) Color(rgb) else UIScheme.disabledColor).toConstraint()
-            } childOf inner
-
-            val hexLabel = if (visibleCount <= 3) {
-                UIText(NameStyle.formatHex(rgb)).constrain {
-                    x = SiblingConstraint(4f)
-                    y = CenterConstraint()
-                    width = TextAspectConstraint()
-                    height = (9f * 0.72f).pixels()
-                    color = (if (colorsEnabled) UIScheme.primaryTextColor else UIScheme.disabledTextColor).toConstraint()
-                } childOf inner
-            } else {
-                null
-            }
-            colorStopChips.add(ColorStopChip(swatch, hexLabel))
-        }
     }
 
     private fun syncUiFromDraft(updatePicker: Boolean = true, rebuildColorStops: Boolean = false) {
@@ -1581,10 +985,8 @@ object CosmeticsWindow : BaseWindow() {
         }
 
         val selectedPreset = activePreset()
-        val presetAllowed = selectedPreset?.style?.flags?.and(CosmeticPartFlags.PRESET_ALLOWED_MASK) ?: 0
         val isPresetTab = activeTab is SidebarTab.Preset
 
-        val editingName = activeColorTarget == ColorTarget.NAME
         val activeTargetEnabled = isPartEnabled(activeColorTarget)
         val canEditTarget = isCustomTab && activeTargetEnabled
         val shownStyle = activeEffectiveStyle()
@@ -1594,22 +996,6 @@ object CosmeticsWindow : BaseWindow() {
         customEditorScroll.setHidden(isPresetTab)
         customEditorScrollbar.setHidden(isPresetTab)
         presetEditorPanel.setHidden(!isPresetTab)
-        partControlBar.setHidden(editingName)
-        partControlBar.constrain {
-            y = SiblingConstraint(if (editingName) 0f else 4f)
-            height = (if (editingName) 0f else 14f).pixels()
-        }
-        if (!editingName) {
-            val labelText = if (activeTargetEnabled) {
-                "Editing: ${activeColorTarget.label}"
-            } else {
-                "${activeColorTarget.label} (Off)"
-            }
-            partControlLabel.setText(labelText)
-            partControlLabel.setColor((if (canEditTarget) UIScheme.primaryTextColor else UIScheme.disabledTextColor).toConstraint())
-            partSyncCheckbox.isEnabled = canEditTarget
-            partSyncCheckbox.state = getPartStyle(activeColorTarget) == null
-        }
 
         for ([effect, btn] in effectButtons) {
             val isSelected = isCustomTab && activeTargetEnabled && shownEffect == effect
@@ -1631,21 +1017,8 @@ object CosmeticsWindow : BaseWindow() {
         italicCheckbox.state = activeTargetEnabled && hasFlag(activeColorTarget.italicBit)
         mentionsCheckbox.state = hasFlag(CosmeticPartFlags.STYLE_MENTIONS)
 
-        syncPartCards(isCustomTab)
-
-        val presetCheckboxes = listOf(
-            presetLevelCheckbox to CosmeticPartFlags.STYLE_LEVEL,
-            presetLevelBracketsCheckbox to CosmeticPartFlags.STYLE_LEVEL_BRACKETS,
-            presetRankCheckbox to CosmeticPartFlags.STYLE_RANK,
-            presetRankPlusCheckbox to CosmeticPartFlags.STYLE_RANK_PLUS,
-            presetEmblemCheckbox to CosmeticPartFlags.STYLE_EMBLEM,
-            presetMentionsCheckbox to CosmeticPartFlags.STYLE_MENTIONS
-        )
-        for ([checkbox, bit] in presetCheckboxes) {
-            val allowed = CosmeticPartFlags.has(presetAllowed, bit)
-            checkbox.isEnabled = allowed
-            checkbox.state = allowed && hasFlag(bit)
-        }
+        partSelector.sync(draft, activeColorTarget, isCustomTab, defaultRgb)
+        presetEditorPanel.sync(selectedPreset, draft)
 
         speedSlider.setValue(shownStyle.effectiveSpeedPercent, notify = false)
         speedSlider.isEnabled = canEditTarget && shownEffect.isAnimated
@@ -1653,45 +1026,16 @@ object CosmeticsWindow : BaseWindow() {
         spreadSlider.setValue(shownStyle.effectiveSpreadPercent, notify = false)
         spreadSlider.isEnabled = canEditTarget && (shownEffect == CosmeticEffect.WAVE || shownEffect == CosmeticEffect.RAINBOW)
 
-        if (draft.prefixEmojiId != renderedPrefixEmojiId) {
-            renderedPrefixEmojiId = draft.prefixEmojiId
-            refreshEmojiSlot(prefixEmojiContent, draft.prefixEmojiId)
-        }
-        if (draft.suffixEmojiId != renderedSuffixEmojiId) {
-            renderedSuffixEmojiId = draft.suffixEmojiId
-            refreshEmojiSlot(suffixEmojiContent, draft.suffixEmojiId)
-        }
+        prefixEmojiSlot.setEmoji(draft.prefixEmojiId)
+        suffixEmojiSlot.setEmoji(draft.suffixEmojiId)
 
-        val presetBadges = selectedPreset?.effectiveBadgeEmojiIds.orEmpty()
-        presetBadgeSection.setHidden(presetBadges.isEmpty())
-        val shownPresetPrefix = selectedPreset?.resolveBadge(draft.prefixEmojiId, draft.presetPrefixBadge)
-        if (shownPresetPrefix != renderedPresetPrefixEmojiId) {
-            renderedPresetPrefixEmojiId = shownPresetPrefix
-            refreshEmojiSlot(presetPrefixEmojiContent, shownPresetPrefix)
-        }
-        val shownPresetSuffix = selectedPreset?.resolveBadge(draft.suffixEmojiId, draft.presetSuffixBadge)
-        if (shownPresetSuffix != renderedPresetSuffixEmojiId) {
-            renderedPresetSuffixEmojiId = shownPresetSuffix
-            refreshEmojiSlot(presetSuffixEmojiContent, shownPresetSuffix)
-        }
-
-        val multi = shownEffect.usesMultipleColors
-        addColorButton.setHidden(!multi)
-        removeColorButton.setHidden(!multi)
-        addColorButton.disabled = !canEditTarget || !multi || shownColors.size >= NameStyle.MAX_COLORS
-        removeColorButton.disabled = !canEditTarget || !multi || shownColors.size <= NameStyle.MIN_MULTI_COLORS
-        colorStopsContainer.constrain {
-            width = if (multi) max(20.pixels(), 100.percent() - 40.pixels()) else 100.percent()
-        }
-        if (rebuildColorStops) {
-            rebuildColorStopChips()
-        }
-        colorPicker.isEnabled = canEditTarget && shownEffect.usesColors
-        if (updatePicker) {
-            val idx = selectedColorIndex.coerceIn(0, (shownColors.size - 1).coerceAtLeast(0))
-            val slotRgb = shownColors.getOrElse(idx) { defaultRgb }
-            colorPicker.setColorRgb(slotRgb, notify = false)
-        }
+        colorPicker.setState(
+            colors = shownColors.ifEmpty { listOf(defaultRgb) },
+            multiColor = shownEffect.usesMultipleColors,
+            enabled = canEditTarget && shownEffect.usesColors,
+            updatePicker = updatePicker,
+            rebuildStops = rebuildColorStops
+        )
 
         resetButton.disabled = isSaving || effectiveDraft == null
         val lockMessage = applyLockReason(effectiveDraft)
@@ -1714,8 +1058,8 @@ object CosmeticsWindow : BaseWindow() {
 
     private fun cleanFlagsForCustom(flags: Int): Int {
         var clean = flags and CosmeticPartFlags.ALL_VALID_MASK
-        for (target in ColorTarget.entries) {
-            if (target == ColorTarget.NAME) continue
+        for (target in CosmeticColorTarget.entries) {
+            if (target == CosmeticColorTarget.NAME) continue
             if (!CosmeticPartFlags.has(clean, target.enabledBit)) {
                 clean = clean and target.boldBit.inv() and target.italicBit.inv()
             }
