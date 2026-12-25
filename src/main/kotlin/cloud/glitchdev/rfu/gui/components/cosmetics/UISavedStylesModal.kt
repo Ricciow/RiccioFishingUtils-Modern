@@ -5,6 +5,8 @@ import cloud.glitchdev.rfu.gui.UIScheme
 import cloud.glitchdev.rfu.gui.components.UIButton
 import cloud.glitchdev.rfu.gui.components.UIPopup
 import cloud.glitchdev.rfu.gui.components.colors
+import cloud.glitchdev.rfu.gui.components.elementa.FillConstraint
+import cloud.glitchdev.rfu.gui.components.elementa.TextWrappingConstraint
 import cloud.glitchdev.rfu.gui.components.elementa.VanillaForegroundEffect
 import cloud.glitchdev.rfu.model.cosmetics.NameStyle
 import cloud.glitchdev.rfu.model.cosmetics.PlayerCosmeticSelection
@@ -15,8 +17,11 @@ import gg.essential.elementa.components.UIBlock
 import gg.essential.elementa.components.UIContainer
 import gg.essential.elementa.components.UIRoundedRectangle
 import gg.essential.elementa.components.UIText
+import gg.essential.elementa.components.UIWrappedText
+import gg.essential.elementa.constraints.AspectConstraint
 import gg.essential.elementa.constraints.CenterConstraint
-import gg.essential.elementa.constraints.FillConstraint
+import gg.essential.elementa.constraints.ChildBasedSizeConstraint
+import gg.essential.elementa.constraints.ScaledTextConstraint
 import gg.essential.elementa.constraints.SiblingConstraint
 import gg.essential.elementa.constraints.TextAspectConstraint
 import gg.essential.elementa.dsl.childOf
@@ -28,6 +33,7 @@ import gg.essential.elementa.dsl.minus
 import gg.essential.elementa.dsl.percent
 import gg.essential.elementa.dsl.pixels
 import gg.essential.elementa.dsl.toConstraint
+import gg.essential.elementa.effects.ScissorEffect
 import java.awt.Color
 
 internal class UISavedStylesModal(
@@ -35,12 +41,20 @@ internal class UISavedStylesModal(
     private val previewStyle: (PlayerCosmeticSelection) -> NameStyle?,
     private val onLoad: (PlayerCosmeticSelection) -> Unit
 ) : UIBlock(Color(0, 0, 0, 127)) {
-    private val draftPreview: UINamePreview
-    private val styleList: ScrollComponent
-    private val popup: UIPopup
+    private val borderWidth = UIScheme.pfCardBorderWidth
     private val foreground = VanillaForegroundEffect()
 
+    private lateinit var draftPreview: UINamePreview
+    private lateinit var savedSectionLabel: UIText
+    private lateinit var emptyNotice: UIWrappedText
+    private lateinit var styleList: ScrollComponent
+    private lateinit var popup: UIPopup
+
     init {
+        create()
+    }
+
+    private fun create() {
         constrain {
             x = 0.pixels()
             y = 0.pixels()
@@ -52,83 +66,169 @@ internal class UISavedStylesModal(
         onMouseClick { it.stopPropagation() }
         onMouseScroll { it.stopPropagation() }
 
-        val panel = UIRoundedRectangle(5f).constrain {
+        val modalContainer = UIRoundedRectangle(5f).constrain {
             x = CenterConstraint()
             y = CenterConstraint()
-            width = min(90.percent(), 360.pixels())
-            height = min(85.percent(), 210.pixels())
-            color = UIScheme.pfWindowBackground.toConstraint()
+            width = min(90.percent(), 380.pixels())
+            height = min(85.percent(), 240.pixels())
+            color = UIScheme.pfCardBorder.toConstraint()
         } childOf this
+
+        val innerBg = UIRoundedRectangle(5f).constrain {
+            x = CenterConstraint()
+            y = CenterConstraint()
+            width = 100.percent() - (borderWidth * 2).pixels()
+            height = 100.percent() - (borderWidth * 2).pixels()
+            color = UIScheme.pfCardBg.toConstraint()
+        } childOf modalContainer effect ScissorEffect()
 
         val content = UIContainer().constrain {
             x = CenterConstraint()
             y = CenterConstraint()
-            width = 100.percent() - 14.pixels()
-            height = 100.percent() - 14.pixels()
-        } childOf panel
+            width = 100.percent() - 20.pixels()
+            height = 100.percent() - 20.pixels()
+        } childOf innerBg
 
+        createHeader(content)
+        createSaveSection(content)
+        createSeparator(content)
+        createListSection(content)
+
+        popup = UIPopup(5f, "", isBordered = true).colors {
+            primaryColor = UIScheme.pfCardBorder.toConstraint()
+            innerColor = UIScheme.pfCardBg.toConstraint()
+            buttonPrimaryColor = UIScheme.pfInputBg.toConstraint()
+            buttonHoverColor = UIScheme.pfCardBorderHovered.toConstraint()
+            buttonHoverTextColor = UIScheme.pfCardTitleHoverColor.toConstraint()
+        }.apply { isFloating = false } childOf this
+        popup.setHidden(true)
+    }
+
+    private fun createHeader(parent: UIContainer) {
         val header = UIContainer().constrain {
+            x = 0.pixels()
+            y = 0.pixels()
             width = 100.percent()
-            height = 18.pixels()
-        } childOf content
+            height = 20.pixels()
+        } childOf parent
 
         UIText("Saved Styles").constrain {
+            x = 0.pixels()
             y = CenterConstraint()
             width = TextAspectConstraint()
-            height = 10.pixels()
+            height = (9f * 1.25f).pixels()
             color = UIScheme.pfTitleText.toConstraint()
         } childOf header
 
-        actionButton("Close", ::close).constrain {
+        UIButton("X", radiusProps = 4f, onClick = ::close).constrain {
             x = 0.pixels(alignOpposite = true)
-            width = 42.pixels()
-            height = 100.percent()
+            y = CenterConstraint()
+            width = AspectConstraint(1f)
+            height = 16.pixels()
+        }.colors {
+            primaryColor = UIScheme.pfInputBg.toConstraint()
+            hoverColor = UIScheme.pfCardOverlayHoverColor.toConstraint()
+            textColor = UIScheme.primaryTextColor.toConstraint()
+            hoverTextColor = UIScheme.primaryTextColor.toConstraint()
         } childOf header
+    }
+
+    private fun createSaveSection(parent: UIContainer) {
+        val saveSection = UIContainer().constrain {
+            x = 0.pixels()
+            y = SiblingConstraint(8f)
+            width = 100.percent()
+            height = ChildBasedSizeConstraint()
+        } childOf parent
+
+        createLabel("CURRENT STYLE", saveSection, 0f)
 
         val saveRow = UIContainer().constrain {
-            y = SiblingConstraint(5f)
+            x = 0.pixels()
+            y = SiblingConstraint(4f)
             width = 100.percent()
             height = 24.pixels()
-        } childOf content
+        } childOf saveSection
 
         draftPreview = UINamePreview(showPlayerModel = false).constrain {
-            width = max(0.pixels(), 100.percent() - 71.pixels())
+            x = 0.pixels()
+            y = CenterConstraint()
+            width = max(0.pixels(), 100.percent() - 78.pixels())
             height = 100.percent()
         } childOf saveRow
 
-        actionButton("Save Style", ::saveStyle).constrain {
+        UIButton("Save Style", radiusProps = 4f, baseTextScale = 0.85f, onClick = ::saveStyle).constrain {
             x = 0.pixels(alignOpposite = true)
-            width = 66.pixels()
+            y = CenterConstraint()
+            width = 70.pixels()
             height = 100.percent()
+        }.colors {
+            primaryColor = UIScheme.pfInputBg.toConstraint()
+            hoverColor = UIScheme.pfCardBorderHovered.toConstraint()
+            textColor = UIScheme.primaryTextColor.toConstraint()
+            hoverTextColor = UIScheme.pfCardTitleHoverColor.toConstraint()
         } childOf saveRow
+    }
 
-        val listArea = UIContainer().constrain {
-            y = SiblingConstraint(7f)
+    private fun createSeparator(parent: UIContainer) {
+        UIRoundedRectangle(1f).constrain {
+            x = CenterConstraint()
+            y = SiblingConstraint(10f)
             width = 100.percent()
-            height = max(0.pixels(), FillConstraint())
-        } childOf content
+            height = 1.pixels()
+            color = UIScheme.pfWindowSeparator.toConstraint()
+        } childOf parent
+    }
+
+    private fun createListSection(parent: UIContainer) {
+        val listSection = UIContainer().constrain {
+            x = 0.pixels()
+            y = SiblingConstraint(8f)
+            width = 100.percent()
+            height = FillConstraint()
+        } childOf parent
+
+        savedSectionLabel = createLabel("SAVED STYLES", listSection, 0f)
+
+        val listContainer = UIContainer().constrain {
+            x = 0.pixels()
+            y = SiblingConstraint(5f)
+            width = 100.percent()
+            height = FillConstraint()
+        } childOf listSection
 
         styleList = ScrollComponent(verticalScrollEnabled = true).constrain {
-            width = 100.percent() - 5.pixels()
+            x = 0.pixels()
+            y = 0.pixels()
+            width = 100.percent() - 7.pixels()
             height = 100.percent()
-        } childOf listArea
+        } childOf listContainer
 
         val scrollbar = UIRoundedRectangle(1.5f).constrain {
             x = 0.pixels(alignOpposite = true)
             width = 3.pixels()
             height = 100.percent()
             color = UIScheme.pfScrollBar.toConstraint()
-        } childOf listArea
+        } childOf listContainer
         styleList.setVerticalScrollBarComponent(scrollbar, hideWhenUseless = true)
 
-        popup = UIPopup(5f, "", isBordered = true).colors {
-            primaryColor = UIScheme.pfCardBorder.toConstraint()
-            innerColor = UIScheme.pfCardBg.toConstraint()
-            buttonPrimaryColor = UIScheme.pfCardBorder.toConstraint()
-            buttonHoverColor = UIScheme.pfCardBorderHovered.toConstraint()
-        }.apply { isFloating = false } childOf this
-        popup.setHidden(true)
+        emptyNotice = UIWrappedText("No saved styles yet.\nSave your current style above!", centered = true).constrain {
+            x = CenterConstraint()
+            y = CenterConstraint()
+            width = 100.percent()
+            height = TextWrappingConstraint()
+            color = UIScheme.placeholderTextColor.toConstraint()
+        } childOf listContainer
     }
+
+    private fun createLabel(text: String, parent: UIContainer, topPadding: Float): UIText =
+        UIText(text).constrain {
+            x = 0.pixels()
+            y = SiblingConstraint(topPadding)
+            width = TextAspectConstraint()
+            height = ScaledTextConstraint(UIScheme.pfLabelScale)
+            color = UIScheme.pfCardUserColor.toConstraint()
+        } childOf parent
 
     fun open() {
         setHidden(false)
@@ -159,65 +259,61 @@ internal class UISavedStylesModal(
     private fun refreshList() {
         styleList.clearChildren()
         val styles = SavedCosmeticStyles.styles
-        if (styles.isEmpty()) {
-            UIText("No saved styles yet.").constrain {
-                x = 2.pixels()
-                y = 3.pixels()
-                width = TextAspectConstraint()
-                height = 8.pixels()
-                color = UIScheme.secondaryTextColor.toConstraint()
-            } childOf styleList
-        }
-        for ((id, selection) in styles.entries.toList().asReversed()) {
-            createStyleRow(id, selection)
+        savedSectionLabel.setText(if (styles.isEmpty()) "SAVED STYLES" else "SAVED STYLES (${styles.size})")
+        emptyNotice.setHidden(styles.isNotEmpty())
+        styles.entries.toList().asReversed().forEachIndexed { index, (id, selection) ->
+            createStyleRow(id, selection, isFirst = index == 0)
         }
     }
 
-    private fun createStyleRow(id: String, selection: PlayerCosmeticSelection) {
-        val row = UIRoundedRectangle(3f).constrain {
-            y = SiblingConstraint(3f)
+    private fun createStyleRow(id: String, selection: PlayerCosmeticSelection, isFirst: Boolean) {
+        val card = UIRoundedRectangle(4f).constrain {
+            x = 0.pixels()
+            y = if (isFirst) 0.pixels() else SiblingConstraint(6f)
             width = 100.percent()
-            height = 24.pixels()
-            color = UIScheme.cosmeticsCardBg.toConstraint()
+            height = 30.pixels()
+            color = UIScheme.pfCardBorder.toConstraint()
         } childOf styleList
 
         UINamePreview(showPlayerModel = false).apply {
             setStyle(previewStyle(selection))
         }.constrain {
-            x = 2.pixels()
+            x = 5.pixels()
             y = CenterConstraint()
-            width = max(0.pixels(), 100.percent() - 96.pixels())
-            height = 100.percent() - 4.pixels()
-        } childOf row
+            width = max(0.pixels(), 100.percent() - 110.pixels())
+            height = 22.pixels()
+        } childOf card
 
-        actionButton("Load") {
+        UIButton("Load", radiusProps = 4f, baseTextScale = 0.85f) {
             close()
             onLoad(selection)
         }.constrain {
-            x = 49.pixels(alignOpposite = true)
+            x = 54.pixels(alignOpposite = true)
             y = CenterConstraint()
-            width = 42.pixels()
-            height = 16.pixels()
-        } childOf row
+            width = 43.pixels()
+            height = 18.pixels()
+        }.colors {
+            primaryColor = UIScheme.pfInputBg.toConstraint()
+            hoverColor = UIScheme.pfCardBorderHovered.toConstraint()
+            textColor = UIScheme.primaryTextColor.toConstraint()
+            hoverTextColor = UIScheme.pfCardTitleHoverColor.toConstraint()
+        } childOf card
 
-        actionButton("Delete") {
+        UIButton("Delete", radiusProps = 4f, baseTextScale = 0.85f) {
             popup.showWarning("Delete this saved style?", confirmText = "Delete") {
                 SavedCosmeticStyles.delete(id)
                 refreshList()
             }
         }.constrain {
-            x = 3.pixels(alignOpposite = true)
+            x = 5.pixels(alignOpposite = true)
             y = CenterConstraint()
-            width = 42.pixels()
-            height = 16.pixels()
-        } childOf row
+            width = 43.pixels()
+            height = 18.pixels()
+        }.colors {
+            primaryColor = UIScheme.pfInputBg.toConstraint()
+            hoverColor = UIScheme.pfCardPresetsDeleteHoverColor.toConstraint()
+            textColor = UIScheme.primaryTextColor.toConstraint()
+            hoverTextColor = UIScheme.pfCardPresetsDeleteTextHoverColor.toConstraint()
+        } childOf card
     }
-
-    private fun actionButton(text: String, onClick: () -> Unit) =
-        UIButton(text, radiusProps = 3f, baseTextScale = 0.85f, onClick = onClick).colors {
-            primaryColor = UIScheme.cosmeticsEmojiButtonBg.toConstraint()
-            hoverColor = UIScheme.cosmeticsEmojiButtonHoverBg.toConstraint()
-            disabledColor = UIScheme.cosmeticsApplyDisabledColor.toConstraint()
-            secondaryTextColor = UIScheme.disabledTextColor.toConstraint()
-        }
 }
