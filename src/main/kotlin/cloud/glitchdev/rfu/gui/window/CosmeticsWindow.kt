@@ -76,8 +76,6 @@ object CosmeticsWindow : BaseWindow() {
     private var draft: PlayerCosmeticSelection = CosmeticsManager.localSelection ?: PlayerCosmeticSelection()
     private var hasSyncedDefaultColor: Boolean = CosmeticsManager.localSelection != null
     private var hasSyncedFromServer: Boolean = CosmeticsManager.hasSyncedPersonalState
-    var isOpen: Boolean = false
-        private set
     private var isSaving: Boolean = false
     private var statusMessage: String? = null
     private var statusIsError: Boolean = false
@@ -128,7 +126,6 @@ object CosmeticsWindow : BaseWindow() {
     }
 
     override fun onOpenWindow() {
-        isOpen = true
         CosmeticsWebSocket.requestPersonalState()
         emojiPickerOverlay.close()
         savedStylesModal.close()
@@ -144,7 +141,6 @@ object CosmeticsWindow : BaseWindow() {
     }
 
     override fun onWindowClose() {
-        isOpen = false
         if (::colorPicker.isInitialized) {
             colorPicker.cancelDrag()
         }
