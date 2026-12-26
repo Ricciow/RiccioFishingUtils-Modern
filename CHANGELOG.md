@@ -1,6 +1,7 @@
 # v1.22.2 - Minor
 
 ### Features
+- Added a configurable Low Mana Alert when fishing without a flare/flux (Off by default). 
 - Added a way to save custom styles.
 - Added a character counter inside the party description field.
 - /rfupets now displays the pets.

@@ -107,6 +107,18 @@
       }
     ]
   },
+  "low_mana": {
+    "category": "player",
+    "subtitle": "Low Mana",
+    "sounds": [
+      {
+        "name": "block.note_block.pling",
+        "type": "event",
+        "pitch": 0.5,
+        "volume": 1.0
+      }
+    ]
+  },
   "rod_timer": {
     "category": "player",
     "subtitle": "Rod Timer",

@@ -220,7 +220,7 @@ object OtherSettings : Category("Other") {
 
     init {
         dualSeparator {
-            title = "Party & Alerts"
+            title = "Alerts"
         }
     }
 
@@ -233,6 +233,12 @@ object OtherSettings : Category("Other") {
         name = Literal("Full Inventory Alert")
         description = Literal("Toggle and edit the title, subtitle, duration, and preview.")
         searchTerms = listOf("full inventory", "fullinventory", "title", "subtitle", "duration", "sound", "volume")
+    }
+
+    val lowMana by obj(LowManaTitleSettings()) {
+        name = Literal("Low Mana Alert")
+        description = Literal("Alerts when your mana goes below a configured percentage. Toggle and edit the title, subtitle, duration, and preview.")
+        searchTerms = listOf("low mana", "lowmana", "mana", "flare", "flux", "threshold", "fishing", "title", "subtitle", "duration", "sound", "volume")
     }
 
     init {
@@ -441,6 +447,43 @@ object OtherSettings : Category("Other") {
             description = Literal("The minimum level for the alert to trigger.")
             range = 1..200
             slider = true
+            condition = { enabled }
+        }
+    }
+
+    class LowManaTitleSettings : SoundTitleSettings(
+        title = "&b&lLOW MANA!",
+        subtitle = "&6&lUse your flare!",
+        duration = 20,
+        enabledByDefault = false,
+        placeholders = "{percent}, {current}, {max}",
+        previews = mapOf("Preview" to listOf("percent" to "15", "current" to "375", "max" to "2,500")),
+        soundId = "rfu:low_mana"
+    ) {
+        init {
+            separator {
+                title = "Trigger Options"
+                condition = { enabled }
+            }
+        }
+
+        var threshold by int(50) {
+            name = Literal("Mana Threshold (%)")
+            description = Literal("Trigger the alert when your mana goes below this percentage.")
+            range = 1..99
+            slider = true
+            condition = { enabled }
+        }
+
+        var onlyWithoutFlareOrFlux by boolean(true) {
+            name = Literal("Only Without Flare/Flux")
+            description = Literal("Only trigger the alert when you are not in range of an active Flare or Flux.")
+            condition = { enabled }
+        }
+
+        var onlyWhenFishing by boolean(true) {
+            name = Literal("Only When Fishing")
+            description = Literal("Only trigger the alert while fishing.")
             condition = { enabled }
         }
     }

@@ -1,5 +1,6 @@
 package cloud.glitchdev.rfu.data.mob.strategies
 
+import cloud.glitchdev.rfu.RiccioFishingUtils.mc
 import cloud.glitchdev.rfu.constants.text.TextColor
 import cloud.glitchdev.rfu.data.mob.DeployableManager.Deployable
 import cloud.glitchdev.rfu.data.mob.DeployableType
@@ -19,9 +20,7 @@ class FluxStrategy : DeployableStrategy {
         val labelColor: TextColor,
     )
 
-    private var largestFluxSeconds: Int? = null
-    private var fluxEntity: ArmorStand? = null
-    private var activeFluxInfo: FluxInfo? = null
+    private val candidates = mutableListOf<Deployable>()
 
     private fun getFluxInfo(matchedName: String): FluxInfo? {
         val lower = matchedName.lowercase()
@@ -34,15 +33,11 @@ class FluxStrategy : DeployableStrategy {
     }
 
     override fun resetSession() {
-        largestFluxSeconds = null
-        fluxEntity = null
-        activeFluxInfo = null
+        candidates.clear()
     }
 
     override fun startTick() {
-        largestFluxSeconds = null
-        fluxEntity = null
-        activeFluxInfo = null
+        candidates.clear()
     }
 
     override fun processEntity(entity: Entity) {
@@ -54,28 +49,31 @@ class FluxStrategy : DeployableStrategy {
         val seconds = result.groupValues.getOrNull(2)?.toIntOrNull() ?: return
         val info = getFluxInfo(matchedName) ?: return
 
-        if (seconds > (largestFluxSeconds ?: 0)) {
-            largestFluxSeconds = seconds
-            fluxEntity = entity
-            activeFluxInfo = info
-        }
+        candidates.add(
+            Deployable(
+                type = DeployableType.FLUX,
+                endTimeMillis = System.currentTimeMillis() + seconds * 1_000L,
+                accentLabel = info.accentLabel,
+                posX = entity.x,
+                posZ = entity.z,
+                highestY = entity.y,
+                customName = info.name,
+                labelColorOverride = info.labelColor,
+                rangeOverride = info.range,
+                displayedSeconds = seconds,
+            )
+        )
     }
 
     override fun getResult(): Deployable? {
-        val seconds = largestFluxSeconds ?: return null
-        val entity = fluxEntity ?: return null
-        val info = activeFluxInfo ?: return null
-        return Deployable(
-            type = DeployableType.FLUX,
-            endTimeMillis = System.currentTimeMillis() + seconds * 1_000L,
-            accentLabel = info.accentLabel,
-            posX = entity.x,
-            posZ = entity.z,
-            highestY = entity.y,
-            customName = info.name,
-            labelColorOverride = info.labelColor,
-            rangeOverride = info.range,
-            displayedSeconds = seconds,
-        )
+        if (candidates.isEmpty()) return null
+        val playerPos = mc.player?.position()
+        val inRange = if (playerPos != null) {
+            candidates.filter { it.isInRange(playerPos) }
+        } else {
+            candidates
+        }
+        val pool = inRange.ifEmpty { candidates }
+        return pool.maxByOrNull { it.displayedSeconds ?: 0 }
     }
 }
