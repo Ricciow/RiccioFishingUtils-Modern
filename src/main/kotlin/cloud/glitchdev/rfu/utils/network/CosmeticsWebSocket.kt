@@ -72,7 +72,7 @@ object CosmeticsWebSocket : RegisteredEvent {
         scope.registerConnectionStatusChangedEvent { connected ->
             if (connected) {
                 fetchPlayersHttp()
-                requestPersonalState()
+                if (CosmeticsWindow.isOpen) requestPersonalState()
             } else {
                 resetSync()
                 mc.execute { CosmeticsWindow.onBackendDisconnected() }
