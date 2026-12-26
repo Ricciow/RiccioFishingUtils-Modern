@@ -13,6 +13,7 @@
 ### Fixes
 - Fixed narrow emojis being misaligned horizontally.
 - Player cosmetics now appear on item tooltips.
+- Made skill exp and trophies save less often and on the background.
 
 ### Back-end
 - Added HTTP ETag caching

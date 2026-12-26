@@ -124,7 +124,6 @@ object SkillTracker : RegisteredEvent {
         val oldXp = getSkillXp(skill)
         if (xp == oldXp) return
         jsonFile.data.skillXpMap[skill.name.lowercase()] = xp
-        jsonFile.save()
         SkillEvents.runTasks(skill, xp)
     }
 

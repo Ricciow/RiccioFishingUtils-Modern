@@ -10,6 +10,8 @@ import cloud.glitchdev.rfu.RiccioFishingUtils.MOD_ID
 import com.google.gson.*
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
 import kotlin.time.Instant
 
 /**
@@ -40,6 +42,7 @@ class JsonFile<T : Any>(
 
     private val file: File = CONFIG_DIR.resolve(MOD_ID).resolve(directory).resolve(filename).toFile()
     private val backupFileName: String = if (directory.isBlank()) "$filename.gz" else "$directory/$filename.gz"
+    private var pendingSave: Future<*>? = null
 
     var data: T = defaultFactory()
         private set
@@ -69,6 +72,7 @@ class JsonFile<T : Any>(
     }
 
     fun load(triggerOnReload: Boolean = true) {
+        pendingSave?.get()
         val hadFile = file.exists()
         val loadedData = BackupManager.loadOrRestore(file, backupFileName, ::parseForLoad)
         if (loadedData != null) {
@@ -104,8 +108,14 @@ class JsonFile<T : Any>(
             }
             if (triggerOnSave) onSave()
             val jsonString = gson.toJson(data)
-            BackupManager.savePrimary(file, jsonString)
-            RFULogger.dev("Saved to ${file.absolutePath}")
+            pendingSave = writer.submit {
+                try {
+                    BackupManager.savePrimary(file, jsonString)
+                    RFULogger.dev("Saved to ${file.absolutePath}")
+                } catch (e: Exception) {
+                    RFULogger.warn("[$filename] Failed to save json file.", e)
+                }
+            }
         } catch (e: Exception) {
             RFULogger.warn("[$filename] Failed to save json file.", e)
         }
@@ -113,6 +123,11 @@ class JsonFile<T : Any>(
 
     companion object {
         private val instances = CopyOnWriteArrayList<JsonFile<*>>()
+        private val writer = Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().name("RFU JSON writer").factory())
+
+        init {
+            EventScopes.startup.onClose { writer.close() }
+        }
 
         fun reloadAll() {
             instances.filter { it.revertOnAlpha }.forEach {

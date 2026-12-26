@@ -37,7 +37,6 @@ object TrophyPityTracker : RegisteredEvent {
         }
 
         scope.registerContainerOpenEvent { _, _, items ->
-            var updated = false
             val data = TrophyDataManager.data.pity
             for (item in items) {
                 if (item.isEmpty) continue
@@ -65,30 +64,16 @@ object TrophyPityTracker : RegisteredEvent {
                     val itemName = item.hoverName.toUnformattedString()
                     val fish = TrophyFish.fromName(itemName)
                     if (fish != null) {
-                        if (!data.hasSyncedFish) {
-                            data.hasSyncedFish = true
-                            updated = true
-                        }
-                        if (updatePity(TrophyDataManager.data.pity.fishPity, fish.name, fish.displayName, goldProgress, diamondProgress)) {
-                            updated = true
-                        }
+                        data.hasSyncedFish = true
+                        updatePity(data.fishPity, fish.name, fish.displayName, goldProgress, diamondProgress)
                     } else {
                         val frog = TrophyFrog.fromName(itemName)
                         if (frog != null) {
-                            if (!data.hasSyncedFrogs) {
-                                data.hasSyncedFrogs = true
-                                updated = true
-                            }
-                            if (updatePity(TrophyDataManager.data.pity.frogPity, frog.name, frog.displayName, goldProgress, diamondProgress)) {
-                                updated = true
-                            }
+                            data.hasSyncedFrogs = true
+                            updatePity(data.frogPity, frog.name, frog.displayName, goldProgress, diamondProgress)
                         }
                     }
                 }
-            }
-
-            if (updated) {
-                TrophyDataManager.save()
             }
         }
     }
@@ -105,7 +90,6 @@ object TrophyPityTracker : RegisteredEvent {
         lastCaughtTimes[key] = System.currentTimeMillis()
         incrementPity(existing, trophy, tier, amount)
         pityMap[key] = existing
-        TrophyDataManager.save()
 
         val catches = sessionTrophyCatches.getOrDefault(type, 0) + amount
         sessionTrophyCatches[type] = catches
@@ -152,7 +136,7 @@ object TrophyPityTracker : RegisteredEvent {
         displayName: String,
         goldProgress: Int,
         diamondProgress: Int
-    ): Boolean {
+    ) {
         val existing = pityMap[key]
         if (existing == null ||
             existing.goldProgress != goldProgress ||
@@ -163,9 +147,7 @@ object TrophyPityTracker : RegisteredEvent {
                 goldProgress = goldProgress,
                 diamondProgress = diamondProgress
             )
-            return true
         }
-        return false
     }
 
 }

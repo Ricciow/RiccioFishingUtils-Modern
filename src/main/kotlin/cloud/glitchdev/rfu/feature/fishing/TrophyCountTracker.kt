@@ -28,21 +28,18 @@ object TrophyCountTracker : RegisteredEvent {
         scope.registerTrophyFrogCatchEvent { frog, tier, amount ->
             TrophyDataManager.data.count.frogCount.getOrPut(frog.name) { TrophyCountEntry(frog.displayName) }
                 .addCatch(tier, amount)
-            TrophyDataManager.save()
             sendSyncAlert(TrophyType.FROG)
         }
 
         scope.registerTrophyFishCatchEvent { fish, tier, amount ->
             TrophyDataManager.data.count.fishCount.getOrPut(fish.name) { TrophyCountEntry(fish.displayName) }
                 .addCatch(tier, amount)
-            TrophyDataManager.save()
             sendSyncAlert(TrophyType.FISH)
         }
 
         scope.registerContainerOpenEvent { containerName, _, items ->
             if (containerName != "Trophy Frogs" && containerName != "Trophy Fish") return@registerContainerOpenEvent
             val data = TrophyDataManager.data.count
-            var updated = false
             for (item in items) {
                 if (item.isEmpty) continue
                 val itemName = item.hoverName.toUnformattedString()
@@ -52,21 +49,9 @@ object TrophyCountTracker : RegisteredEvent {
                 val lore = item[DataComponents.LORE] ?: continue
                 val entry = parseCounts(trophy.displayName, lore.lines.map { it.toUnformattedString() }) ?: continue
                 val counts = if (containerName == "Trophy Frogs") data.frogCount else data.fishCount
-                if (counts[trophy.name] != entry) {
-                    counts[trophy.name] = entry
-                    updated = true
-                }
-                if (containerName == "Trophy Frogs" && !data.hasSyncedFrogs) {
-                    data.hasSyncedFrogs = true
-                    updated = true
-                }
-                if (containerName == "Trophy Fish" && !data.hasSyncedFish) {
-                    data.hasSyncedFish = true
-                    updated = true
-                }
-            }
-            if (updated) {
-                TrophyDataManager.save()
+                counts[trophy.name] = entry
+                if (containerName == "Trophy Frogs") data.hasSyncedFrogs = true
+                if (containerName == "Trophy Fish") data.hasSyncedFish = true
             }
         }
     }
