@@ -222,7 +222,7 @@ object DropsHistory {
         }
 
         val isLatest = entry.history.lastOrNull()?.let { parsedDate >= it.date } ?: true
-        val count = customCount ?: if (drop.relatedScs.isNotEmpty() && isLatest) entry.currentCount else null
+        val count = customCount ?: if (drop.tracksCount && isLatest) entry.currentCount else null
 
         val resolvedMob = mobName ?: if (drop.relatedScs.size == 1) drop.relatedScs.first().scName else null
 

@@ -1,17 +1,24 @@
 package cloud.glitchdev.rfu.constants.skyblock
+import cloud.glitchdev.rfu.constants.fishing.DropSource
 import cloud.glitchdev.rfu.constants.fishing.IRareDrop
 import cloud.glitchdev.rfu.constants.fishing.LiquidTypes
 import cloud.glitchdev.rfu.constants.fishing.SeaCreatureCategory
 import cloud.glitchdev.rfu.constants.fishing.SeaCreatures
 
-enum class Dyes(val dyeName: String, val hex: String, val relatedScNames : List<String> = listOf(), override val rarity: Rarity = Rarity.LEGENDARY) : IRareDrop {
-    AQUAMARINE("Aquamarine Dye", "7FFFD4", listOf("WATER_LIQUID")),
+enum class Dyes(
+    val dyeName: String,
+    val hex: String,
+    val relatedScNames: List<String> = listOf(),
+    override val rarity: Rarity = Rarity.LEGENDARY,
+    override val source: DropSource = DropSource.OTHER
+) : IRareDrop {
+    AQUAMARINE("Aquamarine Dye", "7FFFD4", listOf("WATER_LIQUID"), source = DropSource.SEA_CREATURE),
     ARCHFIEND("Archfiend Dye", "B80036"),
     BINGO_BLUE("Bingo Blue Dye", "002FA7"),
     BONE("Bone Dye", "E3DAC9"),
     BRICK_RED("Brick Red Dye", "CB4154"),
     BYZANTIUM("Byzantium Dye", "702963"),
-    CARMINE("Carmine Dye", "960018", listOf("LAVA_LIQUID")),
+    CARMINE("Carmine Dye", "960018", listOf("LAVA_LIQUID"), source = DropSource.SEA_CREATURE),
     CELADON("Celadon Dye", "ACE1AF"),
     CELESTE("Celeste Dye", "B2FFFF"),
     CHOCOLATE("Chocolate Dye", "7B3F00", rarity = Rarity.EPIC),
@@ -24,12 +31,12 @@ enum class Dyes(val dyeName: String, val hex: String, val relatedScNames : List<
     FOSSIL("Fossil Dye", "866F12"),
     FROSTBITTEN("Frostbitten Dye", "09D8EB"),
     HOLLY("Holly Dye", "3C6746", rarity = Rarity.EPIC),
-    ICEBERG("Iceberg Dye", "71A6D2", listOf("WINTER_CATEGORY")),
+    ICEBERG("Iceberg Dye", "71A6D2", listOf("WINTER_CATEGORY"), source = DropSource.SEA_CREATURE),
     JADE("Jade Dye", "00A86B"),
     LIVID("Livid Dye", "CEB7AA"),
     MANGO("Mango Dye", "FDBE02"),
     MATCHA("Matcha Dye", "74A12E"),
-    MIDNIGHT("Midnight Dye", "50216C", listOf("SPOOKY_CATEGORY")),
+    MIDNIGHT("Midnight Dye", "50216C", listOf("SPOOKY_CATEGORY"), source = DropSource.SEA_CREATURE),
     MOCHA("Mocha Dye", "967969"),
     MYTHOLOGICAL("Mythological Dye", "6F6F0C"),
     NADESHIKO("Nadeshiko Dye", "F6ADC6"),
@@ -45,7 +52,7 @@ enum class Dyes(val dyeName: String, val hex: String, val relatedScNames : List<
     SANGRIA("Sangria Dye", "D40808"),
     SECRET("Secret Dye", "7D7D7D"),
     TENTACLE("Tentacle Dye", "324D6C"),
-    TREASURE("Treasure Dye", "FCD12A"),
+    TREASURE("Treasure Dye", "FCD12A", source = DropSource.TREASURE),
     WILD_STRAWBERRY("Wild Strawberry Dye", "FF43A4");
 
     override val displayName: String get() = dyeName

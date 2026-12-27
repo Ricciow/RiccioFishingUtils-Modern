@@ -6,7 +6,8 @@ enum class RareDrops(
     override val rarity: Rarity,
     val relatedScNames : List<String> = listOf(),
     val overrideRegex : String? = null,
-    override val displayName: String = dropName
+    override val displayName: String = dropName,
+    override val source: DropSource = DropSource.SEA_CREATURE
 ) : IRareDrop {
     //Drops
     CHAIN_END_TIMES("Chain of the End Times", Rarity.LEGENDARY, listOf("Ragnarok")),

@@ -5,6 +5,7 @@
 - Added a way to save custom styles.
 - Added a character counter inside the party description field.
 - /rfupets now displays the pets.
+- Added treasure dye to the rare drop tracker
 
 ### Changes
 - Locked cosmetics can now be edited and previewed before unlocking.

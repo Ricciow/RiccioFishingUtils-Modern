@@ -25,7 +25,7 @@ abstract class AbstractFishingHudElement(id: String) : AbstractTextHudElement(id
                     (!requiresTrophyFishing || FishingSession.isTrophyFishing) &&
                     (!requiresTreasureFishing || FishingSession.isTreasureFishing) &&
                     (!hideWhileTrophyFishing || !FishingSession.isTrophyFishing) &&
-                    (!hideWhileTreasureFishing || !FishingSession.isTreasureFishing) &&
+                    (!hideWhileTreasureFishing || FishingSession.isTreasureFishing) &&
                     (displaysWhilePaused || !FishingSession.isPaused)
                 )
             )
