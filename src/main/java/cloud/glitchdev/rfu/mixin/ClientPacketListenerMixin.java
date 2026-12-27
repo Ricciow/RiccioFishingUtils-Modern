@@ -4,6 +4,7 @@ import cloud.glitchdev.rfu.events.managers.entity.EntityAddedEvents;
 import cloud.glitchdev.rfu.events.managers.entity.EntityDataEvents;
 import cloud.glitchdev.rfu.events.managers.entity.EntityRemovedEvents;
 import cloud.glitchdev.rfu.events.managers.entity.EntityStatusEvents;
+import cloud.glitchdev.rfu.events.managers.entity.ItemPickupEvents;
 import cloud.glitchdev.rfu.events.managers.inventory.ContainerEvents;
 import cloud.glitchdev.rfu.events.managers.inventory.SetSlotEvents;
 import cloud.glitchdev.rfu.events.managers.lifecycle.SetTimeEvents;
@@ -13,6 +14,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.game.*;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -69,6 +71,23 @@ public class ClientPacketListenerMixin {
         Entity entity = packet.getEntity(this.level);
         if (entity != null) {
             EntityStatusEvents.INSTANCE.getRunTasks().invoke(entity, packet.getEventId());
+        }
+    }
+
+    @Inject(method = "handleTakeItemEntity", at = @At(value = "INVOKE", shift = At.Shift.AFTER,
+        target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/network/PacketProcessor;)V"))
+    private void onItemPickup(ClientboundTakeItemEntityPacket packet, CallbackInfo ci) {
+        //? if >=26.4 {
+        Entity entity = this.level.getEntity(packet.itemId());
+        int collectorId = packet.playerId();
+        int amount = packet.amount();
+        //?} else {
+        /*Entity entity = this.level.getEntity(packet.getItemId());
+        int collectorId = packet.getPlayerId();
+        int amount = packet.getAmount();
+        *///?}
+        if (entity instanceof ItemEntity item) {
+            ItemPickupEvents.INSTANCE.getRunTasks().invoke(collectorId, item, amount);
         }
     }
 
