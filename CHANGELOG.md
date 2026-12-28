@@ -5,7 +5,8 @@
 - Added a way to save custom styles.
 - Added a character counter inside the party description field.
 - /rfupets now displays the pets.
-- Added treasure dye to the rare drop tracker
+- Added treasure dye to the rare drop tracker.
+- Added Treasure Fishing achievements.
 
 ### Changes
 - Locked cosmetics can now be edited and previewed before unlocking.
@@ -15,7 +16,7 @@
 - Fixed narrow emojis being misaligned horizontally.
 - Player cosmetics now appear on item tooltips.
 - Made skill exp and trophies save less often and on the background.
-- Fixed treasure message hiding not hiding junk catches
+- Fixed treasure message hiding not hiding junk catches.
 
 ### Back-end
-- Added HTTP ETag caching
+- Added HTTP ETag caching.

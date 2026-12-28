@@ -19,6 +19,7 @@ import cloud.glitchdev.rfu.events.managers.inventory.registerSetSlotEvent
 import cloud.glitchdev.rfu.gui.hud.AbstractTextHudElement
 import cloud.glitchdev.rfu.gui.hud.HudElement
 import cloud.glitchdev.rfu.gui.window.HudWindow
+import cloud.glitchdev.rfu.utils.dsl.skyblockId
 import gg.essential.elementa.components.UIContainer
 import gg.essential.elementa.components.UIText
 import gg.essential.elementa.constraints.CenterConstraint
@@ -219,7 +220,7 @@ object TrophySackDisplay : AbstractTextHudElement("trophySackDisplay") {
     }
 
     private fun findFishByTag(itemStack: ItemStack): TrophyFish? {
-        val sbId = getSkyblockId(itemStack) ?: return null
+        val sbId = itemStack.skyblockId() ?: return null
         val baseId = sbId.replace(Regex("_(BRONZE|SILVER|GOLD|DIAMOND)$"), "")
         return TrophyFish.entries.find { it.name == baseId }
             ?: when (baseId) {
@@ -233,17 +234,9 @@ object TrophySackDisplay : AbstractTextHudElement("trophySackDisplay") {
     }
 
     private fun findFrogByTag(itemStack: ItemStack): TrophyFrog? {
-        val sbId = getSkyblockId(itemStack) ?: return null
+        val sbId = itemStack.skyblockId() ?: return null
         val baseId = sbId.replace(Regex("_(BRONZE|SILVER|GOLD|DIAMOND)$"), "")
         return TrophyFrog.entries.find { it.name == baseId }
-    }
-
-    private fun getSkyblockId(itemStack: ItemStack): String? {
-        val customData = itemStack[DataComponents.CUSTOM_DATA] ?: return null
-        val tag = customData.copyTag()
-        val extraAttributes = tag.getCompound("ExtraAttributes").orElse(null)
-        return extraAttributes?.getString("id")?.orElse(null)?.takeIf { it.isNotEmpty() }
-            ?: tag.getString("id").orElse(null)?.takeIf { it.isNotEmpty() }
     }
 
     private fun buildDisplay(data: SackData) {

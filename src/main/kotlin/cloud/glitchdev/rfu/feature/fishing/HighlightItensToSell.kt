@@ -7,10 +7,10 @@ import cloud.glitchdev.rfu.events.managers.render.registerSlotRenderEvent
 import cloud.glitchdev.rfu.feature.Feature
 import cloud.glitchdev.rfu.feature.RFUFeature
 import cloud.glitchdev.rfu.utils.World
+import cloud.glitchdev.rfu.utils.dsl.skyblockId
 import gg.essential.universal.utils.toUnformattedString
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
-import net.minecraft.core.component.DataComponents
 import net.minecraft.world.inventory.Slot
 
 @RFUFeature
@@ -35,9 +35,7 @@ object HighlightItensToSell : Feature {
         val player = mc.player ?: return
         if (slot.container !== player.inventory || slot.item.isEmpty) return
 
-        val tag = slot.item[DataComponents.CUSTOM_DATA]?.copyTag() ?: return
-        val id = tag.getCompound("ExtraAttributes").orElse(null)?.getString("id")?.orElse(null)
-            ?: tag.getString("id").orElse(null)
+        val id = slot.item.skyblockId() ?: return
         if (id !in itemIds) return
 
         graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, 0x8000FF00.toInt())

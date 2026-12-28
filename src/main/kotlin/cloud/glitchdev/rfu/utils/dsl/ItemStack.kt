@@ -7,6 +7,7 @@ import com.mojang.authlib.properties.PropertyMap
 import gg.essential.universal.utils.toUnformattedString
 import net.minecraft.core.component.DataComponents
 import net.minecraft.network.chat.Component
+import net.minecraft.util.StringDecomposer
 import net.minecraft.world.item.FishingRodItem
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
@@ -31,6 +32,37 @@ fun ItemStack.hasDescriptionText(text : String) : Boolean {
 
 fun ItemStack.isFishingRod() : Boolean {
     return item is FishingRodItem && hasDescriptionText("FISHING ROD")
+}
+
+fun ItemStack.skyblockId(): String? {
+    if (this.isEmpty) return null
+    val tag = this[DataComponents.CUSTOM_DATA]?.copyTag() ?: return null
+    val extraAttributes = tag.getCompound("ExtraAttributes").orElse(null)
+    return extraAttributes?.getString("id")?.orElse(null)?.takeIf { it.isNotEmpty() }
+        ?: tag.getString("id").orElse(null)?.takeIf { it.isNotEmpty() }
+}
+
+private val BOBBIN_TIME_REGEX = Regex("""\bBobbin['’]\s*Time\s+(III|IV|V|3|4|5)\b""", RegexOption.IGNORE_CASE)
+
+fun ItemStack.bobbinTimeLevel(): Int {
+    if (this.isEmpty) return 0
+
+    val tag = this[DataComponents.CUSTOM_DATA]?.copyTag()
+    val attributes = tag?.getCompound("ExtraAttributes")?.orElse(tag)
+    val enchantments = attributes?.getCompound("enchantments")?.orElse(null)
+    val dataLevel = enchantments?.getInt("ultimate_bobbin_time")?.orElse(null)
+    if (dataLevel != null && dataLevel in 3..5) return dataLevel
+
+    val lore = this[DataComponents.LORE] ?: return 0
+    for (line in lore.lines) {
+        val match = BOBBIN_TIME_REGEX.find(StringDecomposer.getPlainText(line)) ?: continue
+        return when (match.groupValues[1].uppercase()) {
+            "III", "3" -> 3
+            "IV", "4" -> 4
+            else -> 5
+        }
+    }
+    return 0
 }
 
 private val ENCHANT_LINE_REGEX = """^.+ ([IVXLCDM]+|\d+)$""".toRegex()
