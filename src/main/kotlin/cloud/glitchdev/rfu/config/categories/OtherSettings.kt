@@ -11,10 +11,8 @@ import cloud.glitchdev.rfu.constants.ui.TooltipGuiScale
 import cloud.glitchdev.rfu.constants.ui.PartyFinderGuiScale
 import cloud.glitchdev.rfu.constants.ui.VisiblePlayerEquipment
 import cloud.glitchdev.rfu.constants.text.TextColor.LIGHT_RED
-import cloud.glitchdev.rfu.feature.cosmetics.CosmeticsCommand
 import cloud.glitchdev.rfu.feature.other.HidePlayers
 import cloud.glitchdev.rfu.gui.window.EmojiEditWindow
-import cloud.glitchdev.rfu.utils.Chat
 
 object OtherSettings : Category("Other") {
 
