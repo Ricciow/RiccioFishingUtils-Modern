@@ -29,10 +29,8 @@ import cloud.glitchdev.rfu.constants.text.TextColor.*
 import cloud.glitchdev.rfu.constants.text.TextEffects.*
 import cloud.glitchdev.rfu.utils.Chat
 import cloud.glitchdev.rfu.utils.command.AbstractCommand
-import cloud.glitchdev.rfu.utils.command.SimpleCommand
 import com.google.gson.JsonParser
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
-import com.mojang.brigadier.context.CommandContext
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource
 import java.io.ByteArrayInputStream
 import java.net.URI
@@ -73,7 +71,9 @@ object Network : RegisteredEvent {
         }
     }
 
-    private var token: String? = null
+    @Volatile
+    internal var token: String? = null
+        private set
     private var expiresAt : Long? = null
     private val client = HttpClient.newHttpClient()
     private val USER_AGENT = "Java-http-client/${System.getProperty("java.version")} rfu:${RFU_VERSION.friendlyString}"
@@ -547,24 +547,6 @@ object Network : RegisteredEvent {
                     it.source.sendFeedback(TextUtils.rfuLiteral("RFU online features are off. You can enable them in /rfu → Backend Settings.", TextStyle(GRAY)))
                     return@executes 1
                 })
-        }
-    }
-
-    @Command
-    object TokenCommand : SimpleCommand("rfubackendtoken") {
-        override val description: String = "Copies your RFU Back-end token to your clipboard."
-
-        override fun execute(context: CommandContext<FabricClientCommandSource>): Int {
-            if(token != null) {
-                mc.keyboardHandler.clipboard = token ?: "ERROR Blank Token"
-                context.source.sendFeedback(TextUtils.rfuLiteral("Your rfu back-end token has been copied to your clipboard!",
-                    TextStyle(LIGHT_GREEN)))
-            }
-            else {
-                context.source.sendFeedback(TextUtils.rfuLiteral("You don't have a RFU back-end token!",
-                    TextStyle(LIGHT_RED)))
-            }
-            return 1
         }
     }
 }

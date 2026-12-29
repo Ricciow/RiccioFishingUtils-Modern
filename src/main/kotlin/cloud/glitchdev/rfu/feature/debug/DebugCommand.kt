@@ -25,6 +25,7 @@ object DebugCommand : AbstractCommand("rfudebug") {
         append(AchievementDebug)
         append(DebugHotspots.Hotspots)
         append(Reauth)
+        append(BackendToken)
         append(SkillsDebug)
         append(CollectionsDebug)
         append(DebugText)
