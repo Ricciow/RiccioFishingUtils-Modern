@@ -32,7 +32,6 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
-import kotlin.math.pow
 import kotlin.math.sqrt
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents
@@ -118,13 +117,27 @@ object HotSpotEvents : RegisteredEvent {
 
             if (closestHotspot == null || !isParticleNearHotspot(pos, closestHotspot)) {
                 val playerPos = RiccioFishingUtils.mc.player?.position() ?: return@registerParticleEvent
-                val cachedEntry = HotspotCache.getCachedEntries(World.island).find { (blockPos, data) ->
-                    val center = Vec3(blockPos.x + 0.5, blockPos.y.toDouble(), blockPos.z + 0.5)
+                val rangeDisposeSq = HotSpotConstants.RANGE_DISPOSE_DISTANCE * HotSpotConstants.RANGE_DISPOSE_DISTANCE
+                val maxHorizSq = HotSpotConstants.PARTICLE_MAX_HORIZONTAL_DISTANCE * HotSpotConstants.PARTICLE_MAX_HORIZONTAL_DISTANCE
+                val expectedLiquid = if (particle.isSmoke) LiquidTypes.LAVA else LiquidTypes.WATER
 
-                    if (playerPos.distanceTo(center) < HotSpotConstants.RANGE_DISPOSE_DISTANCE) return@find false
-
-                    val liquidMatches = if (particle.isSmoke) data.liquid == LiquidTypes.LAVA else data.liquid == LiquidTypes.WATER
-                    liquidMatches && abs(pos.y - center.y) <= HotSpotConstants.PARTICLE_MAX_VERTICAL_DISTANCE && pos.horizontalDistance(center) <= HotSpotConstants.PARTICLE_MAX_HORIZONTAL_DISTANCE
+                var cachedEntry: Pair<BlockPos, cloud.glitchdev.rfu.data.fishing.HotspotData>? = null
+                for (entry in HotspotCache.getCachedEntries(World.island)) {
+                    val [blockPos, data] = entry
+                    if (data.liquid != expectedLiquid) continue
+                    val cx = blockPos.x + 0.5
+                    val cy = blockPos.y.toDouble()
+                    val cz = blockPos.z + 0.5
+                    if (abs(pos.y - cy) > HotSpotConstants.PARTICLE_MAX_VERTICAL_DISTANCE) continue
+                    val hdx = pos.x - cx
+                    val hdz = pos.z - cz
+                    if (hdx * hdx + hdz * hdz > maxHorizSq) continue
+                    val pdx = playerPos.x - cx
+                    val pdy = playerPos.y - cy
+                    val pdz = playerPos.z - cz
+                    if (pdx * pdx + pdy * pdy + pdz * pdz < rangeDisposeSq) continue
+                    cachedEntry = entry
+                    break
                 }
 
                 if (cachedEntry != null) {
@@ -375,17 +388,27 @@ object HotSpotEvents : RegisteredEvent {
     }
 
     private fun findClosestHotspot(particle: HotspotParticle): Hotspot? {
-        return hotspots.values
-            .filter { hotspot ->
-                if (particle.isSmoke) hotspot.liquid == LiquidTypes.LAVA
-                else hotspot.liquid == LiquidTypes.WATER
+        val expectedLiquid = if (particle.isSmoke) LiquidTypes.LAVA else LiquidTypes.WATER
+        val pos = particle.pos
+        var best: Hotspot? = null
+        var bestDistSq = Double.MAX_VALUE
+        for (hotspot in hotspots.values) {
+            if (hotspot.liquid != expectedLiquid) continue
+            val distSq = hotspot.center.distanceToSqr(pos)
+            if (distSq < bestDistSq) {
+                bestDistSq = distSq
+                best = hotspot
             }
-            .minByOrNull { it.center.distanceTo(particle.pos) }
+        }
+        return best
     }
 
     private fun isParticleNearHotspot(pos: Vec3, hotspot: Hotspot): Boolean {
-        return abs(pos.y - hotspot.center.y) <= HotSpotConstants.PARTICLE_MAX_VERTICAL_DISTANCE &&
-            pos.horizontalDistance(hotspot.center) < HotSpotConstants.PARTICLE_MAX_HORIZONTAL_DISTANCE
+        if (abs(pos.y - hotspot.center.y) > HotSpotConstants.PARTICLE_MAX_VERTICAL_DISTANCE) return false
+        val dx = pos.x - hotspot.center.x
+        val dz = pos.z - hotspot.center.z
+        val maxHoriz = HotSpotConstants.PARTICLE_MAX_HORIZONTAL_DISTANCE
+        return dx * dx + dz * dz < maxHoriz * maxHoriz
     }
 
     private fun getLiquidType(pos: Vec3, world: ClientLevel): LiquidTypes {
@@ -402,7 +425,9 @@ object HotSpotEvents : RegisteredEvent {
     }
 
     private fun Vec3.horizontalDistance(pos: Vec3): Double {
-        return sqrt((this.x - pos.x).pow(2.0) + (this.z - pos.z).pow(2.0))
+        val dx = this.x - pos.x
+        val dz = this.z - pos.z
+        return sqrt(dx * dx + dz * dz)
     }
 
     fun reloadHotspotsForIsland() {

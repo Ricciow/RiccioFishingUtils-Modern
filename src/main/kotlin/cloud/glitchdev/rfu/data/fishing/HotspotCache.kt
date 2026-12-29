@@ -1,7 +1,6 @@
 ﻿package cloud.glitchdev.rfu.data.fishing
 
 import cloud.glitchdev.rfu.constants.fishing.FishingIslands
-import cloud.glitchdev.rfu.constants.fishing.HotSpotConstants
 import cloud.glitchdev.rfu.constants.fishing.LiquidTypes
 import cloud.glitchdev.rfu.utils.JsonFile
 import net.minecraft.core.BlockPos
@@ -10,46 +9,53 @@ object HotspotCache {
     private val storage = JsonFile(
         filename = "hotspots.json",
         type = CacheStorage::class.java,
-        defaultFactory = { CacheStorage() }
+        defaultFactory = { CacheStorage() },
+        onReload = { rebuildIslandIndex() }
     )
 
     private val cache: MutableMap<String, HotspotData>
         get() = storage.data.hotspots
 
+    @Volatile
+    private var islandIndex: Map<FishingIslands?, List<Pair<BlockPos, HotspotData>>>? = null
+
     private fun getKey(pos: BlockPos, island: FishingIslands?): String {
         return "${island?.island}_${pos.x},${pos.y},${pos.z}"
     }
 
-    fun addMeasurement(pos: BlockPos, distance: Double, liquid: LiquidTypes, island: FishingIslands?) {
-        val key = getKey(pos, island)
-        val data = synchronized(cache) {
-            cache.getOrPut(key) { HotspotData(liquid, island) }
+    private fun rebuildIslandIndex() {
+        synchronized(cache) {
+            islandIndex = null
         }
+    }
 
-        data.liquid = liquid
-        data.island = island
-
-        val distances = data.sessionDistances
-        synchronized(distances) {
-            if (distances.isEmpty() && data.radius > 0) {
-                repeat(HotSpotConstants.INITIAL_MEASUREMENT_PADDING) { distances.add(data.radius.toDouble()) }
-            }
-
-            distances.add(distance)
-            if (distances.size > HotSpotConstants.MAX_SESSION_MEASUREMENTS) {
-                distances.removeAt(0)
+    private fun getOrCreate(pos: BlockPos, liquid: LiquidTypes, island: FishingIslands?): HotspotData {
+        val key = getKey(pos, island)
+        return synchronized(cache) {
+            val existing = cache[key]
+            if (existing != null) {
+                if (existing.island != island) {
+                    existing.island = island
+                    islandIndex = null
+                }
+                existing.liquid = liquid
+                existing
+            } else {
+                val created = HotspotData(liquid, island)
+                cache[key] = created
+                islandIndex = null
+                created
             }
         }
     }
 
-    fun updateBuff(pos: BlockPos, liquid: LiquidTypes, buff: String, island: FishingIslands?) {
-        val key = getKey(pos, island)
-        val data = synchronized(cache) {
-            cache.getOrPut(key) { HotspotData(liquid, island) }
-        }
+    fun addMeasurement(pos: BlockPos, distance: Double, liquid: LiquidTypes, island: FishingIslands?) {
+        val data = getOrCreate(pos, liquid, island)
+        data.recordMeasurement(distance)
+    }
 
-        data.liquid = liquid
-        data.island = island
+    fun updateBuff(pos: BlockPos, liquid: LiquidTypes, buff: String, island: FishingIslands?) {
+        val data = getOrCreate(pos, liquid, island)
         data.setSessionBuff(buff)
         data.lastMetadataUpdate = System.currentTimeMillis()
     }
@@ -57,13 +63,7 @@ object HotspotCache {
     fun getMedian(pos: BlockPos, island: FishingIslands?): Float? {
         val key = getKey(pos, island)
         val data = synchronized(cache) { cache[key] } ?: return null
-        
-        val distances = data.sessionDistances
-        return synchronized(distances) {
-            if (distances.isEmpty()) return@synchronized data.radius
-            val sorted = distances.sorted()
-            (sorted[sorted.size / 2]).toFloat()
-        }
+        return data.computeMedianAmortized()
     }
 
     fun getRadius(pos: BlockPos, island: FishingIslands?): Float? {
@@ -82,17 +82,28 @@ object HotspotCache {
     }
 
     fun getCachedEntries(island: FishingIslands?): List<Pair<BlockPos, HotspotData>> {
-        return synchronized(cache) {
-            cache.entries.mapNotNull { (key, data) ->
-                if (data.island != island) return@mapNotNull null
-                // Key format is "ISLAND_X,Y,Z"
+        val current = islandIndex
+        if (current != null) {
+            return current[island].orEmpty()
+        }
+        val built = synchronized(cache) {
+            val existing = islandIndex
+            if (existing != null) return@synchronized existing
+            val grouped = HashMap<FishingIslands?, MutableList<Pair<BlockPos, HotspotData>>>()
+            for ((key, data) in cache) {
                 val coordsPart = key.substringAfterLast('_')
                 val coords = coordsPart.split(",")
-                if (coords.size != 3) return@mapNotNull null
-                val pos = BlockPos(coords[0].toInt(), coords[1].toInt(), coords[2].toInt())
-                pos to data
+                if (coords.size != 3) continue
+                val x = coords[0].toIntOrNull() ?: continue
+                val y = coords[1].toIntOrNull() ?: continue
+                val z = coords[2].toIntOrNull() ?: continue
+                val pos = BlockPos(x, y, z)
+                grouped.getOrPut(data.island) { ArrayList() }.add(pos to data)
             }
+            islandIndex = grouped
+            grouped
         }
+        return built[island].orEmpty()
     }
 
     fun clearSessionBuffs() {
