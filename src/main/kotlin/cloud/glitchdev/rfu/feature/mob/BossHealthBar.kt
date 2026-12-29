@@ -1,7 +1,6 @@
 package cloud.glitchdev.rfu.feature.mob
 
 import cloud.glitchdev.rfu.config.categories.SeaCreatureConfig
-import cloud.glitchdev.rfu.config.categories.SeaCreatureConfig.HEALTH_BAR_REGEX
 import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.events.managers.entity.registerMobDeathEvent
 import cloud.glitchdev.rfu.events.managers.entity.registerMobDetectEvent
@@ -19,7 +18,7 @@ object BossHealthBar : Feature {
                 BossHealthBarDisplay.updateEntities(emptySet())
                 return@registerMobDetectEvent
             }
-            val filteredEntities = entities.filter { !it.isRemoved() && HEALTH_BAR_REGEX.matches(it.sbName) }
+            val filteredEntities = entities.filter { !it.isRemoved() && it.hasBossBar }
             BossHealthBarDisplay.updateEntities(filteredEntities.toSet())
         }
 

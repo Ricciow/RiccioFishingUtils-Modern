@@ -4,11 +4,9 @@ import cloud.glitchdev.rfu.RiccioFishingUtils.mc
 import cloud.glitchdev.rfu.config.Category
 import cloud.glitchdev.rfu.config.SoundTitleSettings
 import cloud.glitchdev.rfu.constants.fishing.RareScDisplayDataType
-import cloud.glitchdev.rfu.constants.fishing.SeaCreatures
 import cloud.glitchdev.rfu.feature.fishing.CatchMessageReplacer
 import cloud.glitchdev.rfu.feature.fishing.RareScPartyMessage
 import cloud.glitchdev.rfu.gui.window.SeaCreatureEditWindow
-import cloud.glitchdev.rfu.utils.dsl.toExactRegex
 import com.teamresourceful.resourcefulconfig.api.types.options.TranslatableValue
 import com.teamresourceful.resourcefulconfig.client.ConfigScreen
 
@@ -33,9 +31,6 @@ object SeaCreatureConfig : Category("Sea Creatures") {
             "Edit"
         )
     }
-
-    val RARE_SC_REGEX
-        get() = SeaCreatures.entries.filter { it.special }.joinToString("|") { it.scName }.toExactRegex()
 
     var rareScGlow by boolean(false) {
         name = Literal("Rare SC Glow")
@@ -220,9 +215,6 @@ object SeaCreatureConfig : Category("Sea Creatures") {
         name = Literal("Boss Health Bars")
         description = Literal("Enable health bars that appear when there's a rare mob in sight")
     }
-
-    val HEALTH_BAR_REGEX
-        get() = SeaCreatures.entries.filter { it.special && it.bossbar }.joinToString("|") { it.scName }.toExactRegex()
 
     var coloredShurikenBar by boolean(true) {
         name = Literal("Blue bar on shuriken")

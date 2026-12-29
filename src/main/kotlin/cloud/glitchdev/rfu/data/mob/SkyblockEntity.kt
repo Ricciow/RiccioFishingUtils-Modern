@@ -3,7 +3,6 @@ package cloud.glitchdev.rfu.data.mob
 import cloud.glitchdev.rfu.access.EntityAccess
 import cloud.glitchdev.rfu.RiccioFishingUtils.mc
 import cloud.glitchdev.rfu.config.categories.SeaCreatureConfig
-import cloud.glitchdev.rfu.config.categories.SeaCreatureConfig.RARE_SC_REGEX
 import cloud.glitchdev.rfu.constants.fishing.SeaCreatures
 import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.events.EventScopes
@@ -46,6 +45,14 @@ class SkyblockEntity(
     var modelEntity: LivingEntity = modelEntities.firstOrNull() ?: (nameTagEntity as LivingEntity)
 
     lateinit var sbName: String
+
+    val seaCreature: SeaCreatures?
+        get() = if (::sbName.isInitialized) SeaCreatures.get(sbName) else null
+    val isRare: Boolean
+        get() = seaCreature?.special == true
+    val hasBossBar: Boolean
+        get() = seaCreature?.let { it.special && it.bossbar } == true
+
     val createdAt : Instant = initialCreatedAt ?: (Clock.System.now() - (modelEntity.tickCount * 50L).milliseconds)
     private var cachedHealth: Long? = null
     private var cachedMaxHealth: Long? = null
@@ -99,7 +106,7 @@ class SkyblockEntity(
         modelEntities.addAll(models)
         models.forEach { modelIds.add(it.id) }
         updateParts()
-        if (!wasRedetected && originBobber == null && ::sbName.isInitialized && SeaCreatures.get(sbName) != null) {
+        if (!wasRedetected && originBobber == null && seaCreature != null) {
             originBobber = parts.firstNotNullOfOrNull { BobberManager.getBobberForEntity(it.id) }
         }
     }
@@ -293,8 +300,8 @@ class SkyblockEntity(
         hasLsRange = true
 
         registerRenderer { context, entity ->
-            val sc = SeaCreatures.get(sbName)
-            if (sc != null && SeaCreatureConfig.lootshareRange && RARE_SC_REGEX.matches(sc.scName) && sc.lsRangeEnabled) {
+            val sc = seaCreature
+            if (sc != null && SeaCreatureConfig.lootshareRange && sc.special && sc.lsRangeEnabled) {
                 val bColor = if ((mc.player?.distanceTo(modelEntity) ?: 0f) < 30f) {
                     Color(85, 255, 85)
                 } else {
