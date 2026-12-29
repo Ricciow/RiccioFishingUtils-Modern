@@ -349,8 +349,10 @@ object HotSpotEvents : RegisteredEvent {
         virtualUuids.remove(virtualUuid)
 
         val liquid = getLiquidType(pos, world)
-        val hotspot = Hotspot(uuid, pos, buff.orEmpty(), liquid = liquid, entityId = label.id)
-        hotspot.isNotified = true
+        val hotspot = Hotspot(uuid, pos, buff.orEmpty(), liquid = liquid, entityId = label.id).apply {
+            surfaceY = findSurfaceY(blockPos, pos.y, world, liquid)
+            isNotified = true
+        }
         hotspots[uuid] = hotspot
         activeLabels.put(label.id, hotspot)
         if (buff != null) {
@@ -409,6 +411,35 @@ object HotSpotEvents : RegisteredEvent {
         val dz = pos.z - hotspot.center.z
         val maxHoriz = HotSpotConstants.PARTICLE_MAX_HORIZONTAL_DISTANCE
         return dx * dx + dz * dz < maxHoriz * maxHoriz
+    }
+
+    fun getSurfaceY(hotspot: Hotspot, world: ClientLevel): Double {
+        hotspot.surfaceY?.let { return it }
+        if (!world.isLoaded(hotspot.blockPos)) return hotspot.center.y
+        return findSurfaceY(hotspot.blockPos, hotspot.center.y, world, hotspot.liquid).also {
+            hotspot.surfaceY = it
+        }
+    }
+
+    private fun findSurfaceY(centerPos: BlockPos, fallbackY: Double, world: ClientLevel, liquid: LiquidTypes): Double {
+        val fluidKey = liquid.fluidKey
+        val mutable = BlockPos.MutableBlockPos()
+        val x = centerPos.x
+        val z = centerPos.z
+
+        for (dy in 5 downTo -10) {
+            val y = centerPos.y + dy
+            mutable.set(x, y, z)
+            val fluidState = world.getFluidState(mutable)
+            if (fluidState.`is`(fluidKey)) {
+                mutable.set(x, y + 1, z)
+                if (!world.getFluidState(mutable).`is`(fluidKey)) {
+                    mutable.set(x, y, z)
+                    return y + fluidState.getHeight(world, mutable).toDouble()
+                }
+            }
+        }
+        return fallbackY
     }
 
     private fun getLiquidType(pos: Vec3, world: ClientLevel): LiquidTypes {

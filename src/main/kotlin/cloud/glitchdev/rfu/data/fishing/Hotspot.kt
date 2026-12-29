@@ -20,9 +20,22 @@ data class Hotspot(
     val startTime: Long = System.currentTimeMillis(),
     val entityId: Int? = null
 ) {
-    val type: HotspotType get() = HotspotType.fromBuff(buff)
+    private var cachedBuff: String? = null
+    private var cachedType: HotspotType = HotspotType.UNKNOWN
+
+    val type: HotspotType
+        get() {
+            val currentBuff = buff
+            if (cachedBuff != currentBuff) {
+                cachedBuff = currentBuff
+                cachedType = HotspotType.fromBuff(currentBuff)
+            }
+            return cachedType
+        }
     val color: Color get() = type.color
+
     val blockPos = BlockPos.containing(center.x, center.y, center.z)
+    var surfaceY: Double? = null
     var island: FishingIslands? = World.island
     var lastUpdate = System.currentTimeMillis()
     var isNotified = false
