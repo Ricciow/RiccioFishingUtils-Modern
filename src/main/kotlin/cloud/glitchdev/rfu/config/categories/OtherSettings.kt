@@ -12,6 +12,7 @@ import cloud.glitchdev.rfu.constants.ui.PartyFinderGuiScale
 import cloud.glitchdev.rfu.constants.ui.VisiblePlayerEquipment
 import cloud.glitchdev.rfu.constants.text.TextColor.LIGHT_RED
 import cloud.glitchdev.rfu.feature.cosmetics.CosmeticsCommand
+import cloud.glitchdev.rfu.feature.other.HidePlayers
 import cloud.glitchdev.rfu.gui.window.EmojiEditWindow
 import cloud.glitchdev.rfu.utils.Chat
 
@@ -121,11 +122,11 @@ object OtherSettings : Category("Other") {
         condition = { hideNearbyPlayers }
     }
 
-    var visiblePlayerEquipment by enums(VisiblePlayerEquipment.BOOTS) {
+    var visiblePlayerEquipment by observable(enums(VisiblePlayerEquipment.BOOTS) {
         name = Literal("Keep Visible")
         description = Literal("Player parts and equipment to keep visible when nearby players are hidden.")
         condition = { hideNearbyPlayers }
-    }
+    }) { _, newValue -> HidePlayers.updateNearbyVisibleEquipment(newValue) }
 
     init {
         dualSeparator {
@@ -138,7 +139,7 @@ object OtherSettings : Category("Other") {
         description = Literal("Hides armors at any distance, including your own.")
     }
 
-    var globallyVisiblePlayerEquipment by enums(
+    var globallyVisiblePlayerEquipment by observable(enums(
         VisiblePlayerEquipment.NAME_TAG,
         VisiblePlayerEquipment.PLAYER_MODEL,
         VisiblePlayerEquipment.HELD_ITEMS
@@ -146,7 +147,7 @@ object OtherSettings : Category("Other") {
         name = Literal("Keep Visible")
         description = Literal("Select what to keep visible.")
         condition = { hidePlayersGlobally }
-    }
+    }) { _, newValue -> HidePlayers.updateGlobalVisibleEquipment(newValue) }
 
     init {
         dualSeparator {

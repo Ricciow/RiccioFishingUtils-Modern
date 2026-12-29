@@ -20,15 +20,32 @@ import net.minecraft.client.renderer.entity.state.EntityRenderState
 import net.minecraft.world.entity.Avatar
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
+import java.util.EnumSet
 
 @RFUFeature
 object HidePlayers : Feature {
+    private var nearbyVisibleEquipment: Set<VisiblePlayerEquipment> = emptySet()
+    private var globalVisibleEquipment: Set<VisiblePlayerEquipment> = emptySet()
+
     override fun onInitialize(scope: EventScope) {
+        updateNearbyVisibleEquipment(OtherSettings.visiblePlayerEquipment)
+        updateGlobalVisibleEquipment(OtherSettings.globallyVisiblePlayerEquipment)
         scope.registerPlayerRenderStateEvent { player, state -> prepareRenderState(player, state) }
     }
 
+    fun updateNearbyVisibleEquipment(array: Array<out VisiblePlayerEquipment>) {
+        nearbyVisibleEquipment = toEquipmentSet(array)
+    }
+
+    fun updateGlobalVisibleEquipment(array: Array<out VisiblePlayerEquipment>) {
+        globalVisibleEquipment = toEquipmentSet(array)
+    }
+
+    private fun toEquipmentSet(array: Array<out VisiblePlayerEquipment>): Set<VisiblePlayerEquipment> =
+        if (array.isEmpty()) emptySet() else array.toCollection(EnumSet.noneOf(VisiblePlayerEquipment::class.java))
+
     private fun prepareRenderState(player: Avatar, state: AvatarRenderState) {
-        val visible = getVisibleEquipment(player)?.toSet()
+        val visible = getVisibleEquipment(player)
         (state as PlayerVisibilityRenderStateAccess).`rfu$setVisiblePlayerEquipment`(visible)
         if (visible == null) return
 
@@ -51,21 +68,28 @@ object HidePlayers : Feature {
         if (VisiblePlayerEquipment.BOOTS !in visible) state.feetEquipment = ItemStack.EMPTY
     }
 
-    private fun getVisibleEquipment(player: Avatar): Array<out VisiblePlayerEquipment>? {
+    private fun getVisibleEquipment(player: Avatar): Set<VisiblePlayerEquipment>? {
+        val hideNearby = OtherSettings.hideNearbyPlayers
+        val hideGlobal = OtherSettings.hidePlayersGlobally
+        if (!hideNearby && !hideGlobal) return null
+
         val localPlayer = Minecraft.getInstance().player
         if (!World.isInSkyblock || localPlayer == null || player !is Player) return null
 
-        val isFishing = FishingSession.isFishing && !FishingSession.isPaused
-        val radius = OtherSettings.hideNearbyPlayersRadius
-        if (player !== localPlayer && player.displayName.string.startsWith("§8[") &&
-            OtherSettings.hideNearbyPlayers &&
-            (!OtherSettings.hideNearbyPlayersOnlyWhenFishing || isFishing) &&
-            localPlayer.distanceToSqr(player) <= radius.toDouble() * radius) {
-            return OtherSettings.visiblePlayerEquipment
+        if (hideNearby && player !== localPlayer) {
+            val isFishing = FishingSession.isFishing && !FishingSession.isPaused
+            if (!OtherSettings.hideNearbyPlayersOnlyWhenFishing || isFishing) {
+                val radius = OtherSettings.hideNearbyPlayersRadius.toDouble()
+                if (localPlayer.distanceToSqr(player) <= radius * radius &&
+                    player.displayName.string.startsWith("§8[")
+                ) {
+                    return nearbyVisibleEquipment
+                }
+            }
         }
 
-        if (OtherSettings.hidePlayersGlobally) {
-            return OtherSettings.globallyVisiblePlayerEquipment
+        if (hideGlobal) {
+            return globalVisibleEquipment
         }
         return null
     }
