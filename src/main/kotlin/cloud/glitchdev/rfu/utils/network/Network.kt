@@ -41,8 +41,10 @@ import java.time.Instant
 import java.util.Base64
 import java.util.UUID
 import java.util.zip.GZIPInputStream
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
@@ -79,8 +81,9 @@ object Network : RegisteredEvent {
     private val USER_AGENT = "Java-http-client/${System.getProperty("java.version")} rfu:${RFU_VERSION.friendlyString}"
     private var disconnectJob: Job? = null
     private var reconnectFeedbackJob: Job? = null
-    @Volatile
-    private var isAuthenticating = false
+    private val authenticating = AtomicBoolean(false)
+    private val isAuthenticating: Boolean
+        get() = authenticating.get()
     @Volatile
     var authenticationStatus: String? = null
         private set
@@ -404,50 +407,53 @@ object Network : RegisteredEvent {
         }
 
         if (!World.isOnHypixel) return
+        if (!authenticating.compareAndSet(false, true)) return
 
         authenticationStatus = "${YELLOW}Authenticating with the RFU back-end..."
-        isAuthenticating = true
-        if(isTokenExpired()) {
+        if (isTokenExpired()) {
             val session = mc.user
+            val profileId = session.profileId
+            val accessToken = session.accessToken
+            val username = User.getUsername()
             val serverId = UUID.randomUUID().toString().replace("-", "")
             val sessionService = mc.services().sessionService
 
-            try {
-                sessionService.joinServer(
-                    session.profileId,
-                    session.accessToken,
-                    serverId
-                )
+            Coroutines.launch(Dispatchers.IO) {
+                try {
+                    sessionService.joinServer(
+                        profileId,
+                        accessToken,
+                        serverId
+                    )
 
-                postRequest("${API_URL}/auth/login?user=${User.getUsername()}&server=$serverId") { response ->
-                    if(response.isSuccessful()) {
-                        authenticationStatus = null
-                        isAuthenticating = false
-                        token = response.body
-                        if (World.isOnHypixel) {
-                            WebSocketClient.connect(token!!)
-                            RFULogger.dev("Token Renewed")
-                        }
-                    }
-                    else {
-                        authenticationStatus = if (response.statusCode == null) {
-                            "${LIGHT_RED}Could not reach the RFU auth server. Try /rfubackend reconnect."
+                    postRequest("${API_URL}/auth/login?user=$username&server=$serverId") { response ->
+                        if (response.isSuccessful()) {
+                            authenticationStatus = null
+                            token = response.body
+                            authenticating.set(false)
+                            if (World.isOnHypixel) {
+                                WebSocketClient.connect(token!!)
+                                RFULogger.dev("Token Renewed")
+                            }
                         } else {
-                            "${LIGHT_RED}RFU auth failed (HTTP ${response.statusCode}). Try /rfubackend reconnect."
+                            authenticationStatus = if (response.statusCode == null) {
+                                "${LIGHT_RED}Could not reach the RFU auth server. Try /rfubackend reconnect."
+                            } else {
+                                "${LIGHT_RED}RFU auth failed (HTTP ${response.statusCode}). Try /rfubackend reconnect."
+                            }
+                            authenticating.set(false)
+                            RFULogger.warn("Failed to log into RFU Back-end\n${response.body}")
                         }
-                        isAuthenticating = false
-                        RFULogger.warn("Failed to log into RFU Back-end\n${response.body}")
                     }
+                } catch (e: Exception) {
+                    authenticationStatus = "${LIGHT_RED}Failed to login onto RFU Back-end. Try restarting Minecraft."
+                    authenticating.set(false)
+                    RFULogger.error("Verification failed: ${e.message}")
                 }
-
-            } catch (e: Exception) {
-                authenticationStatus = "${LIGHT_RED}Failed to login onto RFU Back-end. Try restarting Minecraft."
-                isAuthenticating = false
-                RFULogger.error("Verification failed: ${e.message}")
             }
         } else {
             authenticationStatus = null
-            isAuthenticating = false
+            authenticating.set(false)
             if (World.isOnHypixel) {
                 RFULogger.dev("Renewing Token")
                 WebSocketClient.connect(token!!)

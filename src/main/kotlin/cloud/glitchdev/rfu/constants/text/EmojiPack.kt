@@ -42,7 +42,9 @@ internal object EmojiPack {
     val version: String get() = bundle.version
 
     private fun loadActiveBundle(): Bundle {
-        val updated = awaitStartupUpdate() ?: EmojiUpdater.loadCachedBundle()
+        val updated = getCompletedStartupUpdate()
+            ?: EmojiUpdater.loadCachedBundle()
+            ?: awaitStartupUpdate(5L)
         if (updated != null) {
             val resolved = ensureRequiredSprites(updated)
             logger.info("[RFU] Loaded emoji pack {} ({} entries).", resolved.version, resolved.entries.size)
@@ -54,10 +56,16 @@ internal object EmojiPack {
         return bundled
     }
 
-    private fun awaitStartupUpdate(): Bundle? {
+    private fun getCompletedStartupUpdate(): Bundle? {
+        val future = startupUpdateFuture ?: return null
+        if (!future.isDone) return null
+        return runCatching { future.getNow(null) }.getOrNull()
+    }
+
+    private fun awaitStartupUpdate(timeoutSeconds: Long): Bundle? {
         val future = startupUpdateFuture ?: return null
         return try {
-            future.get(20L, TimeUnit.SECONDS)
+            future.get(timeoutSeconds, TimeUnit.SECONDS)
         } catch (e: Exception) {
             logger.warn("[RFU] Timed out or failed waiting for startup emoji update: {}", e.message ?: e.javaClass.simpleName)
             null
