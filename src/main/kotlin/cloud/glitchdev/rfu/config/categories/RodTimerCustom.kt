@@ -1,5 +1,6 @@
 package cloud.glitchdev.rfu.config.categories
 
+import cloud.glitchdev.rfu.config.CachedBoolean
 import cloud.glitchdev.rfu.constants.fishing.RodTimerFormat
 import cloud.glitchdev.rfu.constants.ui.TextAlignment
 import com.teamresourceful.resourcefulconfigkt.api.ObjectKt
@@ -27,10 +28,10 @@ object RodTimerCustom : ObjectKt() {
         slider = true
     }
 
-    var shrinkingBar by boolean(false) {
+    var shrinkingBar by CachedBoolean(boolean(false) {
         name = Literal("Shrinking Bar")
         description = Literal("Makes the {bar} lose symbols as the timer runs out, instead of filling up with color.")
-    }
+    })
 
     var filledColor by string("&a") {
         name = Literal("Bar Filled Color")

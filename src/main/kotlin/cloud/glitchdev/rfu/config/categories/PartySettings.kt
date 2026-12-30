@@ -63,7 +63,7 @@ object PartySettings : Category("Party") {
         }
     }
 
-    var toggleHelpCommand by boolean(true) {
+    var toggleHelpCommand by bool(true) {
         name = Literal("Enable Help Command")
         description = Literal("Enables or disables the !help party command.")
         condition = { togglePartyCommands }
@@ -75,73 +75,73 @@ object PartySettings : Category("Party") {
         condition = { togglePartyCommands }
     }
 
-    var warpOnMutedMessage by boolean(true) {
+    var warpOnMutedMessage by bool(true) {
         name = Literal("Warp on Muted Messages")
         description = Literal("Treats the I'm muted message as a !warp command.")
         condition = { togglePartyCommands && toggleWarpCommand }
     }
 
-    var toggleToggleWarpCommand by boolean(true) {
+    var toggleToggleWarpCommand by bool(true) {
         name = Literal("Enable Togglewarp Command")
         description = Literal("Enables or disables the !togglewarp party command.")
         condition = { togglePartyCommands }
     }
 
-    var toggleSinceCommand by boolean(true) {
+    var toggleSinceCommand by bool(true) {
         name = Literal("Enable Since Command")
         description = Literal("Enables or disables the !since party command.")
         condition = { togglePartyCommands }
     }
 
-    var toggleStreakCommand by boolean(true) {
+    var toggleStreakCommand by bool(true) {
         name = Literal("Enable Streak Command")
         description = Literal("Enables or disables the !streak party command.")
         condition = { togglePartyCommands }
     }
 
-    var toggleAllInviteCommand by boolean(true) {
+    var toggleAllInviteCommand by bool(true) {
         name = Literal("Enable AllInvite Command")
         description = Literal("Enables or disables the !allinv party command.")
         condition = { togglePartyCommands }
     }
 
-    var toggleTransferCommand by boolean(true) {
+    var toggleTransferCommand by bool(true) {
         name = Literal("Enable Transfer Command")
         description = Literal("Enables or disables the !pt party command.")
         condition = { togglePartyCommands }
     }
 
-    var toggleCoordsCommand by boolean(true) {
+    var toggleCoordsCommand by bool(true) {
         name = Literal("Enable Coords Command")
         description = Literal("Enables or disables the !coords party command.")
         condition = { togglePartyCommands }
     }
 
-    var toggleSchCommand by boolean(true) {
+    var toggleSchCommand by bool(true) {
         name = Literal("Enable Sch Command")
         description = Literal("Enables or disables the !sch party command.")
         condition = { togglePartyCommands }
     }
 
-    var toggleXphCommand by boolean(true) {
+    var toggleXphCommand by bool(true) {
         name = Literal("Enable Xph Command")
         description = Literal("Enables or disables the !xph party command.")
         condition = { togglePartyCommands }
     }
 
-    var toggleScCommand by boolean(true) {
+    var toggleScCommand by bool(true) {
         name = Literal("Enable SC Command")
         description = Literal("Enables or disables the !sc party command.")
         condition = { togglePartyCommands }
     }
 
-    var togglePbCommand by boolean(true) {
+    var togglePbCommand by bool(true) {
         name = Literal("Enable PB Command")
         description = Literal("Enables or disables the !pb party command.")
         condition = { togglePartyCommands }
     }
 
-    var toggleDropCommand by boolean(true) {
+    var toggleDropCommand by bool(true) {
         name = Literal("Enable Drop Command")
         description = Literal("Enables or disables the !drop party command.")
         condition = { togglePartyCommands }

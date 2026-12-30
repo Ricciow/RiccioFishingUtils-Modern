@@ -7,7 +7,6 @@ import cloud.glitchdev.rfu.constants.fishing.BobbinTimeBonus
 import cloud.glitchdev.rfu.constants.fishing.FishTrackingType
 import cloud.glitchdev.rfu.constants.fishing.LiquidTypes
 import cloud.glitchdev.rfu.constants.fishing.RodTimerStyle
-import cloud.glitchdev.rfu.utils.ItemCountUtils
 import cloud.glitchdev.rfu.data.mob.DeployableType
 import cloud.glitchdev.rfu.feature.fishing.DoubleHookMessages
 import com.teamresourceful.resourcefulconfig.api.types.options.TranslatableValue
@@ -32,7 +31,7 @@ object GeneralFishing : Category("General Fishing") {
         slider = true
     }
 
-    var pauseSessionOnWindowReached by boolean(false) {
+    var pauseSessionOnWindowReached by bool(false) {
         name = Literal("Pause Session on Downtime")
         description = Literal("Makes the fishing display pause instead of resetting when the downtime limit is reached. You need to use /rfuresetsession or restart the game to reset it.")
     }
@@ -54,7 +53,7 @@ object GeneralFishing : Category("General Fishing") {
         description = Literal("Enable custom keybinds when fishing.")
     }
 
-    var disableOnRareSC by boolean(true) {
+    var disableOnRareSC by bool(true) {
         name = Literal("Disable on Rare SC")
         description = Literal("Disables custom keybind overrides when a rare sea creature is nearby.")
         condition = { overrideFishingKeybinds }
@@ -84,7 +83,7 @@ object GeneralFishing : Category("General Fishing") {
         condition = { fishTrackingDisplay }
     }
 
-    var fishTrackingOnlyWhenFishing by boolean(true) {
+    var fishTrackingOnlyWhenFishing by bool(true) {
         name = Literal("Only display when fishing")
         description = Literal("Only show the display when you're fishing")
         condition = { fishTrackingDisplay }
@@ -114,7 +113,7 @@ object GeneralFishing : Category("General Fishing") {
         searchTerms = listOf("deployable expiry", "deployable", "flare", "flux", "umberella", "title", "subtitle", "duration", "sound", "volume")
     }
 
-    var deployableExpiredPartyMessage by boolean(false) {
+    var deployableExpiredPartyMessage by bool(false) {
         name = Literal("Deployable Expired Party Message")
         description = Literal("Sends a party message when a nearby deployable expires.")
     }
@@ -155,7 +154,7 @@ object GeneralFishing : Category("General Fishing") {
         ) { toggleDoubleHookMessages }
     }
 
-    var randomDoubleHookMessages by boolean(false) {
+    var randomDoubleHookMessages by bool(false) {
         name = Literal("Random Double Hook Messages")
         description = Literal("Makes double hook messages random")
         condition = { toggleDoubleHookMessages }
@@ -250,7 +249,7 @@ object GeneralFishing : Category("General Fishing") {
         condition = { rodTimerDisplay && rodTimerStyle == RodTimerStyle.CUSTOM }
     }
 
-    var rodTimerSound by boolean(false) {
+    var rodTimerSound by bool(false) {
         name = Literal("Rod Timer Sound")
         description = Literal("Plays a sound when the fishing stream approaches, increasing in pitch.")
     }
@@ -262,12 +261,12 @@ object GeneralFishing : Category("General Fishing") {
         }
     }
 
-    var muteAnnoyingSounds by boolean(false) {
+    var muteAnnoyingSounds by bool(false) {
         name = Literal("Mute Annoying Sounds")
         description = Literal("Mutes Ghast cries in Backwater Bayou, Elder Guardian moans in the Crimson Isle, totem activation in Jerry's Workshop, and Jade Dragon sounds in Galatea.")
     }
 
-    var muteNonRfuSounds by boolean(false) {
+    var muteNonRfuSounds by bool(false) {
         name = Literal("Mute Non-RFU Sounds")
         description = Literal("Silences all other audios.")
     }
@@ -293,10 +292,10 @@ object GeneralFishing : Category("General Fishing") {
         description = Literal("Display the Moby-Duck Fishing Wisdom buff timer on screen.")
     }
 
-    var showActualBaitCount by observable(boolean(true) {
+    var showActualBaitCount by bool(true) {
         name = Literal("Show Actual Bait Count")
         description = Literal("Replaces the stack size in the 9th hotbar slot with the actual remaining bait count.")
-    }) { _, newValue -> ItemCountUtils.showActualBaitCount = newValue }
+    }
 
     init {
         dualSeparator {
@@ -368,7 +367,7 @@ object GeneralFishing : Category("General Fishing") {
         condition = { customWater && customWaterLiquid == LiquidTypes.LAVA }
     }
 
-    var customWaterDisableFog by boolean(false) {
+    var customWaterDisableFog by bool(false) {
         name = Literal("Disable Fog")
         description = Literal("Removes the fog while inside the water.")
         condition = { customWater }

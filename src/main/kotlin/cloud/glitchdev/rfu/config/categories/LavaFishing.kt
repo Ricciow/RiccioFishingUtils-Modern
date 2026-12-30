@@ -15,12 +15,12 @@ object LavaFishing : Category("Lava Fishing") {
         }
     }
 
-    var jawbus_hard_mode by boolean(false) {
+    var jawbus_hard_mode by bool(false) {
         name = Literal("Jawbus hard mode")
         description = Literal("Pro hint: Don't die")
     }
 
-    var jawbusInvulnerabilityTimer by boolean(true) {
+    var jawbusInvulnerabilityTimer by bool(true) {
         name = Literal("Jawbus Invulnerability Timer")
         description = Literal("Tracks Jawbus' invulnerability in its phases.")
     }
@@ -46,7 +46,7 @@ object LavaFishing : Category("Lava Fishing") {
         }
     }
 
-    var plhlegblastGlow by boolean(true) {
+    var plhlegblastGlow by bool(true) {
         name = Literal("Plhlegblast Glow")
         description = Literal("Visually transforms Squids named 'Plhlegblast' into Glow Squids")
     }
@@ -96,12 +96,12 @@ object LavaFishing : Category("Lava Fishing") {
         }
     }
 
-    var highlightItemsToSell by boolean(false) {
+    var highlightItemsToSell by bool(false) {
         name = Literal("Highlight Items to Sell")
         description = Literal("Highlights the random lava stuff while trades is open.")
     }
 
-    var showCrimsonIsleWorldBorder by boolean(true) {
+    var showCrimsonIsleWorldBorder by bool(true) {
         name = Literal("Show Crimson Isle World Border")
         description = Literal("Shows a world border on the Crimson Isle, only on the spider's den side.")
     }
@@ -176,13 +176,13 @@ object LavaFishing : Category("Lava Fishing") {
         condition = { customLava && customLavaLiquid == LiquidTypes.LAVA }
     }
 
-    var customLavaDisableFog by boolean(false) {
+    var customLavaDisableFog by bool(false) {
         name = Literal("Disable Fog")
         description = Literal("Removes the fog while inside the lava/water.")
         condition = { customLava }
     }
 
-    var customLavaHideFire by boolean(false) {
+    var customLavaHideFire by bool(false) {
         name = Literal("Hide Fire Effect")
         description = Literal("Hides the first-person fire overlay and flames on players/bobbers.")
         condition = { customLava }

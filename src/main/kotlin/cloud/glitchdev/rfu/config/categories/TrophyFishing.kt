@@ -23,19 +23,19 @@ object TrophyFishing : Category("Trophy Fishing") {
         description = Literal("Displays trophy pity progress on the screen.")
     }
 
-    var displayRecentTrophies by boolean(true) {
+    var displayRecentTrophies by bool(true) {
         name = Literal("Display only recently caught trophies")
         description = Literal("Makes the pity display only display recently caught trophies")
         condition = { trophyPityDisplay }
     }
 
-    var showGoldPity by boolean(false) {
+    var showGoldPity by bool(false) {
         name = Literal("Show Gold Pity")
         description = Literal("Displays progress towards Gold tier on the pity display.")
         condition = { trophyPityDisplay }
     }
 
-    var showDiamondPity by boolean(true) {
+    var showDiamondPity by bool(true) {
         name = Literal("Show Diamond Pity")
         description = Literal("Displays progress towards Diamond tier on the pity display.")
         condition = { trophyPityDisplay }
@@ -102,7 +102,7 @@ object TrophyFishing : Category("Trophy Fishing") {
         }
     }
 
-    var slugfishTimer by boolean(false) {
+    var slugfishTimer by bool(false) {
         name = Literal("Slugfish Timer")
         description = Literal("Displays the 20s timer required to catch slugfish above the bobber, shorter if using slug pet.")
     }
@@ -130,13 +130,13 @@ object TrophyFishing : Category("Trophy Fishing") {
         description = Literal("Displays fillet (Magmafish) and donation (Lotuses) rewards when opening Trophy Sacks.")
     }
 
-    var trophySackShowBreakdown by boolean(true) {
+    var trophySackShowBreakdown by bool(true) {
         name = Literal("Show Trophy Breakdown")
         description = Literal("Displays each individual trophy stored in the sack alongside its reward.")
         condition = { trophySackDisplay }
     }
 
-    var trophySackShowEmpty by boolean(false) {
+    var trophySackShowEmpty by bool(false) {
         name = Literal("Show Empty Trophies")
         description = Literal("Shows trophies with 0 stored count in the breakdown.")
         condition = { trophySackDisplay && trophySackShowBreakdown }

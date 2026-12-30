@@ -16,11 +16,6 @@ object ItemCountUtils {
     private const val BAIT_PREFIX = "Bait Remaining: "
     private const val ARROWS_PREFIX = "Arrows Remaining: "
 
-    @Volatile
-    var showActualBaitCount: Boolean = GeneralFishing.showActualBaitCount
-    @Volatile
-    var showActualArrowCount: Boolean = OtherSettings.showActualArrowCount
-
     private class ParsedCounts(
         val baitCount: Int?,
         val baitText: String?,
@@ -33,8 +28,8 @@ object ItemCountUtils {
 
     @JvmStatic
     fun getCustomCountText(item: ItemStack): String? {
-        val showBait = showActualBaitCount
-        val showArrows = showActualArrowCount
+        val showBait = GeneralFishing.showActualBaitCount
+        val showArrows = OtherSettings.showActualArrowCount
         if ((!showBait && !showArrows) || item.isEmpty) return null
 
         val counts = getParsedCounts(item)

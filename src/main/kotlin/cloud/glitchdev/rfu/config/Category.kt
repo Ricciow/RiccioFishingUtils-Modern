@@ -6,7 +6,6 @@ import cloud.glitchdev.rfu.config.configList.ConfigListBuilder
 import cloud.glitchdev.rfu.config.configList.ConfigListProperty
 import com.teamresourceful.resourcefulconfig.api.types.info.ResourcefulConfigLink
 import com.teamresourceful.resourcefulconfigkt.api.CategoryKt
-import com.teamresourceful.resourcefulconfigkt.api.ObservableEntry
 import com.teamresourceful.resourcefulconfigkt.api.builders.SeparatorBuilder
 import com.teamresourceful.resourcefulconfigkt.api.builders.TypeBuilder
 
@@ -35,10 +34,21 @@ open class Category(id: String) : CategoryKt(id) {
         noinline builder: ConfigListBuilder.() -> Unit = {}
     ) = ConfigListProperty(T::class.javaObjectType, values, id, builder)
 
+    fun bool(
+        value: Boolean,
+        builder: TypeBuilder.() -> Unit = {},
+    ) = CachedBoolean(boolean(value, builder))
+
+    fun bool(
+        value: Boolean,
+        builder: TypeBuilder.() -> Unit = {},
+        onChanged: (oldValue: Boolean, newValue: Boolean) -> Unit,
+    ) = CachedBoolean(boolean(value, builder), onChanged)
+
     fun reloadableBoolean(
         value: Boolean,
         builder: TypeBuilder.() -> Unit = {}
-    ) = ObservableEntry(boolean(value, builder)) { _, _ ->
+    ) = bool(value, builder) { _, _ ->
         reloadScreen()
     }
 
@@ -46,7 +56,7 @@ open class Category(id: String) : CategoryKt(id) {
         value: Boolean,
         builder: TypeBuilder.() -> Unit = {},
         onChanged: (oldValue: Boolean, newValue: Boolean) -> Unit
-    ) = ObservableEntry(boolean(value, builder)) { oldValue, newValue ->
+    ) = bool(value, builder) { oldValue, newValue ->
         reloadScreen()
         onChanged(oldValue, newValue)
     }

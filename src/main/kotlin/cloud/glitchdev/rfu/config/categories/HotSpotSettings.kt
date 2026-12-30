@@ -32,7 +32,7 @@ object HotSpotSettings : Category("Hot Spots") {
         description = Literal("Hides the hotspot texts.")
     }
 
-    var hideHotspotTextWhenInside by boolean(false) {
+    var hideHotspotTextWhenInside by bool(false) {
         name = Literal("Only When Inside")
         description = Literal("Only hides a hotspot's text while you are inside it.")
         condition = { hideHotspotText }
@@ -109,7 +109,7 @@ object HotSpotSettings : Category("Hot Spots") {
         description = Literal("Choose the chat the hotspot message is sent to.")
     }
 
-    var autoShareHotspot by boolean(false) {
+    var autoShareHotspot by bool(false) {
         name = Literal("Auto Share Hotspot")
         description = Literal("Automatically shares nearby hotspots in the selected chat during a fishing session.")
         condition = { shareHotspotAlert }
