@@ -9,7 +9,7 @@ import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.events.managers.fishing.registerSeaCreatureCatchEvent
 import cloud.glitchdev.rfu.events.managers.fishing.registerTreasureCatchEvent
 import cloud.glitchdev.rfu.events.managers.fishing.registerTrophyCatchEvent
-import gg.essential.universal.utils.toUnformattedString
+import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import net.minecraft.world.item.ItemStack
 
 @Achievement

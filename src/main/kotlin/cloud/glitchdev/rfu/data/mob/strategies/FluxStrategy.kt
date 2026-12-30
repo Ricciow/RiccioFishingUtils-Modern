@@ -4,7 +4,7 @@ import cloud.glitchdev.rfu.RiccioFishingUtils.mc
 import cloud.glitchdev.rfu.constants.text.TextColor
 import cloud.glitchdev.rfu.data.mob.DeployableManager.Deployable
 import cloud.glitchdev.rfu.data.mob.DeployableType
-import gg.essential.universal.utils.toUnformattedString
+import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.decoration.ArmorStand
 

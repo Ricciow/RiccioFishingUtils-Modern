@@ -15,7 +15,7 @@ import cloud.glitchdev.rfu.utils.TextUtils
 import cloud.glitchdev.rfu.utils.dsl.skyblockId
 import com.google.gson.GsonBuilder
 import gg.essential.universal.utils.toFormattedString
-import gg.essential.universal.utils.toUnformattedString
+import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.BuiltInRegistries

@@ -18,7 +18,7 @@ import cloud.glitchdev.rfu.utils.rendering.Render3DBuilder.Companion.beacon
 import cloud.glitchdev.rfu.utils.rendering.Render3DBuilder.Companion.cube
 import cloud.glitchdev.rfu.utils.rendering.Render3DBuilder.Companion.playerHead
 import cloud.glitchdev.rfu.utils.rendering.Render3DBuilder.Companion.text
-import gg.essential.universal.utils.toUnformattedString
+import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import net.minecraft.client.renderer.PlayerSkinRenderCache
 import net.minecraft.world.item.component.ResolvableProfile
 import net.minecraft.world.phys.Vec3

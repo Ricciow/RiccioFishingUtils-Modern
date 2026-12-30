@@ -8,7 +8,7 @@ import cloud.glitchdev.rfu.events.managers.lifecycle.registerTickEvent
 import cloud.glitchdev.rfu.feature.Feature
 import cloud.glitchdev.rfu.feature.RFUFeature
 import gg.essential.universal.UScreen
-import gg.essential.universal.utils.toUnformattedString
+import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.core.component.DataComponents
 

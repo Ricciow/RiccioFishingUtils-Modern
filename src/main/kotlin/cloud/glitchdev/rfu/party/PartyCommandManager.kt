@@ -1,4 +1,4 @@
-﻿package cloud.glitchdev.rfu.party
+package cloud.glitchdev.rfu.party
 
 import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.events.managers.chat.registerAllowGameEvent
@@ -14,7 +14,7 @@ import cloud.glitchdev.rfu.utils.Party
 import cloud.glitchdev.rfu.utils.dsl.escapeForRegex
 import cloud.glitchdev.rfu.utils.dsl.removeRankTag
 import cloud.glitchdev.rfu.utils.dsl.toExactRegex
-import gg.essential.universal.utils.toUnformattedString
+import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import kotlinx.coroutines.delay
 
 @AutoRegister

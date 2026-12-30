@@ -12,7 +12,7 @@ import cloud.glitchdev.rfu.model.network.WebSocketEventType
 import cloud.glitchdev.rfu.utils.RFULogger
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
-import gg.essential.universal.utils.toUnformattedString
+import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 
 @AutoRegister
 object DyeWebSocket : RegisteredEvent {

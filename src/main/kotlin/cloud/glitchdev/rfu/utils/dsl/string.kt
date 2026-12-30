@@ -11,9 +11,26 @@ import net.minecraft.network.chat.Style
 import net.minecraft.network.chat.Component
 import java.util.regex.Pattern
 
-fun String.removeFormatting() : String {
-    return this.replace("§.".toRegex(), "")
+fun String.removeFormatting(): String {
+    val firstSection = indexOf('§')
+    if (firstSection == -1) return this
+    val length = this.length
+    val sb = StringBuilder(length)
+    sb.append(this, 0, firstSection)
+    var i = firstSection
+    while (i < length) {
+        val c = this[i]
+        if (c == '§') {
+            i += 2
+            continue
+        }
+        sb.append(c)
+        i++
+    }
+    return sb.toString()
 }
+
+fun Component.toUnformattedString(): String = this.string.removeFormatting()
 
 fun String.removeUserFormatting() : String {
     return this.replace("&.".toRegex(), "")

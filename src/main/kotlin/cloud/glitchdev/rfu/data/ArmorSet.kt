@@ -2,7 +2,7 @@ package cloud.glitchdev.rfu.data
 
 import cloud.glitchdev.rfu.utils.dsl.bobbinTimeLevel
 import cloud.glitchdev.rfu.utils.dsl.hasDescriptionText
-import gg.essential.universal.utils.toUnformattedString
+import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import net.minecraft.core.component.DataComponents
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.contents.PlainTextContents

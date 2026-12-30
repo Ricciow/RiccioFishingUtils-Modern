@@ -10,7 +10,7 @@ import cloud.glitchdev.rfu.events.managers.inventory.ArmorChangeEventManager
 import cloud.glitchdev.rfu.events.managers.inventory.registerArmorChangeEvent
 import cloud.glitchdev.rfu.utils.dsl.bobbinTimeLevel
 import cloud.glitchdev.rfu.utils.dsl.skyblockId
-import gg.essential.universal.utils.toUnformattedString
+import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import net.minecraft.world.item.ItemStack
 
 @Achievement

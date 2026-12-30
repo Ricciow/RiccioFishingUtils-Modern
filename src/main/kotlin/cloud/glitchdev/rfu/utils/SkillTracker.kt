@@ -11,7 +11,7 @@ import cloud.glitchdev.rfu.events.AutoRegister
 import cloud.glitchdev.rfu.events.RegisteredEvent
 import cloud.glitchdev.rfu.events.managers.progress.SkillEvents
 import cloud.glitchdev.rfu.utils.dsl.toSkillLevel
-import gg.essential.universal.utils.toUnformattedString
+import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import net.minecraft.core.component.DataComponents
 
 @AutoRegister

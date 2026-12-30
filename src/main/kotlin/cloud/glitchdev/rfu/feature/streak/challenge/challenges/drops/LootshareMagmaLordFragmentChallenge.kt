@@ -4,7 +4,7 @@ import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.events.managers.loot.registerLootshareEvent
 import cloud.glitchdev.rfu.feature.streak.challenge.BaseChallenge
 import cloud.glitchdev.rfu.feature.streak.challenge.RFUChallenge
-import gg.essential.universal.utils.toUnformattedString
+import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 
 @RFUChallenge
 object LootshareMagmaLordFragmentChallenge : BaseChallenge() {

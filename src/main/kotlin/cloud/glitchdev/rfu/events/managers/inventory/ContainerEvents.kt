@@ -3,7 +3,7 @@ package cloud.glitchdev.rfu.events.managers.inventory
 import cloud.glitchdev.rfu.RiccioFishingUtils.mc
 import cloud.glitchdev.rfu.events.AbstractEventManager
 import cloud.glitchdev.rfu.events.EventManager
-import gg.essential.universal.utils.toUnformattedString
+import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import net.minecraft.world.item.ItemStack
 
 @EventManager(register = false)

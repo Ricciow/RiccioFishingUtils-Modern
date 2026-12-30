@@ -27,7 +27,7 @@ import cloud.glitchdev.rfu.utils.TextUtils
 import cloud.glitchdev.rfu.utils.World
 import cloud.glitchdev.rfu.utils.dsl.isUser
 import cloud.glitchdev.rfu.utils.dsl.toExactRegex
-import gg.essential.universal.utils.toUnformattedString
+import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap

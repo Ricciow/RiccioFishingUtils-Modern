@@ -1,4 +1,4 @@
-﻿package cloud.glitchdev.rfu.data.collections
+package cloud.glitchdev.rfu.data.collections
 
 import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.events.managers.chat.registerGameEvent
@@ -8,7 +8,7 @@ import cloud.glitchdev.rfu.events.managers.progress.registerSkillXpUpdateEvent
 import cloud.glitchdev.rfu.events.AutoRegister
 import cloud.glitchdev.rfu.events.RegisteredEvent
 import cloud.glitchdev.rfu.constants.skyblock.SkillType
-import gg.essential.universal.utils.toUnformattedString
+import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.HoverEvent
 

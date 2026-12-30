@@ -13,7 +13,7 @@ import cloud.glitchdev.rfu.feature.RFUFeature
 import cloud.glitchdev.rfu.feature.fishing.FishingSession
 import cloud.glitchdev.rfu.utils.Sounds
 import cloud.glitchdev.rfu.utils.World
-import gg.essential.universal.utils.toUnformattedString
+import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 
 @RFUFeature
 object LowManaAlert : Feature {

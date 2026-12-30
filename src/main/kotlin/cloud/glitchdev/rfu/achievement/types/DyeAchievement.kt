@@ -7,7 +7,7 @@ import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.events.managers.inventory.registerContainerOpenEvent
 import cloud.glitchdev.rfu.events.managers.loot.registerDyeDropEvent
 import cloud.glitchdev.rfu.utils.Coroutines
-import gg.essential.universal.utils.toUnformattedString
+import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import kotlinx.coroutines.Job
 import net.minecraft.core.component.DataComponents
 import net.minecraft.world.item.ItemStack

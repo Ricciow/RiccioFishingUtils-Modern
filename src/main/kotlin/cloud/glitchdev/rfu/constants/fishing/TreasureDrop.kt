@@ -2,7 +2,7 @@ package cloud.glitchdev.rfu.constants.fishing
 
 import cloud.glitchdev.rfu.constants.text.TextColor
 import cloud.glitchdev.rfu.utils.dsl.removeFormatting
-import gg.essential.universal.utils.toUnformattedString
+import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import net.minecraft.world.item.ItemStack
 
 enum class TreasureDrop(
