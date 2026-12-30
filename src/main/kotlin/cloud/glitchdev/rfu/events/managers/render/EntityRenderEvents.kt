@@ -14,7 +14,7 @@ object EntityRenderEvents : AbstractEventManager<(entity: Entity, frustum: Frust
         taskSnapshot = tasks.toTypedArray()
     }
 
-    fun hasTasks(): Boolean = taskSnapshot.isNotEmpty()
+    override fun hasTasks(): Boolean = taskSnapshot.isNotEmpty()
 
     fun shouldRender(entity: Entity, frustum: Frustum): Boolean {
         val snapshot = taskSnapshot
