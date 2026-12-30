@@ -68,6 +68,7 @@ data class NameStyle(
         const val MAX_SPREAD_PERCENT = 400
         const val DEFAULT_SPREAD_PERCENT = 100
         private const val SPREAD_REFERENCE_INTERVALS = 6
+        private const val MAX_BRIGHTEN_SCALE = 3f
 
         fun computeColorAt(
             effect: CosmeticEffect,
@@ -153,27 +154,22 @@ data class NameStyle(
             val target = minLuminance.coerceIn(0f, 0.9f)
             if (target <= 0f) return roundedRgb(red, green, blue)
 
-            var r = red / 255f
-            var g = green / 255f
-            var b = blue / 255f
+            var r = (red / 255f).coerceIn(0f, 1f)
+            var g = (green / 255f).coerceIn(0f, 1f)
+            var b = (blue / 255f).coerceIn(0f, 1f)
             val lum = relativeLuminance(r, g, b)
             if (lum >= target) return roundedRgb(red, green, blue)
 
+            // Cap multiplicative gain so near-black 8-bit quantization noise isn't amplified into vivid hues.
             val maxChannel = maxOf(r, g, b)
-            if (maxChannel <= 0.0001f) {
-                val gray = (target * 255f).roundToInt().coerceIn(0, 255)
-                return (gray shl 16) or (gray shl 8) or gray
+            if (lum > 0f && maxChannel > 0f) {
+                val scale = minOf(target / lum, 1f / maxChannel, MAX_BRIGHTEN_SCALE)
+                r = (r * scale).coerceIn(0f, 1f)
+                g = (g * scale).coerceIn(0f, 1f)
+                b = (b * scale).coerceIn(0f, 1f)
             }
 
-            // First raise brightness while preserving saturation and hue.
-            val scaleToTarget = target / lum
-            val maxScale = 1f / maxChannel
-            val scale = minOf(scaleToTarget, maxScale)
-            r = (r * scale).coerceIn(0f, 1f)
-            g = (g * scale).coerceIn(0f, 1f)
-            b = (b * scale).coerceIn(0f, 1f)
-
-            // If still below threshold at max saturation (e.g. pure blue), blend minimally toward white.
+            // Fill any remaining luminance gap by blending toward white (preserves hue smoothly into #000000).
             val scaledLum = relativeLuminance(r, g, b)
             if (scaledLum < target) {
                 val t = ((target - scaledLum) / (1f - scaledLum)).coerceIn(0f, 1f)
@@ -195,19 +191,22 @@ data class NameStyle(
         @JvmOverloads
         fun lerpRgb(startRgb: Int, endRgb: Int, factor: Float, minLuminance: Float = 0f): Int {
             val t = factor.coerceIn(0f, 1f)
-            val r1 = (startRgb shr 16) and 0xFF
-            val g1 = (startRgb shr 8) and 0xFF
-            val b1 = startRgb and 0xFF
+            // Brighten stops before interpolating so gradients stay smooth across dark/black stops.
+            val resolvedStart = enforceMinLuminance(startRgb, minLuminance)
+            val resolvedEnd = enforceMinLuminance(endRgb, minLuminance)
 
-            val r2 = (endRgb shr 16) and 0xFF
-            val g2 = (endRgb shr 8) and 0xFF
-            val b2 = endRgb and 0xFF
+            val r1 = (resolvedStart shr 16) and 0xFF
+            val g1 = (resolvedStart shr 8) and 0xFF
+            val b1 = resolvedStart and 0xFF
 
-            // Rounding near black can turn a warm color into pure red before brightening.
+            val r2 = (resolvedEnd shr 16) and 0xFF
+            val g2 = (resolvedEnd shr 8) and 0xFF
+            val b2 = resolvedEnd and 0xFF
+
             val r = r1 + (r2 - r1) * t
             val g = g1 + (g2 - g1) * t
             val b = b1 + (b2 - b1) * t
-            return packRgb(r, g, b, minLuminance)
+            return roundedRgb(r, g, b)
         }
 
         fun formatHex(rgb: Int): String = String.format("#%06X", rgb and RGB_MASK)
