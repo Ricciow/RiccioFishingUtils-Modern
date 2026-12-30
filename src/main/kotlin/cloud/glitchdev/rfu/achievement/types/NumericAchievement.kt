@@ -9,6 +9,7 @@ abstract class NumericAchievement : BaseAchievement() {
     
     var currentCount: Long = 0L
         protected set(value) {
+            if (field == value && field < targetCount) return
             field = value
             _progress = if (targetCount > 0L) value.toFloat() / targetCount.toFloat() else 1.0f
             if (field >= targetCount) {

@@ -18,6 +18,7 @@ abstract class NumericStageAchievement : StageAchievement() {
     open val targetCount: Long get() = getTargetCountForStage(currentStage)
     var currentCount: Long = 0L
         protected set(value) {
+            if (field == value && field < targetCount) return
             field = value
             if (field >= targetCount) {
                 advanceStage()

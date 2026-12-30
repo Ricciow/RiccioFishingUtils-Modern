@@ -58,16 +58,22 @@ object AchievementWindow : BaseWindow() {
             }
         }
 
-        scope.registerAchievementUnlockedEvent { _ ->
-            needsRefresh = true
+        scope.registerAchievementUnlockedEvent { achievement ->
+            if (RiccioFishingUtils.mc.gui.screen() === this && achievement.category == selectedCategory) {
+                needsRefresh = true
+            }
         }
 
-        scope.registerAchievementStageUnlockedEvent { _ ->
-            needsRefresh = true
+        scope.registerAchievementStageUnlockedEvent { achievement ->
+            if (RiccioFishingUtils.mc.gui.screen() === this && achievement.category == selectedCategory) {
+                needsRefresh = true
+            }
         }
 
-        scope.registerAchievementUpdatedEvent { _ ->
-            needsRefresh = true
+        scope.registerAchievementUpdatedEvent { achievement ->
+            if (RiccioFishingUtils.mc.gui.screen() === this && achievement.category == selectedCategory) {
+                needsRefresh = true
+            }
         }
     }
 

@@ -88,6 +88,7 @@ object PartyFinderWindow : BaseWindow(false), Feature {
     private var parties : List<FishingParty> = PartyFinderManager.parties
     private var partyCards : MutableList<UIPartyCard> = mutableListOf()
     private var isPeeking = false
+    private var filteringDirty = false
     private var pendingInfoMessage: Pair<String, Boolean>? = null
     private lateinit var peekHoverBlocker: UIContainer
 
@@ -109,10 +110,23 @@ object PartyFinderWindow : BaseWindow(false), Feature {
     private lateinit var emptyFilteredContainer : UIContainer
     private lateinit var emptyFilteredSubtext : RFUWrappedText
 
+    private fun isWindowVisible(): Boolean = isPeeking || mc.gui.screen() === this
+
+    private fun requestFiltering() {
+        if (isWindowVisible()) {
+            updateFiltering()
+        } else {
+            filteringDirty = true
+        }
+    }
+
     override fun onOpenWindow() {
         super.onOpenWindow()
         updateSeasonalComponents()
         newGuiScale = OtherSettings.partyFinderGuiScale.scaleValue
+        if (filteringDirty) {
+            updateFiltering()
+        }
         PartyWebSocket.requestPlayerRequisites()
         pendingInfoMessage?.let { [message, isWarning] ->
             showInfoMessage(message, isWarning)
@@ -178,10 +192,10 @@ object PartyFinderWindow : BaseWindow(false), Feature {
 
         scope.registerPartyListChangedEvent { parties ->
             this.parties = parties
-            updateFiltering()
+            requestFiltering()
         }
 
-        scope.registerSkillXpUpdateEvent(SkillType.FISHING) { _, _ -> updateFiltering() }
+        scope.registerSkillXpUpdateEvent(SkillType.FISHING) { _, _ -> requestFiltering() }
 
         scope.registerPartyCreatedEvent { party ->
             if (party.user == User.getUsername()) {
@@ -215,6 +229,9 @@ object PartyFinderWindow : BaseWindow(false), Feature {
 
                 if (!World.isOnAlpha) {
                     isPeeking = true
+                    if (filteringDirty) {
+                        updateFiltering()
+                    }
                     peekHoverBlocker.unhide()
                 }
                 if(creationOpen) {
@@ -549,6 +566,7 @@ object PartyFinderWindow : BaseWindow(false), Feature {
 
     fun updateFiltering() {
         if (!::scrollArea.isInitialized) return
+        filteringDirty = false
 
         val currentFilteredParties = filterContainer.applyFilter(parties)
         val showNoRequirements = currentFilteredParties.any { party ->
