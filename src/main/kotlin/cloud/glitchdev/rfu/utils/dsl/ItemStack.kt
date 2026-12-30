@@ -1,10 +1,12 @@
 package cloud.glitchdev.rfu.utils.dsl
 
+import cloud.glitchdev.rfu.mixin.CustomDataAccessor
 import com.google.common.collect.ImmutableMultimap
 import com.mojang.authlib.GameProfile
 import com.mojang.authlib.properties.Property
 import com.mojang.authlib.properties.PropertyMap
 import net.minecraft.core.component.DataComponents
+import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.chat.Component
 import net.minecraft.util.StringDecomposer
 import net.minecraft.world.item.FishingRodItem
@@ -33,9 +35,15 @@ fun ItemStack.isFishingRod() : Boolean {
     return item is FishingRodItem && hasDescriptionText("FISHING ROD")
 }
 
+@Suppress("CAST_NEVER_SUCCEEDS")
+private fun ItemStack.customDataTag(): CompoundTag? {
+    val customData = this[DataComponents.CUSTOM_DATA] ?: return null
+    return (customData as CustomDataAccessor).`rfu$getTag`()
+}
+
 fun ItemStack.skyblockId(): String? {
     if (this.isEmpty) return null
-    val tag = this[DataComponents.CUSTOM_DATA]?.copyTag() ?: return null
+    val tag = customDataTag() ?: return null
     val extraAttributes = tag.getCompound("ExtraAttributes").orElse(null)
     return extraAttributes?.getString("id")?.orElse(null)?.takeIf { it.isNotEmpty() }
         ?: tag.getString("id").orElse(null)?.takeIf { it.isNotEmpty() }
@@ -46,7 +54,7 @@ private val BOBBIN_TIME_REGEX = Regex("""\bBobbin['’]\s*Time\s+(III|IV|V|3|4|5
 fun ItemStack.bobbinTimeLevel(): Int {
     if (this.isEmpty) return 0
 
-    val tag = this[DataComponents.CUSTOM_DATA]?.copyTag()
+    val tag = customDataTag()
     val attributes = tag?.getCompound("ExtraAttributes")?.orElse(tag)
     val enchantments = attributes?.getCompound("enchantments")?.orElse(null)
     val dataLevel = enchantments?.getInt("ultimate_bobbin_time")?.orElse(null)
@@ -68,18 +76,19 @@ private val ENCHANT_LINE_REGEX = """^.+ ([IVXLCDM]+|\d+)$""".toRegex()
 
 fun ItemStack.getEnchantedBookName() : Component? {
     if (this.isEmpty) return null
-    val tag = this[DataComponents.CUSTOM_DATA]?.copyTag() ?: return null
+    val tag = customDataTag() ?: return null
     if (tag.getString("id").orElse(null) != "ENCHANTED_BOOK") return null
     val enchantments = tag.getCompound("enchantments").orElse(null) ?: return null
     if (enchantments.size() != 1) return null
 
-    val line = this[DataComponents.LORE]?.lines?.firstOrNull { line ->
+    val lore = this[DataComponents.LORE] ?: return null
+    for (line in lore.lines) {
         val plain = line.toUnformattedString().trim()
-        plain.isNotEmpty() && plain != "Combinable in Anvil"
-    } ?: return null
-
-    if (!ENCHANT_LINE_REGEX.matches(line.toUnformattedString().trim())) return null
-    return line.copy().withStyle { it.withBold(false) }
+        if (plain.isEmpty() || plain == "Combinable in Anvil") continue
+        if (!ENCHANT_LINE_REGEX.matches(plain)) return null
+        return line.copy().withStyle { it.withBold(false) }
+    }
+    return null
 }
 
 fun createPlayerHeadItemStack(skinTexture: String?): ItemStack? {
