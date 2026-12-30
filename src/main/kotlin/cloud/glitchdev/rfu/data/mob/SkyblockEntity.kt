@@ -11,6 +11,7 @@ import cloud.glitchdev.rfu.utils.RFULogger
 import cloud.glitchdev.rfu.utils.rendering.Render3D
 import cloud.glitchdev.rfu.utils.rendering.Render3DBuilder.Companion.sphere
 import cloud.glitchdev.rfu.utils.rendering.Render3DBuilder.Companion.text
+import cloud.glitchdev.rfu.utils.rendering.meshes.SphereMesh
 import cloud.glitchdev.rfu.constants.text.TextColor
 import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import cloud.glitchdev.rfu.events.managers.render.LevelRenderContext
@@ -303,21 +304,19 @@ class SkyblockEntity(
             val sc = seaCreature
             if (sc != null && SeaCreatureConfig.lootshareRange && sc.special && sc.lsRangeEnabled) {
                 val bColor = if ((mc.player?.distanceTo(modelEntity) ?: 0f) < 30f) {
-                    Color(85, 255, 85)
+                    LS_RANGE_IN_COLOR
                 } else {
                     Color.WHITE
                 }
 
                 Render3D.draw(context) {
-                    sphere {
+                    sphere(lsSphere) {
                         pos(entity)
                         radius = 30f
                         borderColor = bColor
-                        stacks = 32
-                        slices = 32
                         filled = SeaCreatureConfig.filledLsRange
                         if (SeaCreatureConfig.filledLsRange) {
-                            color = Color(255, 255, 255, 50)
+                            color = LS_RANGE_FILL_COLOR
                         }
                     }
                 }
@@ -402,6 +401,9 @@ class SkyblockEntity(
     )
 
     companion object {
+        private val lsSphere = SphereMesh(stacks = 32, slices = 32)
+        private val LS_RANGE_IN_COLOR = Color(85, 255, 85)
+        private val LS_RANGE_FILL_COLOR = Color(255, 255, 255, 50)
         private val entityRegex = """(?:﴾ )?\[Lv\d+] [^\sA-Za-z0-9_']+ (.+?)(?: (\d+[\.,]?\d*[kMB]?)/(\d+[\.,]?\d*[kMB]?)❤)?(?: ﴿)?( [✯\uE01A])?""".toRegex(RegexOption.IGNORE_CASE)
         private val corruptedRegex = """^aCorrupted (.+?)a$""".toRegex()
 

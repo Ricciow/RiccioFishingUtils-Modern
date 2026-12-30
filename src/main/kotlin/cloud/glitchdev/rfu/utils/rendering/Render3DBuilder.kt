@@ -8,19 +8,23 @@ import net.minecraft.resources.Identifier
 import net.minecraft.world.phys.Vec3
 import java.awt.Color
 import cloud.glitchdev.rfu.events.managers.render.LevelRenderContext
+import cloud.glitchdev.rfu.utils.rendering.meshes.CylinderMesh
+import cloud.glitchdev.rfu.utils.rendering.meshes.SphereMesh
 
 class Render3DBuilder(val shape: Shape, val context: LevelRenderContext) {
     var position: Vec3 = Vec3.ZERO
     var startPosition: Vec3 = Vec3.ZERO
     var radius: Float = 1.0f
     var size: Float = if (shape == Shape.PLAYER_HEAD) 8f else 1.0f
-    var skin: Identifier = DefaultPlayerSkin.getDefaultTexture()
+    var skin: Identifier? = null
     var showHat: Boolean = true
     var color: Color = Color.WHITE
     var borderColor: Color? = null
     var height: Float = if (shape == Shape.BEACON) BeaconRenderer.MAX_RENDER_Y.toFloat() else 0.0f
     var stacks: Int = 16
     var slices: Int = 16
+    var sphereMesh: SphereMesh? = null
+    var cylinderMesh: CylinderMesh? = null
     var lineWidth: Float = 2.0f
     var filled: Boolean = false
     var text: String = ""
@@ -65,18 +69,20 @@ class Render3DBuilder(val shape: Shape, val context: LevelRenderContext) {
 
     fun render() {
         when (shape) {
-            Shape.SPHERE -> Render3D.renderSphere(
-                position, radius, color, context, stacks, slices, lineWidth, filled, borderColor, scaleWithDistance
-            )
-            Shape.CYLINDER -> Render3D.renderCylinder(
-                position, radius, height, color, context, slices, borderColor, lineWidth, scaleWithDistance, topBorder, bottomBorder
-            )
+            Shape.SPHERE -> {
+                val mesh = sphereMesh ?: if (stacks > 0 && slices > 0) SphereMesh.of(stacks, slices) else return
+                mesh.render(position, radius, color, context, lineWidth, filled, borderColor, scaleWithDistance)
+            }
+            Shape.CYLINDER -> {
+                val mesh = cylinderMesh ?: if (slices > 0) CylinderMesh.of(slices) else return
+                mesh.render(position, radius, height, color, context, borderColor, lineWidth, scaleWithDistance, topBorder, bottomBorder)
+            }
             Shape.CUBE -> Render3D.renderCube(
                 position, size, color, context, filled, borderColor, lineWidth, scaleWithDistance
             )
             Shape.BEACON -> Render3D.renderBeacon(position, color, context, height.toInt())
             Shape.PLAYER_HEAD -> Render3D.renderPlayerHead(
-                position, skin, context, size, scale, showHat, seeThrough, scaleWithDistance
+                position, skin ?: DefaultPlayerSkin.getDefaultTexture(), context, size, scale, showHat, seeThrough, scaleWithDistance
             )
             Shape.LINE -> Render3D.renderLine(
                 startPosition, position, color, context, lineWidth, scaleWithDistance
@@ -88,12 +94,18 @@ class Render3DBuilder(val shape: Shape, val context: LevelRenderContext) {
     }
 
     companion object {
-        inline fun LevelRenderContext.sphere(block: Render3DBuilder.() -> Unit) {
-            Render3DBuilder(Shape.SPHERE, this).apply(block).render()
+        inline fun LevelRenderContext.sphere(mesh: SphereMesh? = null, block: Render3DBuilder.() -> Unit) {
+            Render3DBuilder(Shape.SPHERE, this).apply {
+                sphereMesh = mesh
+                block()
+            }.render()
         }
 
-        inline fun LevelRenderContext.cylinder(block: Render3DBuilder.() -> Unit) {
-            Render3DBuilder(Shape.CYLINDER, this).apply(block).render()
+        inline fun LevelRenderContext.cylinder(mesh: CylinderMesh? = null, block: Render3DBuilder.() -> Unit) {
+            Render3DBuilder(Shape.CYLINDER, this).apply {
+                cylinderMesh = mesh
+                block()
+            }.render()
         }
 
         inline fun LevelRenderContext.cube(block: Render3DBuilder.() -> Unit) {
