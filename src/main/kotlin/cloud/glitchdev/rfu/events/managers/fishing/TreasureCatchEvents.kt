@@ -53,7 +53,7 @@ object TreasureCatchEvents : AbstractEventManager<(item: ItemStack, amount: Int,
             reels.addLast(Reel(hook.id, hook.position(), now))
         }
 
-        scope.registerGameEvent(MessageTypes.TREASURES.regex) { _, _, match ->
+        scope.registerGameEvent(MessageTypes.TREASURES.regex) { _, _, _, match ->
             if (reels.isEmpty()) return@registerGameEvent
             val groups = match?.groupValues ?: return@registerGameEvent
             prune(System.currentTimeMillis())

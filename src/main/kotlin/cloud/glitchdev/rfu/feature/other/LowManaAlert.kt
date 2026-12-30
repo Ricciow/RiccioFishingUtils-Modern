@@ -30,7 +30,7 @@ object LowManaAlert : Feature {
         scope.onClose { resetState() }
         scope.registerJoinEvent { resetState() }
         scope.registerDisconnectEvent { resetState() }
-        scope.registerGameEvent(MANA_REGEX, isOverlay = true) { _, _, matches ->
+        scope.registerGameEvent(MANA_REGEX, isOverlay = true) { _, _, _, matches ->
             val settings = OtherSettings.lowMana
             if (!settings.enabled || !World.isInSkyblock) {
                 resetState()

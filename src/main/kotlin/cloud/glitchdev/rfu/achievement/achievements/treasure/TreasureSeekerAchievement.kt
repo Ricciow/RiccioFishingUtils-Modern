@@ -53,7 +53,7 @@ object TreasureSeekerAchievement : NumericAchievement(), IChecklistAchievement {
             }
         }
 
-        scope.registerGameEvent(MessageTypes.TREASURES.regex) { _, _, match ->
+        scope.registerGameEvent(MessageTypes.TREASURES.regex) { _, _, _, match ->
             val rawName = match?.groupValues?.getOrNull(2) ?: return@registerGameEvent
             TreasureDrop.fromName(rawName)?.let(::recordDrop)
         }

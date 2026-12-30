@@ -22,7 +22,7 @@ object SoThisIsWhatHardModeDoesAchievement : BaseAchievement() {
     val DEATH_REGEX = """ ☠ You were killed by Lord Jawbus.""".toExactRegex()
 
     override fun setupListeners(scope: EventScope) {
-        scope.registerGameEvent(DEATH_REGEX) { _, _, _ ->
+        scope.registerGameEvent(DEATH_REGEX) { _, _, _, _ ->
             if(LavaFishing.jawbus_hard_mode) {
                 complete()
             }

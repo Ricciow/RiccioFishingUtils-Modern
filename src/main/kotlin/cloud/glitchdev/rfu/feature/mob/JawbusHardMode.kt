@@ -28,7 +28,7 @@ object JawbusHardMode : Feature {
             updateHearts()
         }
 
-        scope.registerGameEvent(" ☠ You were killed by Lord Jawbus.".toExactRegex()) { _, _, _ ->
+        scope.registerGameEvent(" ☠ You were killed by Lord Jawbus.".toExactRegex()) { _, _, _, _ ->
             if(LavaFishing.jawbus_hard_mode) {
                 Coroutines.launch(scope) {
                     DeadWindow.open()

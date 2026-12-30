@@ -37,7 +37,7 @@ object WarpCommand : AbstractPartyCommand(
             recentlyTriggered.clear()
         }
 
-        scope.registerGameEvent(MUTED_MESSAGE_REGEX) { _, _, match ->
+        scope.registerGameEvent(MUTED_MESSAGE_REGEX) { _, _, _, match ->
             if (!PartySettings.togglePartyCommands || !PartySettings.warpOnMutedMessage || !isEnabled()) {
                 return@registerGameEvent
             }

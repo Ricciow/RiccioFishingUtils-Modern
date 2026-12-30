@@ -12,7 +12,7 @@ object PetLevelUpAlert : Feature {
     val LEVEL_UP_REGEX = """Your (.+) leveled up to level (\d+)!""".toExactRegex()
 
     override fun onInitialize(scope: EventScope) {
-        scope.registerGameEvent(LEVEL_UP_REGEX) { text, _, _ ->
+        scope.registerGameEvent(LEVEL_UP_REGEX) { text, _, _, _ ->
             if (!OtherSettings.petLevelUp.enabled) return@registerGameEvent
 
             val match = LEVEL_UP_REGEX.find(text.string) ?: return@registerGameEvent

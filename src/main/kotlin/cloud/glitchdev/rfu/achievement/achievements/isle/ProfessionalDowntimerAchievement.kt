@@ -21,7 +21,7 @@ object ProfessionalDowntimerAchievement : BaseAchievement() {
     val DEATH_REGEX = """ ☠ You (burned to death|were killed by Vanquisher).""".toExactRegex()
 
     override fun setupListeners(scope: EventScope) {
-        scope.registerGameEvent(DEATH_REGEX) { _, _, _ ->
+        scope.registerGameEvent(DEATH_REGEX) { _, _, _, _ ->
             complete()
         }
     }

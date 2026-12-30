@@ -14,7 +14,6 @@ import cloud.glitchdev.rfu.utils.Party
 import cloud.glitchdev.rfu.utils.dsl.escapeForRegex
 import cloud.glitchdev.rfu.utils.dsl.removeRankTag
 import cloud.glitchdev.rfu.utils.dsl.toExactRegex
-import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import kotlinx.coroutines.delay
 
 @AutoRegister
@@ -35,10 +34,8 @@ object PartyCommandManager : RegisteredEvent {
 
     override fun register(scope: EventScope) {
         updateCommandPrefix(PartySettings.partyCommandPrefix)
-        scope.registerAllowGameEvent { text, _, _ ->
+        scope.registerAllowGameEvent { _, message, _, _ ->
             if (!PartySettings.togglePartyCommands) return@registerAllowGameEvent true
-
-            val message = text.toUnformattedString()
             if (!message.startsWith("Party > ")) return@registerAllowGameEvent true
 
             val match = commandRegex.find(message) ?: return@registerAllowGameEvent true

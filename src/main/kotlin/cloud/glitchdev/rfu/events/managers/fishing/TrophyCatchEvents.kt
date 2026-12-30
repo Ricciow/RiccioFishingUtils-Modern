@@ -19,7 +19,7 @@ object TrophyCatchEvents : RegisteredEvent {
     val TROPHY_FISH_REGEX = """(?:\s*)?TROPHY FISH! You caught (?:an? )?(.+?) (BRONZE|SILVER|GOLD|DIAMOND)(?:\s+x(\d+))?!""".toExactRegex()
 
     override fun register(scope: EventScope) {
-        scope.registerGameEvent(TROPHY_FROG_REGEX) { _, _, matches ->
+        scope.registerGameEvent(TROPHY_FROG_REGEX) { _, _, _, matches ->
             val name = matches?.groupValues?.getOrNull(1) ?: return@registerGameEvent
             val tierStr = matches.groupValues.getOrNull(2)?.uppercase() ?: return@registerGameEvent
             val tier = TrophyTier.entries.find { it.name == tierStr } ?: return@registerGameEvent
@@ -28,7 +28,7 @@ object TrophyCatchEvents : RegisteredEvent {
             TrophyFrogCatchEventManager.runTasks(frog, tier, amount)
         }
 
-        scope.registerGameEvent(TROPHY_FISH_REGEX) { _, _, matches ->
+        scope.registerGameEvent(TROPHY_FISH_REGEX) { _, _, _, matches ->
             val name = matches?.groupValues?.getOrNull(1) ?: return@registerGameEvent
             val tierStr = matches.groupValues.getOrNull(2)?.uppercase() ?: return@registerGameEvent
             val tier = TrophyTier.entries.find { it.name == tierStr } ?: return@registerGameEvent

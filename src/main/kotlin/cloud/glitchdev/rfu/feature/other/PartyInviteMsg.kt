@@ -29,7 +29,7 @@ object PartyInviteMsg : Feature {
     private val ME_ONLY_REGEX = """^(me+(\sme+)*)[?.!]?$""".toRegex(RegexOption.IGNORE_CASE)
 
     override fun onInitialize(scope: EventScope) {
-        scope.registerGameEvent(CHAT_REGEX) { _, _, matches ->
+        scope.registerGameEvent(CHAT_REGEX) { _, _, _, matches ->
             if (!OtherSettings.partyInviteMsgs) return@registerGameEvent
 
             val groups = matches?.groupValues ?: return@registerGameEvent
@@ -50,7 +50,7 @@ object PartyInviteMsg : Feature {
             sendInviteMessage(scope, playerName)
         }
 
-        scope.registerGameEvent(BOOP_REGEX) { _, _, matches ->
+        scope.registerGameEvent(BOOP_REGEX) { _, _, _, matches ->
             if (!OtherSettings.partyInviteMsgs) return@registerGameEvent
             val player = matches?.groupValues?.getOrNull(1) ?: return@registerGameEvent
             if (player.isUser()) return@registerGameEvent

@@ -62,7 +62,7 @@ object HotSpotEvents : RegisteredEvent {
     override fun register(scope: EventScope) {
         HotspotCache.getCachedEntries(null)
 
-        scope.registerGameEvent("""Party > (?:\[[A-Z]+\+*] )?([0-9a-zA-Z_]{3,16}): (.*?) Hotspot (?:\||-) (-?\d+), (-?\d+), (-?\d+)""".toExactRegex()) { _, _, matches ->
+        scope.registerGameEvent("""Party > (?:\[[A-Z]+\+*] )?([0-9a-zA-Z_]{3,16}): (.*?) Hotspot (?:\||-) (-?\d+), (-?\d+), (-?\d+)""".toExactRegex()) { _, _, _, matches ->
             val groups = matches?.groupValues ?: return@registerGameEvent
             handleHotspotMessage(
                 sender = groups[1],
@@ -73,7 +73,7 @@ object HotSpotEvents : RegisteredEvent {
             )
         }
 
-        scope.registerGameEvent("""(?:Party > )?(?:\[[A-Z]+\+*] )?([0-9a-zA-Z_]{3,16}): x: (-?\d+), y: (-?\d+), z: (-?\d+) \| (?:(.*?) )?Hotspot(?: at [^|]+)?(?: \| @\w+)?""".toRegex()) { _, _, matches ->
+        scope.registerGameEvent("""(?:Party > )?(?:\[[A-Z]+\+*] )?([0-9a-zA-Z_]{3,16}): x: (-?\d+), y: (-?\d+), z: (-?\d+) \| (?:(.*?) )?Hotspot(?: at [^|]+)?(?: \| @\w+)?""".toRegex()) { _, _, _, matches ->
             val groups = matches?.groupValues ?: return@registerGameEvent
             val stat = groups[5].trim().ifBlank { "Unknown" }
             handleHotspotMessage(
@@ -85,7 +85,7 @@ object HotSpotEvents : RegisteredEvent {
             )
         }
 
-        scope.registerGameEvent("""(?:Party > )?(?:\[[A-Z]+\+*] )?([0-9a-zA-Z_]{3,16}): x: (-?\d+), y: (-?\d+), z: (-?\d+) \| ([^|]+) \| [a-zA-Z0-9_-]+""".toRegex()) { _, _, matches ->
+        scope.registerGameEvent("""(?:Party > )?(?:\[[A-Z]+\+*] )?([0-9a-zA-Z_]{3,16}): x: (-?\d+), y: (-?\d+), z: (-?\d+) \| ([^|]+) \| [a-zA-Z0-9_-]+""".toRegex()) { _, _, _, matches ->
             val groups = matches?.groupValues ?: return@registerGameEvent
             handleHotspotMessage(
                 sender = groups[1],

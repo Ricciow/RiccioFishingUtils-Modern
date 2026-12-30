@@ -30,7 +30,7 @@ object SkillTracker : RegisteredEvent {
     private val LORE_TOTAL_XP_REGEX = """^[\s-]*([0-9][0-9,]*(?:\.[0-9]+)?)\s*$""".toRegex()
 
     override fun register(scope: EventScope) {
-        scope.registerGameEvent(ACTION_BAR_REGEX, isOverlay = true) { msg, _, matches ->
+        scope.registerGameEvent(ACTION_BAR_REGEX, isOverlay = true) { msg, _, _, matches ->
             if (matches == null) return@registerGameEvent
             val gainedXpStr = matches.groupValues[1]
             val skillName = matches.groupValues[2]

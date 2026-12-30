@@ -76,17 +76,17 @@ object PetUpdateEventManager : AbstractEventManager<(pet: String?, petName: Stri
             }
         }
 
-        scope.registerGameEvent(AUTOPET_REGEX) { text, _, _ ->
+        scope.registerGameEvent(AUTOPET_REGEX) { text, _, _, _ ->
             val text = text.toFormattedString()
             val result = COLORED_AUTOPET_REGEX.find(text)?.groupValues ?: return@registerGameEvent
             updatePet(result.getOrNull(1))
         }
 
-        scope.registerGameEvent(DESPAWNED_REGEX) { _, _, _ ->
+        scope.registerGameEvent(DESPAWNED_REGEX) { _, _, _, _ ->
             updatePet(null)
         }
 
-        scope.registerGameEvent(LEVEL_UP_REGEX) { text, _, _ ->
+        scope.registerGameEvent(LEVEL_UP_REGEX) { text, _, _, _ ->
             val match = LEVEL_UP_REGEX.find(text.string) ?: return@registerGameEvent
             val leveledPetName = match.groupValues[1]
             val newLevel = match.groupValues[2]

@@ -51,7 +51,7 @@ object Chat : RegisteredEvent {
             true
         }
 
-        scope.registerAnyChatEvent(MUTE_REGEX) { _, matches ->
+        scope.registerAnyChatEvent(MUTE_REGEX) { _, _, matches ->
             val groups = matches?.groupValues ?: return@registerAnyChatEvent
             val days = groups.getOrNull(1)?.toLongOrNull() ?: 0L
             val hours = groups.getOrNull(2)?.toLongOrNull() ?: 0L

@@ -33,7 +33,7 @@ object DropEvents : RegisteredEvent {
     var dyeTimestamp : Long = 0L
 
     override fun register(scope: EventScope) {
-        scope.registerGameEvent { text, overlay, _ ->
+        scope.registerGameEvent { text, _, overlay, _ ->
             if (overlay) return@registerGameEvent
             val string = text.string.removeFormatting()
 

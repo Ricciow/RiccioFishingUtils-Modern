@@ -99,7 +99,7 @@ object CakeExpiredAlert : Feature {
             }
         }
 
-        scope.registerGameEvent(CAKE_EATEN_REGEX) { _, _, match ->
+        scope.registerGameEvent(CAKE_EATEN_REGEX) { _, _, _, match ->
             val effect = match?.groupValues?.getOrNull(1) ?: return@registerGameEvent
             inactiveSince = null
             cakes.eatCake(effect)

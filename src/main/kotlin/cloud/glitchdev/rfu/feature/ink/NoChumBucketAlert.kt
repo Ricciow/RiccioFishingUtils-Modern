@@ -20,13 +20,13 @@ object NoChumBucketAlert : Feature {
     private val bucketCollectedRegex = "You collected your filled Chum(?:cap)? Bucket!".toExactRegex()
 
     override fun onInitialize(scope: EventScope) {
-        scope.registerGameEvent(bucketPlacedRegex) { _, _, _ ->
+        scope.registerGameEvent(bucketPlacedRegex) { _, _, _, _ ->
             if (World.isInSkyblock) hasChumBucket = true
         }
-        scope.registerGameEvent(bucketPickedUpRegex) { _, _, _ ->
+        scope.registerGameEvent(bucketPickedUpRegex) { _, _, _, _ ->
             hasChumBucket = false
         }
-        scope.registerGameEvent(bucketCollectedRegex) { _, _, _ ->
+        scope.registerGameEvent(bucketCollectedRegex) { _, _, _, _ ->
             hasChumBucket = false
         }
         scope.registerJoinEvent { hasChumBucket = false }

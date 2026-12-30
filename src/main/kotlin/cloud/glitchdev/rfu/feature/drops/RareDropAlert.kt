@@ -24,7 +24,7 @@ import net.minecraft.network.chat.Component
 @RFUFeature
 object RareDropAlert : Feature {
     override fun onInitialize(scope: EventScope) {
-        scope.registerAllowGameEvent(DropEvents.RARE_DROP_REGEX) { _, _, matches ->
+        scope.registerAllowGameEvent(DropEvents.RARE_DROP_REGEX) { _, _, _, matches ->
             val dropName = matches?.groupValues?.getOrNull(1) ?: return@registerAllowGameEvent true
             val rareDrop = RareDrops.getRelatedDrop(dropName) ?: return@registerAllowGameEvent true
             !(DropsSettings.customRareDropMessage && rareDrop in DropsSettings.rareDrops)

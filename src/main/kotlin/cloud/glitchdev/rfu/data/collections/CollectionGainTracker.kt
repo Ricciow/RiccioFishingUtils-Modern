@@ -60,7 +60,7 @@ object CollectionGainTracker : RegisteredEvent {
         }
 
         // Track sack additions
-        scope.registerGameEvent(SACKS_MESSAGE_REGEX, isOverlay = false) { text, _, _ ->
+        scope.registerGameEvent(SACKS_MESSAGE_REGEX, isOverlay = false) { text, _, _, _ ->
             val hoverText = text.siblings.firstNotNullOfOrNull { component ->
                 val hover = component.style.hoverEvent
                 if (hover is HoverEvent.ShowText) {

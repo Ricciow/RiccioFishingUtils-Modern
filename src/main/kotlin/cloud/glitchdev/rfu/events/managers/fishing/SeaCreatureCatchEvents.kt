@@ -10,7 +10,6 @@ import cloud.glitchdev.rfu.events.AbstractEventManager
 import cloud.glitchdev.rfu.events.EventManager
 import cloud.glitchdev.rfu.events.RegisteredEvent
 import cloud.glitchdev.rfu.utils.dsl.toExactRegex
-import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import net.minecraft.world.phys.Vec3
 
 @EventManager
@@ -19,12 +18,12 @@ object SeaCreatureCatchEvents : AbstractEventManager<(SeaCreatures, doubleHook :
     var isDoubleHook = false
 
     override fun register(scope: EventScope) {
-        scope.registerGameEvent(DOUBLE_HOOK_REGEX) { _, _, _ ->
+        scope.registerGameEvent(DOUBLE_HOOK_REGEX) { _, _, _, _ ->
             isDoubleHook = true
         }
 
-        scope.registerGameEvent { message, _, _ ->
-            val sc = SeaCreatures.getByCatchMessage(message.toUnformattedString()) ?: return@registerGameEvent
+        scope.registerGameEvent { _, message, _, _ ->
+            val sc = SeaCreatures.getByCatchMessage(message) ?: return@registerGameEvent
             val bobber = mc.player?.fishing
             val checkPos = bobber?.position() ?: mc.player?.position() ?: Vec3.ZERO
             val hotspot = HotSpotEvents.getHotspotAt(checkPos)

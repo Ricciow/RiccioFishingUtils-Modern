@@ -24,7 +24,7 @@ object FrogcoinBlessingFeature : Feature {
     private val blessingRegex = """WISE! You've been granted \+(.+?) for (\d+)m while on the Lotus Atoll!""".toExactRegex()
 
     override fun onInitialize(scope: EventScope) {
-        scope.registerGameEvent(filter = blessingRegex) { _, _, match ->
+        scope.registerGameEvent(filter = blessingRegex) { _, _, _, match ->
             val matchResult = match ?: return@registerGameEvent
             val buffInfo = matchResult.groupValues[1]
             val durationMinutes = matchResult.groupValues[2].toLongOrNull() ?: 30L

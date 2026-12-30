@@ -13,7 +13,7 @@ object CocoonEvents : AbstractEventManager<(SeaCreatures) -> Unit, CocoonEvents.
     val COCOON_REGEX = """CAUGHT! You cocooned (?:an? )?(.+?)!""".toExactRegex()
 
     override fun register(scope: EventScope) {
-        scope.registerGameEvent(COCOON_REGEX) { _, _, matches ->
+        scope.registerGameEvent(COCOON_REGEX) { _, _, _, matches ->
             val scDisplayName = matches?.groupValues?.getOrNull(1)
             if (scDisplayName != null) {
                 val sc = SeaCreatures.entries.find { it.scDisplayName.equals(scDisplayName, ignoreCase = true) }

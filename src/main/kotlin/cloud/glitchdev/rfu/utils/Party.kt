@@ -101,7 +101,7 @@ object Party : RegisteredEvent {
             }
         }
 
-        scope.registerGameEvent("""You have joined ($PLAYER_REGEX)'s? party!""".toExactRegex()) { _, _, matches ->
+        scope.registerGameEvent("""You have joined ($PLAYER_REGEX)'s? party!""".toExactRegex()) { _, _, _, matches ->
             val matchGroups = matches?.groupValues ?: return@registerGameEvent
             val username = matchGroups[1].removeRankTag()
             if (username == requestedUser) {
@@ -116,7 +116,7 @@ object Party : RegisteredEvent {
             requestPartyInfo()
         }
 
-        scope.registerGameEvent("""($PLAYER_REGEX) joined the party\.""".toExactRegex()) { _, _, matches ->
+        scope.registerGameEvent("""($PLAYER_REGEX) joined the party\.""".toExactRegex()) { _, _, _, matches ->
             val matchGroups = matches?.groupValues ?: return@registerGameEvent
             val player = matchGroups[1].removeRankTag()
 
@@ -132,7 +132,7 @@ object Party : RegisteredEvent {
             requestPartyInfo()
         }
 
-        scope.registerGameEvent("""Party > ($PLAYER_REGEX): .*""".toExactRegex()) { _, _, matches ->
+        scope.registerGameEvent("""Party > ($PLAYER_REGEX): .*""".toExactRegex()) { _, _, _, matches ->
             val matchGroups = matches?.groupValues ?: return@registerGameEvent
             val username = matchGroups[1].removeRankTag()
             if (!members.containsKey(username)) {
@@ -148,25 +148,25 @@ object Party : RegisteredEvent {
                     "|$PLAYER_REGEX has disbanded the party!" +
                     "|You're not in a party right now\\.")
                 .toExactRegex()
-        ) { _, _, _ ->
+        ) { _, _, _, _ ->
             requestPartyInfo()
         }
 
-        scope.registerGameEvent("""Created a public party! Players can join with /party join .+""".toExactRegex()) { _, _, _ ->
+        scope.registerGameEvent("""Created a public party! Players can join with /party join .+""".toExactRegex()) { _, _, _, _ ->
             requestPartyInfo()
         }
 
-        scope.registerGameEvent("""$PLAYER_REGEX invited $PLAYER_REGEX to the party! They have 60 seconds to accept.""".toExactRegex()) { _, _, _ ->
+        scope.registerGameEvent("""$PLAYER_REGEX invited $PLAYER_REGEX to the party! They have 60 seconds to accept.""".toExactRegex()) { _, _, _, _ ->
             if(!inParty) {
                 requestPartyInfo()
             }
         }
 
-        scope.registerGameEvent("""The party was transferred to ($PLAYER_REGEX) by ($PLAYER_REGEX)""".toExactRegex()) { _, _, _ ->
+        scope.registerGameEvent("""The party was transferred to ($PLAYER_REGEX) by ($PLAYER_REGEX)""".toExactRegex()) { _, _, _, _ ->
             requestPartyInfo()
         }
 
-        scope.registerGameEvent("""The party was transferred to ($PLAYER_REGEX) because ($PLAYER_REGEX) left""".toExactRegex()) { _, _, _ ->
+        scope.registerGameEvent("""The party was transferred to ($PLAYER_REGEX) because ($PLAYER_REGEX) left""".toExactRegex()) { _, _, _, _ ->
             requestPartyInfo()
         }
 
@@ -175,16 +175,16 @@ object Party : RegisteredEvent {
                     "|was removed from your party because they disconnected\\." +
                     "|has been removed from the party\\.)"
                     ).toExactRegex()
-        ) { _, _, _ ->
+        ) { _, _, _, _ ->
             requestPartyInfo()
         }
 
-        scope.registerGameEvent("$PLAYER_REGEX enabled All Invite".toExactRegex()) { _, _, _ ->
+        scope.registerGameEvent("$PLAYER_REGEX enabled All Invite".toExactRegex()) { _, _, _, _ ->
             isAllInvite = true
             executePartyChange()
         }
 
-        scope.registerGameEvent("$PLAYER_REGEX disabled All Invite".toExactRegex()) { _, _, _ ->
+        scope.registerGameEvent("$PLAYER_REGEX disabled All Invite".toExactRegex()) { _, _, _, _ ->
             isAllInvite = false
             executePartyChange()
         }

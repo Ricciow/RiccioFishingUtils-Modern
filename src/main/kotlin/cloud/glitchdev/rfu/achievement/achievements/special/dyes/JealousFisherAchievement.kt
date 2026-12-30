@@ -24,7 +24,7 @@ object JealousFisherAchievement : BaseAchievement() {
     private val fishingDyes = setOf(Dyes.CARMINE, Dyes.AQUAMARINE, Dyes.TREASURE, Dyes.MIDNIGHT, Dyes.ICEBERG)
 
     override fun setupListeners(scope: EventScope) {
-        scope.registerGameEvent(filter = DropEvents.DYE_REGEX) { _, _, matches ->
+        scope.registerGameEvent(filter = DropEvents.DYE_REGEX) { _, _, _, matches ->
             val (_, username, dropName) = matches?.groupValues ?: return@registerGameEvent
             if (Dyes.getRelatedDye(dropName) in fishingDyes && !username.removeRankTag().isUser()) {
                 complete()

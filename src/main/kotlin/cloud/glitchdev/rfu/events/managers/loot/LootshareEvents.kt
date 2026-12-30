@@ -29,7 +29,7 @@ object LootshareEvents : AbstractEventManager<(contributors: List<String>, items
     private var processingJob: Job? = null
 
     override fun register(scope: EventScope) {
-        scope.registerGameEvent(LOOTSHARE_REGEX) { message, _, _ ->
+        scope.registerGameEvent(LOOTSHARE_REGEX) { message, _, _, _ ->
             val playerName = message.toFormattedString().substringAfter("§r§e§lLOOT SHARE §r§fYou received loot for assisting ")
             val nowMs = System.currentTimeMillis()
 

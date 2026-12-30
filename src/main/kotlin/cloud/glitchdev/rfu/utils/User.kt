@@ -51,7 +51,7 @@ object User : RegisteredEvent {
             }
         }
 
-        scope.registerAnyChatEvent(Regex("""Profile ID:\s*([a-fA-F0-9\-]+)""")) { _, matches ->
+        scope.registerAnyChatEvent(Regex("""Profile ID:\s*([a-fA-F0-9\-]+)""")) { _, _, matches ->
             val id = matches?.groupValues?.getOrNull(1)?.trim() ?: return@registerAnyChatEvent
             updateProfileId(id)
         }

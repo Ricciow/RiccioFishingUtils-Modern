@@ -119,7 +119,7 @@ object SurvivalistAchievement : StageAchievement() {
             }
         }
 
-        scope.registerGameEvent(DEATH_REGEX) { _, _, _ ->
+        scope.registerGameEvent(DEATH_REGEX) { _, _, _, _ ->
             trackingJawbus = null
             waitingForJawbus = false
         }
