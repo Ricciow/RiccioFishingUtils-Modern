@@ -180,7 +180,7 @@ object PartyFinderWindow : BaseWindow(false), Feature {
         creationArea.initialize(scope)
         scope.registerErrorMessageEvent { message, origin ->
             if (origin == "/app/party/join" || origin == "/app/party/report" || origin == "/app/party/delete") {
-                popup.showWarning(message)
+                popup.showWarning(PartyRequirementsManager.formatServerErrorMessage(message))
             }
         }
     }

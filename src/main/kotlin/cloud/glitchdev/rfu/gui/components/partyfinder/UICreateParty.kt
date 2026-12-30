@@ -116,7 +116,7 @@ class UICreateParty : UIContainer() {
 
         scope.registerErrorMessageEvent { message, origin ->
             if (!this.isHidden() && (origin == "/app/party/publish" || origin == "/app/party/edit")) {
-                popup.showWarning(message)
+                popup.showWarning(PartyRequirementsManager.formatServerErrorMessage(message))
                 submitButton.disabled = false
             }
         }
@@ -377,7 +377,7 @@ class UICreateParty : UIContainer() {
         } childOf reqContainer
 
         endermanToggle = UIToggleCard(party.getRequisite("enderman_9", "Enderman 9").toDataOption(), party.getRequisite("enderman_9", "Enderman 9").value) { selected ->
-            if (selected && !PartyRequirementsManager.hasEnderman9()) {
+            if (selected && !PartyRequirementsManager.hasEnderman9() && !PartyRequirementsManager.canRefreshFromServer()) {
                 endermanToggle.selected = false
                 val result = PartyRequirementsManager.PartyValidationResult.MissingRequisite("enderman_9", "Enderman 9")
                 popup.showWarning(result.getErrorMessage())
@@ -403,7 +403,7 @@ class UICreateParty : UIContainer() {
         } childOf reqContainer
 
         bloodshotToggle = UIToggleCard(party.getRequisite("bloodshot", "Bloodshot").toDataOption(), party.getRequisite("bloodshot", "Bloodshot").value) { selected ->
-            if (selected && !PartyRequirementsManager.hasBloodshotBelt()) {
+            if (selected && !PartyRequirementsManager.hasBloodshotBelt() && !PartyRequirementsManager.canRefreshFromServer()) {
                 bloodshotToggle.selected = false
                 val result = PartyRequirementsManager.PartyValidationResult.MissingRequisite("bloodshot", "Bloodshot")
                 popup.showWarning(result.getErrorMessage())
@@ -416,7 +416,7 @@ class UICreateParty : UIContainer() {
         } childOf reqContainer
 
         witherImpactToggle = UIToggleCard(party.getRequisite("wither_impact", "Wither Impact").toDataOption(), party.getRequisite("wither_impact", "Wither Impact").value) { selected ->
-            if (selected && !PartyRequirementsManager.hasWitherImpact()) {
+            if (selected && !PartyRequirementsManager.hasWitherImpact() && !PartyRequirementsManager.canRefreshFromServer()) {
                 witherImpactToggle.selected = false
                 val result = PartyRequirementsManager.PartyValidationResult.MissingRequisite("wither_impact", "Wither Impact")
                 popup.showWarning(result.getErrorMessage())
@@ -429,7 +429,7 @@ class UICreateParty : UIContainer() {
         } childOf reqContainer
 
         frozenBlazeToggle = UIToggleCard(party.getRequisite("frozen_blaze", "Frozen Blaze").toDataOption(), party.getRequisite("frozen_blaze", "Frozen Blaze").value) { selected ->
-            if (selected && !PartyRequirementsManager.hasFrozenBlaze()) {
+            if (selected && !PartyRequirementsManager.hasFrozenBlaze() && !PartyRequirementsManager.canRefreshFromServer()) {
                 frozenBlazeToggle.selected = false
                 val result = PartyRequirementsManager.PartyValidationResult.MissingRequisite("frozen_blaze", "Frozen Blaze")
                 popup.showWarning(result.getErrorMessage())
@@ -455,7 +455,7 @@ class UICreateParty : UIContainer() {
             initialIndex = bobbinTimeIndex(),
             onSelect = { option ->
                 val minimum = option.value as Int
-                if (minimum > 0 && !PartyRequirementsManager.hasBobbinTime(minimum)) {
+                if (minimum > 0 && !PartyRequirementsManager.hasBobbinTime(minimum) && !PartyRequirementsManager.canRefreshFromServer()) {
                     bobbinTimeSelector.setSelected(bobbinTimeSelector.values[bobbinTimeIndex()])
                     popup.showWarning(PartyRequirementsManager.PartyValidationResult.MissingRequisite(
                         "bobbin_time", option.label + " on all four armor pieces"
@@ -539,7 +539,7 @@ class UICreateParty : UIContainer() {
             updatePartyModel()
             saveSessionState()
             val validation = PartyRequirementsManager.canCreateParty(party)
-            if (!validation.isSuccess) {
+            if (!validation.isSuccess && !PartyRequirementsManager.shouldDeferValidationToServer(validation)) {
                 PartyFinderWindow.showValidationWarning(validation)
                 return@UIButton
             }
