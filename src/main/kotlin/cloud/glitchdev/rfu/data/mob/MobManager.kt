@@ -64,8 +64,7 @@ object MobManager : RegisteredEvent {
             val world = entity.level() as? ClientLevel ?: return@registerEntityDataEvent
             val trackedEntity = sbEntities[entity.id]
             if (trackedEntity != null) {
-                if (entity.id == trackedEntity.nameTagEntity.id) {
-                    trackedEntity.updateEntityData()
+                if (entity.id == trackedEntity.nameTagEntity.id && trackedEntity.updateEntityData()) {
                     MobUpdateEventManager.runTasks(trackedEntity)
                 }
             } else {
@@ -124,11 +123,15 @@ object MobManager : RegisteredEvent {
             checkPendingNametags(world)
             prunePersistedStates()
 
-            val toDispose = mutableSetOf<SkyblockEntity>()
-            for (sbEntity in uniqueSbEntities.toList()) {
-                revalidateMob(sbEntity, world, toDispose)
+            var toDispose: MutableSet<SkyblockEntity>? = null
+            if (uniqueSbEntities.isNotEmpty()) {
+                for (sbEntity in uniqueSbEntities.toList()) {
+                    if (revalidateMob(sbEntity, world)) {
+                        (toDispose ?: mutableSetOf<SkyblockEntity>().also { toDispose = it }).add(sbEntity)
+                    }
+                }
             }
-            if (toDispose.isNotEmpty()) {
+            if (toDispose != null) {
                 toDispose.forEach { removeEntity(it) }
                 MobDisposeEventManager.runTasks(toDispose)
             }
@@ -366,24 +369,22 @@ object MobManager : RegisteredEvent {
 
     private fun revalidateMob(
         sbEntity: SkyblockEntity,
-        world: ClientLevel,
-        toDispose: MutableSet<SkyblockEntity>
-    ) {
+        world: ClientLevel
+    ): Boolean {
         sbEntity.modelEntities.removeIf { !it.isAlive || it.isRemoved }
 
-        val deadParts = mutableListOf<Int>()
+        var deadParts: MutableList<Int>? = null
         sbEntity.parts.removeIf { part ->
             val dead = !part.isAlive || part.isRemoved
-            if (dead) deadParts.add(part.id)
+            if (dead) {
+                (deadParts ?: mutableListOf<Int>().also { deadParts = it }).add(part.id)
+            }
             dead
         }
-        for (partId in deadParts) {
-            sbEntities.remove(partId)
-        }
+        deadParts?.forEach { sbEntities.remove(it) }
 
         if (sbEntity.modelEntities.isEmpty()) {
-            toDispose.add(sbEntity)
-            return
+            return true
         }
 
         if (!sbEntity.modelEntity.isAlive || sbEntity.modelEntity.isRemoved) {
@@ -391,7 +392,7 @@ object MobManager : RegisteredEvent {
         }
 
         if (sbEntity.isDying) {
-            return
+            return false
         }
 
         val tagDead = sbEntity.outdatedNametag()
@@ -411,11 +412,11 @@ object MobManager : RegisteredEvent {
 
         if (!sbEntity.outdatedNametag()) {
             val oldHealth = sbEntity.healthStr
-            sbEntity.updateEntityData()
-            if (sbEntity.healthStr != oldHealth) {
+            if (sbEntity.updateEntityData() && sbEntity.healthStr != oldHealth) {
                 MobUpdateEventManager.runTasks(sbEntity)
             }
         }
+        return false
     }
 
     fun removeEntity(sbEntity: SkyblockEntity) {

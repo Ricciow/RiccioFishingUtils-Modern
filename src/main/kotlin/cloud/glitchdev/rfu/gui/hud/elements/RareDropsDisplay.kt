@@ -29,6 +29,7 @@ import cloud.glitchdev.rfu.gui.hud.AbstractFishingHudElement
 import cloud.glitchdev.rfu.gui.hud.HudElement
 import cloud.glitchdev.rfu.utils.dsl.toReadableString
 import cloud.glitchdev.rfu.utils.fishing.SeaCreatureAvailability
+import cloud.glitchdev.rfu.utils.gui.isHidden
 import java.awt.Color
 import net.minecraft.world.phys.Vec3
 import kotlin.math.ceil
@@ -80,6 +81,7 @@ object RareDropsDisplay : AbstractFishingHudElement("rareDropsDisplay") {
         }
 
         scope.registerTickEvent(interval = 20) {
+            if (!requirement || (!enabled && isHidden())) return@registerTickEvent
             updateState()
         }
     }

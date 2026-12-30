@@ -15,6 +15,7 @@ import cloud.glitchdev.rfu.utils.rendering.meshes.SphereMesh
 import cloud.glitchdev.rfu.constants.text.TextColor
 import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import cloud.glitchdev.rfu.events.managers.render.LevelRenderContext
+import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.decoration.ArmorStand
 import java.awt.Color
@@ -57,6 +58,7 @@ class SkyblockEntity(
     val createdAt : Instant = initialCreatedAt ?: (Clock.System.now() - (modelEntity.tickCount * 50L).milliseconds)
     private var cachedHealth: Long? = null
     private var cachedMaxHealth: Long? = null
+    private var lastParsedCustomName: Component? = null
 
     var healthStr: String = "0"
         set(value) {
@@ -258,21 +260,27 @@ class SkyblockEntity(
         val isSbEntity = isNameTagEntity(newTag)
         if (isSbEntity) {
             this.nameTagEntity = newTag
+            this.lastParsedCustomName = null
         } else {
             RFULogger.warn("Attempted to set a non-skyblock nametag to a Skyblock Entity")
         }
     }
 
-    fun updateEntityData() {
+    fun updateEntityData(): Boolean {
+        val customName = nameTagEntity.customName
+        if (customName === lastParsedCustomName && ::sbName.isInitialized) return false
         val newData = parseNameTag(nameTagEntity)
         if (newData != null) {
+            lastParsedCustomName = customName
             this.sbName = newData.sbName
             this.healthStr = newData.healthStr
             this.maxHealthStr = newData.maxHealthStr
             this.hasHealth = newData.hasHealth
             this.isShurikened = newData.isShurikened
+            return true
         } else {
             RFULogger.warn("Attempted to update Skyblock Entity Data without a Skyblock Entity")
+            return false
         }
     }
 
