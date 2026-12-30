@@ -1,8 +1,10 @@
 package cloud.glitchdev.rfu.gui.hud.elements
 
 import cloud.glitchdev.rfu.config.categories.GeneralFishing
+import cloud.glitchdev.rfu.constants.fishing.RodTimerFormat
 import cloud.glitchdev.rfu.gui.hud.AbstractTextHudElement
 import cloud.glitchdev.rfu.gui.hud.HudElement
+import cloud.glitchdev.rfu.gui.window.HudWindow
 import gg.essential.elementa.dsl.constrain
 import gg.essential.elementa.dsl.pixels
 import gg.essential.elementa.dsl.width
@@ -14,6 +16,10 @@ object RodTimerDisplay : AbstractTextHudElement("rodTimer") {
 
     var rodTime : Float = -1f
     var maxTime : Float = DEFAULT_MAX_TIME
+    private var cachedFormat: RodTimerFormat? = null
+    private var cachedScale: Float = Float.NaN
+    private var cachedWidth: Float = 0f
+
     override val relatedSetting = "Rod Timer"
     override val requirement: Boolean
         get() = GeneralFishing.rodTimerDisplay
@@ -31,19 +37,25 @@ object RodTimerDisplay : AbstractTextHudElement("rodTimer") {
             format.countdown(time, remainingFraction(time))
         }
 
-        val widest = listOf(
-            format.ready(),
-            format.countdown(DEFAULT_MAX_TIME, 1f),
-            format.countdown(0.1f, 0f),
-            string
-        ).flatMap { it.lines() }.maxOf { it.width(scale) }
+        if (cachedFormat !== format || cachedScale != scale) {
+            cachedFormat = format
+            cachedScale = scale
+            cachedWidth = listOf(
+                format.ready(),
+                format.countdown(DEFAULT_MAX_TIME, 1f),
+                format.countdown(0.1f, 0f)
+            ).flatMap { it.lines() }.maxOf { it.width(scale) }
 
-        container.constrain {
-            width = widest.pixels()
+            container.constrain { width = cachedWidth.pixels() }
+            text.constrain { x = format.alignment.toXConstraint() }
+            HudWindow.markHudDirty()
         }
 
-        text.constrain {
-            x = format.alignment.toXConstraint()
+        val currentWidth = if ('\n' in string) string.lineSequence().maxOf { it.width(scale) } else string.width(scale)
+        if (currentWidth > cachedWidth) {
+            cachedWidth = currentWidth
+            container.constrain { width = cachedWidth.pixels() }
+            HudWindow.markHudDirty()
         }
 
         text.setText(string, format.alignment)

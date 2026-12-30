@@ -29,6 +29,8 @@ abstract class AbstractTextHudElement(id : String) : AbstractHudElement(id) {
         text.setText(id)
     }
 
+    override val marksDirtyOnUpdate: Boolean = false
+
     override fun onUpdateState() {
         text.updateScale(scale)
     }
