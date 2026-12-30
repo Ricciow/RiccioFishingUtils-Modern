@@ -2,6 +2,7 @@ package cloud.glitchdev.rfu.config.categories
 
 import cloud.glitchdev.rfu.config.Category
 import cloud.glitchdev.rfu.constants.chat.PartyCommandListMode
+import cloud.glitchdev.rfu.party.PartyCommandManager
 import com.teamresourceful.resourcefulconfig.api.types.options.TranslatableValue
 
 object PartySettings : Category("Party") {
@@ -20,11 +21,11 @@ object PartySettings : Category("Party") {
         description = Literal("Enables or disables all party commands triggered via chat.")
     }
 
-    var partyCommandPrefix by string("!") {
+    var partyCommandPrefix by observable(string("!") {
         name = Literal("Command Prefix")
         description = Literal("The prefix used to trigger party commands (e.g. !help)")
         condition = { togglePartyCommands }
-    }
+    }) { _, newValue -> PartyCommandManager.updateCommandPrefix(newValue) }
 
     var spamCooldown by float(3f) {
         name = Literal("Command Cooldown (s)")

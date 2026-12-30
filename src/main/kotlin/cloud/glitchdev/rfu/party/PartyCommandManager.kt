@@ -20,8 +20,13 @@ import kotlinx.coroutines.delay
 @AutoRegister
 object PartyCommandManager : RegisteredEvent {
     private val commands = mutableMapOf<String, IPartyCommand>()
-    
     private val recentlyExecuted = mutableSetOf<String>()
+    private lateinit var commandRegex: Regex
+    private val templateRegexCache = mutableMapOf<Pair<String, Boolean>, Regex>()
+
+    fun updateCommandPrefix(prefix: String) {
+        commandRegex = """Party > ($PLAYER_REGEX): ${Regex.escape(prefix)}(\w+)(.*)""".toExactRegex()
+    }
 
     fun register(command: IPartyCommand) {
         commands[command.name.lowercase()] = command
@@ -29,14 +34,14 @@ object PartyCommandManager : RegisteredEvent {
     }
 
     override fun register(scope: EventScope) {
+        updateCommandPrefix(PartySettings.partyCommandPrefix)
         scope.registerAllowGameEvent { text, _, _ ->
             if (!PartySettings.togglePartyCommands) return@registerAllowGameEvent true
-            
+
             val message = text.toUnformattedString()
-            val prefix = PartySettings.partyCommandPrefix
-            val regex = """Party > ($PLAYER_REGEX): ${Regex.escape(prefix)}(\w+)(.*)""".toExactRegex()
-            
-            val match = regex.find(message) ?: return@registerAllowGameEvent true
+            if (!message.startsWith("Party > ")) return@registerAllowGameEvent true
+
+            val match = commandRegex.find(message) ?: return@registerAllowGameEvent true
             val matchGroups = match.groupValues
             val sender = matchGroups[1].removeRankTag()
             val commandName = matchGroups[2].lowercase()
@@ -79,10 +84,12 @@ object PartyCommandManager : RegisteredEvent {
     }
 
     private fun templateToRegex(template: String, exact: Boolean = false): Regex {
-        var pattern = template.escapeForRegex()
-        pattern = pattern.replace(Regex("""\\\{.*?\\\}"""), "(.*)")
-        pattern = pattern.replace(" ", "\\s+")
-        return (if (exact) "^$pattern$" else pattern).toRegex()
+        return templateRegexCache.getOrPut(template to exact) {
+            var pattern = template.escapeForRegex()
+            pattern = pattern.replace(Regex("""\\\{.*?\\\}"""), "(.*)")
+            pattern = pattern.replace(" ", "\\s+")
+            (if (exact) "^$pattern$" else pattern).toRegex()
+        }
     }
 
     private fun shouldExecute(command: IPartyCommand, sender: String): Boolean {

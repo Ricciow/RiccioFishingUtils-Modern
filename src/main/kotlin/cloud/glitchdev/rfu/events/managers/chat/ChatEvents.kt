@@ -126,9 +126,7 @@ object ChatEvents : RegisteredEvent {
         isOverlay: Boolean = false,
         callback: (text: Component, overlay: Boolean, matches: MatchResult?) -> Unit
     ): GameEventManager.GameEvent {
-        return registerAllowGameEvent(filter, priority) { text, overlay, matches ->
-            if (isOverlay != overlay) return@registerAllowGameEvent true
-
+        return registerAllowGameEvent(filter, priority, isOverlay) { text, overlay, matches ->
             callback(text, overlay, matches)
             true
         }
@@ -152,13 +150,15 @@ object ChatEvents : RegisteredEvent {
     }
 
     @ScopedRegistration
-    @Defaults("filter = null")
+    @Defaults("filter = null", "isOverlay = false")
     internal fun registerAllowGameEvent(
         filter: Regex? = null,
         priority: Int = DEFAULT_EVENT_PRIORITY,
+        isOverlay: Boolean = false,
         callback: (text: Component, overlay: Boolean, matches: MatchResult?) -> Boolean
     ): GameEventManager.GameEvent {
         return GameEventManager.GameEvent(priority) { text, overlay ->
+            if (isOverlay != overlay) return@GameEvent true
             if (filter != null) {
                 val match = filter.find(text.toUnformattedString()) ?: return@GameEvent true
                 return@GameEvent callback(text, overlay, match)
