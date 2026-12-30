@@ -91,47 +91,51 @@ object HudWindow : BaseWindow(false) {
 
     private const val HUD_CACHE_SAFETY_REFRESH_MS = 1000L
 
-    private var multiPassRenderer: HudMultiPassRenderer? = null
+    private class PassCacheState {
+        @Volatile
+        var dirty = true
+        var lastRenderMs = 0L
+        var lastWidth = 0
+        var lastHeight = 0
+        var lastScaleFactor = 0.0
+        var lastEmojisEnabled = false
+        var lastEmojiVersion = -1L
+        var lastTextBleed = false
+        var lastSkyOceanPatch = false
 
-    @Volatile
-    private var hudDirty = true
-    private var lastHudRenderMs = 0L
-    private var lastHudWindowWidth = 0
-    private var lastHudWindowHeight = 0
-    private var lastHudScaleFactor = 0.0
-    private var lastEmojisEnabled = false
-    private var lastEmojiVersion = -1L
-    private var lastTextBleed = false
-    private var lastSkyOceanPatch = false
+        fun canReuse(hasTexture: Boolean): Boolean {
+            if (dirty || !hasTexture) return false
+            if (UResolution.windowWidth != lastWidth || UResolution.windowHeight != lastHeight) return false
+            if (UResolution.scaleFactor != lastScaleFactor) return false
+            if (OtherSettings.emojis != lastEmojisEnabled) return false
+            if (EmojiPreferences.disabledVersion != lastEmojiVersion) return false
+            if (OtherSettings.patchElementaTextBleed != lastTextBleed) return false
+            if (OtherSettings.patchSkyOceanTextWidth != lastSkyOceanPatch) return false
+            if (System.currentTimeMillis() - lastRenderMs >= HUD_CACHE_SAFETY_REFRESH_MS) return false
+            return true
+        }
+
+        fun recordRendered() {
+            dirty = false
+            lastRenderMs = System.currentTimeMillis()
+            lastWidth = UResolution.windowWidth
+            lastHeight = UResolution.windowHeight
+            lastScaleFactor = UResolution.scaleFactor
+            lastEmojisEnabled = OtherSettings.emojis
+            lastEmojiVersion = EmojiPreferences.disabledVersion
+            lastTextBleed = OtherSettings.patchElementaTextBleed
+            lastSkyOceanPatch = OtherSettings.patchSkyOceanTextWidth
+        }
+    }
+
+    private var multiPassRenderer: HudMultiPassRenderer? = null
+    private val hudCache = PassCacheState()
+    private val inventoryCache = PassCacheState()
+    private var wasHoveringInventoryHud = false
 
     fun markHudDirty() {
-        hudDirty = true
-    }
-
-    private fun canReuseCachedHud(): Boolean {
-        if (hudDirty) return false
-        val renderer = multiPassRenderer ?: return false
-        if (!renderer.hasCachedHudTexture()) return false
-        if (UResolution.windowWidth != lastHudWindowWidth || UResolution.windowHeight != lastHudWindowHeight) return false
-        if (UResolution.scaleFactor != lastHudScaleFactor) return false
-        if (OtherSettings.emojis != lastEmojisEnabled) return false
-        if (EmojiPreferences.disabledVersion != lastEmojiVersion) return false
-        if (OtherSettings.patchElementaTextBleed != lastTextBleed) return false
-        if (OtherSettings.patchSkyOceanTextWidth != lastSkyOceanPatch) return false
-        if (System.currentTimeMillis() - lastHudRenderMs >= HUD_CACHE_SAFETY_REFRESH_MS) return false
-        return true
-    }
-
-    private fun recordHudRendered() {
-        hudDirty = false
-        lastHudRenderMs = System.currentTimeMillis()
-        lastHudWindowWidth = UResolution.windowWidth
-        lastHudWindowHeight = UResolution.windowHeight
-        lastHudScaleFactor = UResolution.scaleFactor
-        lastEmojisEnabled = OtherSettings.emojis
-        lastEmojiVersion = EmojiPreferences.disabledVersion
-        lastTextBleed = OtherSettings.patchElementaTextBleed
-        lastSkyOceanPatch = OtherSettings.patchSkyOceanTextWidth
+        hudCache.dirty = true
+        inventoryCache.dirty = true
     }
 
     override fun uCreateRenderer(): Renderer {
@@ -143,13 +147,30 @@ object HudWindow : BaseWindow(false) {
 
     override fun uExtractRenderState(mouseX: Int, mouseY: Int, partialTicks: Float): RenderState {
         val pass = currentRenderPass
-        if (pass == RenderPass.HUD && !isEditingOpen && canReuseCachedHud()) {
-            return HudMultiPassRenderState(renderState = null, pass = RenderPass.HUD)
+        if (!isEditingOpen) {
+            if (pass == RenderPass.HUD && hudCache.canReuse(multiPassRenderer?.hasCachedHudTexture() == true)) {
+                return HudMultiPassRenderState(renderState = null, pass = RenderPass.HUD)
+            }
+            if (pass == RenderPass.INVENTORY) {
+                val isHovering = isInteractingWithHud || getHoveredElement(mouseX.toDouble(), mouseY.toDouble()) != null
+                if (!isHovering && !wasHoveringInventoryHud &&
+                    inventoryCache.canReuse(multiPassRenderer?.hasCachedInventoryTexture() == true)
+                ) {
+                    return HudMultiPassRenderState(renderState = null, pass = RenderPass.INVENTORY)
+                }
+                window.prepareFrame()
+                val extracted = window.extractRenderState()
+                wasHoveringInventoryHud = isHovering
+                if (!isHovering) {
+                    inventoryCache.recordRendered()
+                }
+                return HudMultiPassRenderState(renderState = extracted, pass = RenderPass.INVENTORY)
+            }
         }
         window.prepareFrame()
         val extracted = window.extractRenderState()
         if (pass == RenderPass.HUD && !isEditingOpen) {
-            recordHudRendered()
+            hudCache.recordRendered()
         }
         return HudMultiPassRenderState(renderState = extracted, pass = pass)
     }
@@ -167,6 +188,7 @@ object HudWindow : BaseWindow(false) {
             hudLoaded = false
             currentContainerScreen = null
             isInteractingWithHud = false
+            wasHoveringInventoryHud = false
             isExportMode = false
             stopEditing()
             val isCurrentScreen = mc.gui.screen() === this
@@ -260,6 +282,7 @@ object HudWindow : BaseWindow(false) {
         if (!hudLoaded) return
         currentContainerScreen = screen
         isInteractingWithHud = false
+        wasHoveringInventoryHud = false
         for (element in hudElements) {
             element.updateState()
         }
@@ -270,6 +293,7 @@ object HudWindow : BaseWindow(false) {
         if (!hudLoaded) return
         currentContainerScreen = null
         isInteractingWithHud = false
+        wasHoveringInventoryHud = false
         if (OtherSettings.patchElementaMemoryLeaks) {
             window.invalidateCachedConstraints()
         }
@@ -279,8 +303,18 @@ object HudWindow : BaseWindow(false) {
         markHudDirty()
     }
 
+    fun shouldRenderOnInventory(): Boolean {
+        if (!hudLoaded || isEditingOpen) return false
+        for (element in hudElements) {
+            if (element.renderOnInventory && !element.isHidden() && element.isOnInventory) {
+                return true
+            }
+        }
+        return false
+    }
+
     fun renderOnInventory(context: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, deltaTicks: Float) {
-        if (!hudLoaded || isEditingOpen) return
+        if (!shouldRenderOnInventory()) return
         currentRenderPass = RenderPass.INVENTORY
         try {
             //~ if >=26.4 'extractRenderState(context, mouseX, mouseY, deltaTicks)' -> 'extractRenderState(context)' {
@@ -307,6 +341,7 @@ object HudWindow : BaseWindow(false) {
         val hovered = getHoveredElement(mouseX, mouseY)
         if (hovered != null && hovered.isClickableOnInventory) {
             isInteractingWithHud = true
+            inventoryCache.dirty = true
             hovered.mouseClick(mouseX, mouseY, button)
             return true
         }
@@ -318,6 +353,9 @@ object HudWindow : BaseWindow(false) {
         val wasInteracting = isInteractingWithHud
         window.mouseRelease()
         isInteractingWithHud = false
+        if (wasInteracting) {
+            inventoryCache.dirty = true
+        }
         return wasInteracting
     }
 
@@ -333,6 +371,7 @@ object HudWindow : BaseWindow(false) {
         if (isEditingOpen) return false
         val hovered = getHoveredElement(mouseX, mouseY)
         if (hovered != null && hovered.isClickableOnInventory) {
+            inventoryCache.dirty = true
             hovered.mouseScroll(scrollX, scrollY)
             return true
         }

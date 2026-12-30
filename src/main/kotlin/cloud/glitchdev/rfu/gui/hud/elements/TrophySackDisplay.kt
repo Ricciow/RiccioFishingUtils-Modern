@@ -33,6 +33,7 @@ import gg.essential.elementa.dsl.pixels
 import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.core.component.DataComponents
+import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.item.ItemStack
 import java.util.Locale
@@ -103,18 +104,20 @@ object TrophySackDisplay : AbstractTextHudElement("trophySackDisplay") {
     )
 
     private var currentSackData: SackData? = null
+    private var cachedTitle: Component? = null
+    private var cachedIsTrophySack: Boolean = false
 
     override fun onInitialize(scope: EventScope) {
         super.onInitialize(scope)
 
         scope.registerContainerOpenEvent { _, _, _ ->
-            if (isOnInventory) {
+            if (requirement && isOnInventory) {
                 updateState()
             }
         }
 
         scope.registerSetSlotEvent { _, _, _ ->
-            if (isOnInventory) {
+            if (requirement && isOnInventory) {
                 updateState()
             }
         }
@@ -122,8 +125,13 @@ object TrophySackDisplay : AbstractTextHudElement("trophySackDisplay") {
 
     private fun isTrophySack(screen: AbstractContainerScreen<*>?): Boolean {
         if (screen == null) return false
-        val title = screen.title.toUnformattedString().trim()
-        return SACK_TITLE_REGEX.matches(title)
+        val titleComponent = screen.title
+        if (titleComponent === cachedTitle) return cachedIsTrophySack
+        val title = titleComponent.toUnformattedString().trim()
+        val matches = SACK_TITLE_REGEX.matches(title)
+        cachedTitle = titleComponent
+        cachedIsTrophySack = matches
+        return matches
     }
 
     override fun onUpdateState() {

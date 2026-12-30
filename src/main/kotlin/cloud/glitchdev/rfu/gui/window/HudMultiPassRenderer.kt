@@ -1,5 +1,6 @@
 package cloud.glitchdev.rfu.gui.window
 
+import gg.essential.elementa.renderer.ElementaRenderState
 import gg.essential.elementa.renderer.ElementaRenderer
 import gg.essential.universal.UGraphics
 import gg.essential.universal.UScreen
@@ -12,6 +13,7 @@ class HudMultiPassRenderer : UScreen.Renderer {
     private var lastWidth = 0
     private var lastHeight = 0
     private var hudTexture: UGpuTextureView? = null
+    private var inventoryTexture: UGpuTextureView? = null
     private val overlayTextures = mutableListOf<UGpuTextureView>()
     private var overlayIndex = 0
 
@@ -20,6 +22,8 @@ class HudMultiPassRenderer : UScreen.Renderer {
     }
 
     fun hasCachedHudTexture(): Boolean = hudTexture != null
+
+    fun hasCachedInventoryTexture(): Boolean = inventoryTexture != null
 
     private fun ensureSize(width: Int, height: Int) {
         if (lastWidth == width && lastHeight == height) return
@@ -30,6 +34,11 @@ class HudMultiPassRenderer : UScreen.Renderer {
             it.close()
         }
         hudTexture = null
+        inventoryTexture?.let {
+            it.texture.close()
+            it.close()
+        }
+        inventoryTexture = null
         for (tv in overlayTextures) {
             tv.texture.close()
             tv.close()
@@ -51,24 +60,37 @@ class HudMultiPassRenderer : UScreen.Renderer {
         return device.createTextureView(texture, 0, 1)
     }
 
+    private fun renderCachedPass(
+        renderState: ElementaRenderState?,
+        getTexture: () -> UGpuTextureView?,
+        storeTexture: (UGpuTextureView) -> Unit,
+        missingMessage: String,
+    ): UGpuTextureView {
+        if (renderState == null) return checkNotNull(getTexture()) { missingMessage }
+        val width = if (renderState.screenWidth > 0) renderState.screenWidth else 1
+        val height = if (renderState.screenHeight > 0) renderState.screenHeight else 1
+        ensureSize(width, height)
+
+        val textureView = getTexture() ?: createTextureView(width, height).also(storeTexture)
+        elementaRenderer.renderToTexture(
+            textureView,
+            0, 0,
+            0, 0,
+            width, height,
+            renderState,
+        )
+        return textureView
+    }
+
     override fun render(state: UScreen.RenderState): UGpuTextureView {
         state as HudMultiPassRenderState
 
         if (state.pass == HudWindow.RenderPass.HUD) {
-            val renderState = state.renderState ?: return checkNotNull(hudTexture) { "Cached HUD texture missing" }
-            val width = if (renderState.screenWidth > 0) renderState.screenWidth else 1
-            val height = if (renderState.screenHeight > 0) renderState.screenHeight else 1
-            ensureSize(width, height)
+            return renderCachedPass(state.renderState, { hudTexture }, { hudTexture = it }, "Cached HUD texture missing")
+        }
 
-            val textureView = hudTexture ?: createTextureView(width, height).also { hudTexture = it }
-            elementaRenderer.renderToTexture(
-                textureView,
-                0, 0,
-                0, 0,
-                width, height,
-                renderState,
-            )
-            return textureView
+        if (state.pass == HudWindow.RenderPass.INVENTORY) {
+            return renderCachedPass(state.renderState, { inventoryTexture }, { inventoryTexture = it }, "Cached inventory HUD texture missing")
         }
 
         val renderState = checkNotNull(state.renderState) { "Non-HUD pass requires an ElementaRenderState" }
@@ -100,6 +122,11 @@ class HudMultiPassRenderer : UScreen.Renderer {
             it.close()
         }
         hudTexture = null
+        inventoryTexture?.let {
+            it.texture.close()
+            it.close()
+        }
+        inventoryTexture = null
         for (tv in overlayTextures) {
             tv.texture.close()
             tv.close()
