@@ -1,9 +1,9 @@
 package cloud.glitchdev.rfu.gui.components.cosmetics
 
 import cloud.glitchdev.rfu.RiccioFishingUtils.mc
-import cloud.glitchdev.rfu.constants.text.Emoji
 import cloud.glitchdev.rfu.constants.text.EmojiData
 import cloud.glitchdev.rfu.constants.text.EmojiSpriteMetrics
+import cloud.glitchdev.rfu.feature.other.EmojiSearch
 import cloud.glitchdev.rfu.gui.UIScheme
 import cloud.glitchdev.rfu.gui.components.UIButton
 import cloud.glitchdev.rfu.gui.components.colors
@@ -209,9 +209,7 @@ class UIEmojiPickerOverlay : UIRoundedRectangle(4f) {
         val matches = if (query.isEmpty()) {
             catalog
         } else {
-            catalog.mapNotNull { emoji -> searchRank(emoji, query)?.let { it to emoji } }
-                .sortedBy { it.first }
-                .map { it.second }
+            EmojiSearch.searchCatalog(catalog, query)
         }
 
         val includeNone = query.isEmpty() ||
@@ -434,23 +432,6 @@ class UIEmojiPickerOverlay : UIRoundedRectangle(4f) {
                 x = CenterConstraint()
                 y = CenterConstraint()
             } childOf lockBackground
-        }
-    }
-
-    private fun searchRank(emoji: EmojiData, query: String): Int? {
-        val shortcuts = emoji.aliases + emoji.id + emoji.customTriggers.map { it.trim(':') }
-        if (shortcuts.any { it.equals(query, ignoreCase = true) }) return 0
-
-        val fields = shortcuts + listOfNotNull(
-            emoji.displayName,
-            emoji.category,
-            Emoji.formatDisplayName(emoji.category),
-            emoji.subcategory
-        )
-        return when {
-            fields.any { it.startsWith(query, ignoreCase = true) } -> 1
-            fields.any { it.contains(query, ignoreCase = true) } -> 2
-            else -> null
         }
     }
 }

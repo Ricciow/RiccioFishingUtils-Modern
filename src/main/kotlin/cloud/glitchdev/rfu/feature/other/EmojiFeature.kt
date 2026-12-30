@@ -84,6 +84,7 @@ object EmojiFeature : Feature {
     override fun onInitialize(scope: EventScope) {
         scope.registerModifyChatEvent { message ->
             if (!OtherSettings.emojis) return@registerModifyChatEvent message
+            recordOutgoingUsage(message)
             val expanded = expandOutgoing(message)
             if (isValidOutgoingMessage(expanded)) expanded else message
         }
@@ -91,9 +92,17 @@ object EmojiFeature : Feature {
         scope.registerModifyCommandEvent { command ->
             if (!OtherSettings.emojis) return@registerModifyCommandEvent command
             val messageStart = chatCommandMessageStart(command) ?: return@registerModifyCommandEvent command
-            val expanded = command.substring(0, messageStart) + expandOutgoing(command.substring(messageStart))
+            val messagePart = command.substring(messageStart)
+            recordOutgoingUsage(messagePart)
+            val expanded = command.substring(0, messageStart) + expandOutgoing(messagePart)
             if (isValidOutgoingMessage(expanded)) expanded else command
         }
+    }
+
+    private fun recordOutgoingUsage(text: String) {
+        val matches = findEmojiMatches(text)
+        if (matches.isEmpty()) return
+        EmojiPreferences.recordUsage(matches.map { it.emoji })
     }
 
     private fun isValidOutgoingMessage(message: String): Boolean =

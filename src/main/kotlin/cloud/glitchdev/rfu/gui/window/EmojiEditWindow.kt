@@ -4,6 +4,7 @@ import cloud.glitchdev.rfu.RiccioFishingUtils.mc
 import cloud.glitchdev.rfu.constants.text.Emoji
 import cloud.glitchdev.rfu.constants.text.EmojiData
 import cloud.glitchdev.rfu.data.other.EmojiPreferences
+import cloud.glitchdev.rfu.feature.other.EmojiSearch
 import cloud.glitchdev.rfu.gui.UIScheme
 import cloud.glitchdev.rfu.gui.components.checkbox.UICheckbox
 import cloud.glitchdev.rfu.gui.components.colors
@@ -180,9 +181,7 @@ class EmojiEditWindow(private val parentScreen: Screen? = null) : BaseWindow(tru
         val matches = if (query.isEmpty()) {
             categories[selected].orEmpty()
         } else {
-            catalog.mapNotNull { emoji -> searchRank(emoji, query)?.let { it to emoji } }
-                .sortedBy { it.first }
-                .map { it.second }
+            EmojiSearch.searchCatalog(catalog, query)
         }
         val status = when {
             query.isEmpty() -> ""
@@ -199,33 +198,19 @@ class EmojiEditWindow(private val parentScreen: Screen? = null) : BaseWindow(tru
         if (query.isEmpty()) {
             val sections = visible.groupBy { it.subcategory }
                 .toSortedMap(nullsLast(String.CASE_INSENSITIVE_ORDER.thenBy { it }))
-            for ((subcategory, emojis) in sections) {
+            for ([subcategory, emojis] in sections) {
                 if (subcategory != null || sections.size > 1) addSectionDivider(subcategory ?: "Other")
                 emojis.forEach(::addEmoji)
             }
         } else {
-            for ((section, emojis) in visible.groupBy { it.category to it.subcategory }) {
-                val (category, subcategory) = section
+            for ([section, emojis] in visible.groupBy { it.category to it.subcategory }) {
+                val [category, subcategory] = section
                 val title = Emoji.formatDisplayName(category)
                 addSectionDivider(if (subcategory == null) title else "$title / $subcategory")
                 emojis.forEach(::addEmoji)
             }
         }
         emojiList.scrollToTop(smoothScroll = false)
-    }
-
-    private fun searchRank(emoji: EmojiData, query: String): Int? {
-        val shortcuts = emoji.aliases + emoji.customTriggers.map { it.trim(':') }
-        if (shortcuts.any { it.equals(query, ignoreCase = true) }) return 0
-
-        val fields = shortcuts + listOfNotNull(
-            emoji.displayName, emoji.category, Emoji.formatDisplayName(emoji.category), emoji.subcategory,
-        )
-        return when {
-            fields.any { it.startsWith(query, ignoreCase = true) } -> 1
-            fields.any { it.contains(query, ignoreCase = true) } -> 2
-            else -> null
-        }
     }
 
     private fun addSectionDivider(title: String) {

@@ -12,6 +12,7 @@
 - Locked cosmetics can now be edited and previewed before unlocking.
 - Party descriptions made entirely of emojis now display them larger in the Party Finder.
 - Significantly improved overall mod performance (~45% lower CPU usage).
+- Improved emoji suggestions and search with smarter matching
 
 ### Fixes
 - Fixed narrow emojis being misaligned horizontally.

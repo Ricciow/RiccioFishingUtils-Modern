@@ -20,6 +20,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 @Mixin(CommandSuggestions.class)
@@ -30,6 +31,8 @@ public abstract class CommandSuggestionsMixin {
     private CompletableFuture<Suggestions> pendingSuggestions;
     @Shadow
     private boolean allowSuggestions;
+    @Shadow
+    private boolean keepSuggestions;
     @Shadow @Final
     private Minecraft minecraft;
     @Shadow
@@ -39,6 +42,7 @@ public abstract class CommandSuggestionsMixin {
 
     @Inject(method = "updateCommandInfo", at = @At("TAIL"))
     private void rfu$onUpdateCommandInfo(CallbackInfo ci) {
+        if (this.keepSuggestions) return;
         CompletableFuture<Suggestions> emojiFuture = EmojiAutocomplete.getEmojiSuggestions(this.input.getValue(), this.input.getCursorPosition());
         if (emojiFuture != null) {
             this.pendingSuggestions = emojiFuture;
@@ -47,6 +51,22 @@ public abstract class CommandSuggestionsMixin {
                 this.showSuggestions(false);
             }
         }
+    }
+
+    @WrapOperation(
+        method = "showSuggestions",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/CommandSuggestions;sortSuggestions(Lcom/mojang/brigadier/suggestion/Suggestions;)Ljava/util/List;")
+    )
+    private List<Suggestion> rfu$preserveEmojiSuggestionOrder(
+        CommandSuggestions instance,
+        Suggestions suggestions,
+        Operation<List<Suggestion>> original
+    ) {
+        List<Suggestion> list = suggestions.getList();
+        if (!list.isEmpty() && list.getFirst() instanceof EmojiSuggestion) {
+            return list;
+        }
+        return original.call(instance, suggestions);
     }
 
     @WrapOperation(

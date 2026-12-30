@@ -194,8 +194,8 @@ object OtherSettings : Category("Other") {
 
     var requiredChars by int(2) {
         name = Literal("Matching Chars Requirement")
-        description = Literal("Changes the minimum amount of matching chars required to display the suggestions")
-        range = 1..3
+        description = Literal("Changes the minimum amount of matching chars required to display the suggestions (0 shows recent emojis immediately after ':')")
+        range = 0..3
         condition = { emojis }
         slider = true
     }

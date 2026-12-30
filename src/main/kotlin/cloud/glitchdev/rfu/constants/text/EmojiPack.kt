@@ -158,12 +158,17 @@ internal object EmojiPack {
             val aliases = metadata.aliases.orEmpty().filter { it.isNotBlank() }
             val resolvedAliases = if (metadata.useIdAsAlias) listOf(id) + aliases else aliases
             val customTriggers = metadata.customTriggers.orEmpty().filter { it.isNotBlank() }
+            val keywords = metadata.keywords.orEmpty()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .distinctBy { it.lowercase() }
             val category = metadata.category?.takeIf { it.isNotBlank() } ?: "general"
             Entry(
                 emoji = EmojiData(
                     sprite = spriteId,
                     aliases = resolvedAliases,
                     customTriggers = customTriggers,
+                    keywords = keywords,
                     textReplacement = metadata.textReplacement?.let { text ->
                         formattingCode.replace(text) { "§${it.groupValues[1]}" }
                     },
@@ -211,6 +216,7 @@ internal object EmojiPack {
         val spriteId: String? = null,
         val aliases: List<String>? = emptyList(),
         val customTriggers: List<String>? = emptyList(),
+        val keywords: List<String>? = emptyList(),
         val textReplacement: String? = null,
         val messageReplacement: String? = null,
         val height: Int = 8,

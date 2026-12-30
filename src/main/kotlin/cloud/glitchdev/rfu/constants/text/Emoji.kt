@@ -12,6 +12,7 @@ data class EmojiData(
     val sprite: String?,
     val aliases: List<String>,
     val customTriggers: List<String> = emptyList(),
+    val keywords: List<String> = emptyList(),
     val textReplacement: String? = null,
     val height: Int = 8,
     val ascent: Int = 7,
