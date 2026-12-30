@@ -13,6 +13,7 @@ import cloud.glitchdev.rfu.constants.ui.VisiblePlayerEquipment
 import cloud.glitchdev.rfu.constants.text.TextColor.LIGHT_RED
 import cloud.glitchdev.rfu.feature.other.HidePlayers
 import cloud.glitchdev.rfu.gui.window.EmojiEditWindow
+import cloud.glitchdev.rfu.utils.ItemCountUtils
 
 object OtherSettings : Category("Other") {
 
@@ -38,10 +39,10 @@ object OtherSettings : Category("Other") {
         description = Literal("Shows seasonal decorations and themes.")
     }
 
-    var showActualArrowCount by boolean(true) {
+    var showActualArrowCount by observable(boolean(true) {
         name = Literal("Show Actual Arrow Count")
         description = Literal("Replaces the selected arrow's stack size with the actual remaining arrow count.")
-    }
+    }) { _, newValue -> ItemCountUtils.showActualArrowCount = newValue }
 
     var achievementTrackerDisplay by boolean(true) {
         name = Literal("Achievement Tracker Display")

@@ -11,36 +11,36 @@ import cloud.glitchdev.rfu.events.managers.render.registerEntityRenderEvent
 import cloud.glitchdev.rfu.feature.Feature
 import cloud.glitchdev.rfu.feature.RFUFeature
 import cloud.glitchdev.rfu.gui.hud.elements.RodTimerDisplay
-import cloud.glitchdev.rfu.utils.dsl.toExactRegex
 import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.decoration.ArmorStand
+import net.minecraft.world.item.Items
 
 @RFUFeature
 object RodTimer : Feature {
-    val timerRegex = """!!!|\d\.\d""".toExactRegex()
-    var timer : ArmorStand? = null
+    var timer: ArmorStand? = null
+    var currentRodTime: Float = -1f
+        private set
     private var isHoldingRod = false
 
     override fun onInitialize(scope: EventScope) {
         scope.registerTickEvent(0, 2) { _ ->
-            if(timer?.isRemoved ?: true) {
+            var currentTimer = timer
+            if (currentTimer != null && currentTimer.isRemoved) {
                 timer = null
+                currentTimer = null
             }
 
-            val newRodTime = if(timer?.name?.string == "!!!") {
-                0f
-            } else {
-                timer?.name?.string?.toFloatOrNull() ?: -1f
-            }
+            isHoldingRod = mc.player?.mainHandItem?.`is`(Items.FISHING_ROD) == true
 
-            val newMaxTime = if (newRodTime < 0) {
+            val newRodTime = currentTimer?.let { parseTimerText(it.name.toUnformattedString()) } ?: -1f
+            currentRodTime = newRodTime
+
+            val newMaxTime = if (newRodTime < 0f) {
                 RodTimerDisplay.DEFAULT_MAX_TIME
             } else {
                 maxOf(RodTimerDisplay.maxTime, newRodTime)
             }
-
-            isHoldingRod = mc.player?.mainHandItem?.item?.descriptionId == "item.minecraft.fishing_rod"
 
             if (newRodTime != RodTimerDisplay.rodTime || newMaxTime != RodTimerDisplay.maxTime) {
                 RodTimerDisplay.rodTime = newRodTime
@@ -59,20 +59,30 @@ object RodTimer : Feature {
 
         scope.registerLocationEvent {
             timer = null
+            currentRodTime = -1f
         }
     }
 
     private fun detectTimerEntity(entity: Entity) {
         if (entity !is ArmorStand || entity.isRemoved || !entity.hasCustomName()) return
+        if (timer?.isRemoved == false) return
         if (!GeneralFishing.rodTimerDisplay && !GeneralFishing.rodTimerSound && !GeneralFishing.muteNonRfuSounds) {
             return
         }
-        val holdingRod = isHoldingRod || mc.player?.mainHandItem?.item?.descriptionId == "item.minecraft.fishing_rod"
+        val holdingRod = isHoldingRod || mc.player?.mainHandItem?.`is`(Items.FISHING_ROD) == true
         if (!holdingRod) return
-        if (timer != null && timer?.isRemoved != true) return
-        if (!entity.name.toUnformattedString().matches(timerRegex)) return
+        if (parseTimerText(entity.name.toUnformattedString()) < 0f) return
 
         isHoldingRod = true
         timer = entity
+    }
+
+    private fun parseTimerText(text: String): Float {
+        if (text.length != 3) return -1f
+        if (text == "!!!") return 0f
+        if (text[1] == '.' && text[0] in '0'..'9' && text[2] in '0'..'9') {
+            return ((text[0] - '0') * 10 + (text[2] - '0')) / 10f
+        }
+        return -1f
     }
 }

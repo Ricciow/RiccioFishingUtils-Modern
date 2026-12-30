@@ -37,7 +37,7 @@ object RodTimerDisplay : AbstractTextHudElement("rodTimer") {
             format.countdown(time, remainingFraction(time))
         }
 
-        if (cachedFormat !== format || cachedScale != scale) {
+        if (cachedFormat != format || cachedScale != scale) {
             cachedFormat = format
             cachedScale = scale
             cachedWidth = listOf(

@@ -1,18 +1,25 @@
 package cloud.glitchdev.rfu.utils
 
+import cloud.glitchdev.rfu.RiccioFishingUtils.mc
 import cloud.glitchdev.rfu.config.categories.GeneralFishing
 import cloud.glitchdev.rfu.config.categories.OtherSettings
-import cloud.glitchdev.rfu.utils.dsl.toExactRegex
-import it.unimi.dsi.fastutil.objects.Reference2ObjectLinkedOpenHashMap
-import net.minecraft.ChatFormatting
+import cloud.glitchdev.rfu.utils.dsl.removeFormatting
+import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap
 import net.minecraft.core.component.DataComponents
+import net.minecraft.network.chat.Component
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.component.ItemLore
 import java.util.Locale
 
 object ItemCountUtils {
-    private const val MAX_CACHE_SIZE = 256
-    private val REMAINING_COUNT_REGEX = """(Bait|Arrows) Remaining: ([\d,]+)""".toExactRegex()
+    private const val MAX_CACHE_SIZE = 512
+    private const val BAIT_PREFIX = "Bait Remaining: "
+    private const val ARROWS_PREFIX = "Arrows Remaining: "
+
+    @Volatile
+    var showActualBaitCount: Boolean = GeneralFishing.showActualBaitCount
+    @Volatile
+    var showActualArrowCount: Boolean = OtherSettings.showActualArrowCount
 
     private class ParsedCounts(
         val baitCount: Int?,
@@ -22,14 +29,12 @@ object ItemCountUtils {
     )
 
     private val EMPTY_COUNTS = ParsedCounts(null, null, null, null)
-    private val loreCache = ThreadLocal.withInitial {
-        Reference2ObjectLinkedOpenHashMap<ItemLore, ParsedCounts>(MAX_CACHE_SIZE)
-    }
+    private val loreCache = Reference2ObjectOpenHashMap<ItemLore, ParsedCounts>(MAX_CACHE_SIZE)
 
     @JvmStatic
     fun getCustomCountText(item: ItemStack): String? {
-        val showBait = GeneralFishing.showActualBaitCount
-        val showArrows = OtherSettings.showActualArrowCount
+        val showBait = showActualBaitCount
+        val showArrows = showActualArrowCount
         if ((!showBait && !showArrows) || item.isEmpty) return null
 
         val counts = getParsedCounts(item)
@@ -53,25 +58,41 @@ object ItemCountUtils {
         val lines = lore.lines
         if (lines.isEmpty()) return EMPTY_COUNTS
 
-        val cache = loreCache.get()
-        cache.getAndMoveToLast(lore)?.let { return it }
+        val useCache = mc.isSameThread
+        if (useCache) {
+            loreCache[lore]?.let { return it }
+        }
 
+        val result = parseLore(lines)
+
+        if (useCache) {
+            if (loreCache.size >= MAX_CACHE_SIZE) {
+                loreCache.clear()
+            }
+            loreCache[lore] = result
+        }
+        return result
+    }
+
+    private fun parseLore(lines: List<Component>): ParsedCounts {
         var baitCount: Int? = null
         var arrowCount: Int? = null
         for (line in lines) {
             val raw = line.string
             if (!raw.contains("Remaining:")) continue
-            val unformatted = ChatFormatting.stripFormatting(raw) ?: raw
-            val match = REMAINING_COUNT_REGEX.find(unformatted) ?: continue
-            val parsed = match.groupValues[2].replace(",", "").toIntOrNull() ?: continue
-            when (match.groupValues[1]) {
-                "Bait" -> if (baitCount == null) baitCount = parsed
-                "Arrows" -> if (arrowCount == null) arrowCount = parsed
+            val unformatted = raw.removeFormatting()
+            when {
+                baitCount == null && unformatted.startsWith(BAIT_PREFIX) -> {
+                    baitCount = parseCommaInt(unformatted, BAIT_PREFIX.length)
+                }
+                arrowCount == null && unformatted.startsWith(ARROWS_PREFIX) -> {
+                    arrowCount = parseCommaInt(unformatted, ARROWS_PREFIX.length)
+                }
             }
             if (baitCount != null && arrowCount != null) break
         }
 
-        val result = if (baitCount == null && arrowCount == null) {
+        return if (baitCount == null && arrowCount == null) {
             EMPTY_COUNTS
         } else {
             ParsedCounts(
@@ -81,12 +102,25 @@ object ItemCountUtils {
                 arrowText = arrowCount?.let(::formatCount),
             )
         }
+    }
 
-        if (cache.size >= MAX_CACHE_SIZE) {
-            cache.removeFirst()
+    private fun parseCommaInt(text: String, startIndex: Int): Int? {
+        if (startIndex >= text.length) return null
+        var value = 0L
+        var hasDigit = false
+        for (i in startIndex until text.length) {
+            val c = text[i]
+            when {
+                c in '0'..'9' -> {
+                    hasDigit = true
+                    value = value * 10 + (c - '0')
+                    if (value > Int.MAX_VALUE) return null
+                }
+                c == ',' -> continue
+                else -> return null
+            }
         }
-        cache[lore] = result
-        return result
+        return if (hasDigit) value.toInt() else null
     }
 
     private fun formatCount(count: Int): String {

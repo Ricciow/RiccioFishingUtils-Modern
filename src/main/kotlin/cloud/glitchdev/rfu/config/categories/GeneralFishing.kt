@@ -7,6 +7,7 @@ import cloud.glitchdev.rfu.constants.fishing.BobbinTimeBonus
 import cloud.glitchdev.rfu.constants.fishing.FishTrackingType
 import cloud.glitchdev.rfu.constants.fishing.LiquidTypes
 import cloud.glitchdev.rfu.constants.fishing.RodTimerStyle
+import cloud.glitchdev.rfu.utils.ItemCountUtils
 import cloud.glitchdev.rfu.data.mob.DeployableType
 import cloud.glitchdev.rfu.feature.fishing.DoubleHookMessages
 import com.teamresourceful.resourcefulconfig.api.types.options.TranslatableValue
@@ -292,10 +293,10 @@ object GeneralFishing : Category("General Fishing") {
         description = Literal("Display the Moby-Duck Fishing Wisdom buff timer on screen.")
     }
 
-    var showActualBaitCount by boolean(true) {
+    var showActualBaitCount by observable(boolean(true) {
         name = Literal("Show Actual Bait Count")
         description = Literal("Replaces the stack size in the 9th hotbar slot with the actual remaining bait count.")
-    }
+    }) { _, newValue -> ItemCountUtils.showActualBaitCount = newValue }
 
     init {
         dualSeparator {
