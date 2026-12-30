@@ -172,11 +172,18 @@ object CosmeticsManager : Feature {
 
         val profileId = playerInfo.profile.id
         val token = catalogToken
-        val sourceText = original.string
 
         val cached = tabCache[profileId]
-        if (cached != null && cached.token === token && cached.sourceKey == sourceText) {
-            return cached.getOrRender()
+        val sourceText = if (cached != null && cached.token === token) {
+            if (cached.sourceRef === original) return cached.getOrRender()
+            val text = original.string
+            if (cached.sourceKey == text) {
+                cached.sourceRef = original
+                return cached.getOrRender()
+            }
+            text
+        } else {
+            original.string
         }
 
         val directStyle = activeStylesByUuid[profileId]
@@ -210,12 +217,22 @@ object CosmeticsManager : Feature {
         }
 
         val token = catalogToken
-        val sourceText = nameTag.string
 
         val cached = nameTagCache[uuid]
-        if (cached != null && cached.token === token && cached.sourceKey == sourceText) {
-            state.nameTag = cached.getOrRender()
-            return
+        val sourceText = if (cached != null && cached.token === token) {
+            if (cached.sourceRef === nameTag) {
+                state.nameTag = cached.getOrRender()
+                return
+            }
+            val text = nameTag.string
+            if (cached.sourceKey == text) {
+                cached.sourceRef = nameTag
+                state.nameTag = cached.getOrRender()
+                return
+            }
+            text
+        } else {
+            nameTag.string
         }
 
         val prepared = NameStyleFormatter.prepareNameTag(nameTag, playerName, style)
@@ -231,9 +248,9 @@ object CosmeticsManager : Feature {
         fallback: Component,
         prepared: NameStyleFormatter.PreparedComponent?
     ): AnimatedRenderEntry<Component> = when {
-        prepared == null -> AnimatedRenderEntry.static(token, fallback, sourceText)
-        prepared.isAnimated -> AnimatedRenderEntry.animated(token, sourceText) { nowMs -> prepared.render(nowMs) }
-        else -> AnimatedRenderEntry.static(token, prepared.render(System.currentTimeMillis()), sourceText)
+        prepared == null -> AnimatedRenderEntry.static(token, fallback, sourceText, fallback)
+        prepared.isAnimated -> AnimatedRenderEntry.animated(token, sourceText, fallback) { nowMs -> prepared.render(nowMs) }
+        else -> AnimatedRenderEntry.static(token, prepared.render(System.currentTimeMillis()), sourceText, fallback)
     }
 
     private fun refreshPresetStyles(changedIds: Set<String>) {

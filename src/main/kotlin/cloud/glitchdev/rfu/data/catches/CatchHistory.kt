@@ -58,7 +58,7 @@ class CatchHistory {
         if(!dh) {
             val currentIsland = World.island
             catches.forEach { record ->
-                val recordSc = SeaCreatures.entries.find { it.scName == record.name }
+                val recordSc = SeaCreatures.get(record.name)
                 if (recordSc != null && currentIsland != null && recordSc.category.islands.contains(currentIsland)) {
                     if (recordSc.condition(hotspot, pos, bait)) {
                         record.count += 1

@@ -2,6 +2,7 @@ package cloud.glitchdev.rfu.utils.network
 
 import cloud.glitchdev.rfu.RiccioFishingUtils.WS_URL
 import cloud.glitchdev.rfu.RiccioFishingUtils.RFU_VERSION
+import cloud.glitchdev.rfu.config.categories.DevSettings
 import cloud.glitchdev.rfu.constants.text.TextColor
 import cloud.glitchdev.rfu.utils.RFULogger
 import cloud.glitchdev.rfu.events.managers.ui.ErrorEvents
@@ -236,11 +237,13 @@ object WebSocketClient {
             lines.subList(bodyIndex, lines.size).joinToString("\n").trimEnd { it == '\u0000' }
         } else ""
 
-        RFULogger.dev("STOMP:\n--- Incoming STOMP Frame ---\n" +
-                "Command: $command\n" +
-                "Headers: $headers\n" +
-                "Body: ${body.ifEmpty { "(empty)" }}\n" +
-                "---------------------------")
+        if (DevSettings.devMode) {
+            RFULogger.dev("STOMP:\n--- Incoming STOMP Frame ---\n" +
+                    "Command: $command\n" +
+                    "Headers: $headers\n" +
+                    "Body: ${body.ifEmpty { "(empty)" }}\n" +
+                    "---------------------------")
+        }
 
         if (command == "CONNECTED") {
             if (webSocket !== ws) return
@@ -341,11 +344,13 @@ object WebSocketClient {
         frame.append(body)
         frame.append("\u0000")
         
-        RFULogger.dev("STOMP:\n---- Outgoing STOMP Frame ---\n" +
-                "Command: $command\n" +
-                "Headers: $headers\n" +
-                "Body: ${body.ifEmpty { "(empty)" }}\n" +
-                "---------------------------")
+        if (DevSettings.devMode) {
+            RFULogger.dev("STOMP:\n---- Outgoing STOMP Frame ---\n" +
+                    "Command: $command\n" +
+                    "Headers: $headers\n" +
+                    "Body: ${body.ifEmpty { "(empty)" }}\n" +
+                    "---------------------------")
+        }
 
         queue.enqueue(frame.toString(), "STOMP $command frame")
     }
