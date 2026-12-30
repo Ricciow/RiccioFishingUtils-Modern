@@ -47,7 +47,7 @@ public abstract class MappedStateMixin<T, U> extends BasicState<U> {
                 if (unregister != null) {
                     Minecraft mc = Minecraft.getInstance();
                     if (mc != null) {
-                        mc.execute(unregister::invoke);
+                        mc.schedule(unregister::invoke);
                     }
                 }
             }
