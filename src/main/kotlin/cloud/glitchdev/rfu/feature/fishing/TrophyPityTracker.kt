@@ -41,6 +41,11 @@ object TrophyPityTracker : RegisteredEvent {
             for (item in items) {
                 if (item.isEmpty) continue
 
+                val itemName = item.hoverName.toUnformattedString()
+                val fish = TrophyFish.fromName(itemName)
+                val frog = if (fish == null) TrophyFrog.fromName(itemName) else null
+                if (fish == null && frog == null) continue
+
                 val lore = item[DataComponents.LORE] ?: continue
                 var goldProgress = 0
                 var diamondProgress = 0
@@ -48,10 +53,12 @@ object TrophyPityTracker : RegisteredEvent {
 
                 for (line in lore.lines) {
                     val plainLine = line.toUnformattedString()
+                    if (!plainLine.contains("Progress to", ignoreCase = true)) continue
                     val goldMatch = goldRegex.find(plainLine)
                     if (goldMatch != null) {
                         goldProgress = goldMatch.groupValues[1].toIntOrNull() ?: 0
                         found = true
+                        continue
                     }
                     val diamondMatch = diamondRegex.find(plainLine)
                     if (diamondMatch != null) {
@@ -61,17 +68,12 @@ object TrophyPityTracker : RegisteredEvent {
                 }
 
                 if (found) {
-                    val itemName = item.hoverName.toUnformattedString()
-                    val fish = TrophyFish.fromName(itemName)
                     if (fish != null) {
                         data.hasSyncedFish = true
                         updatePity(data.fishPity, fish.name, fish.displayName, goldProgress, diamondProgress)
-                    } else {
-                        val frog = TrophyFrog.fromName(itemName)
-                        if (frog != null) {
-                            data.hasSyncedFrogs = true
-                            updatePity(data.frogPity, frog.name, frog.displayName, goldProgress, diamondProgress)
-                        }
+                    } else if (frog != null) {
+                        data.hasSyncedFrogs = true
+                        updatePity(data.frogPity, frog.name, frog.displayName, goldProgress, diamondProgress)
                     }
                 }
             }

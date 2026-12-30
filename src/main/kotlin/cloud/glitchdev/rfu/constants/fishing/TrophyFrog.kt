@@ -22,11 +22,10 @@ enum class TrophyFrog(
     PUDDLE_JUMPER("Puddle Jumper", Rarity.LEGENDARY, 50);
 
     companion object {
-        fun fromName(name: String): TrophyFrog? {
-            val normalizedSearch = name.lowercase().replace("-", " ").trim()
-            return entries.find {
-                it.displayName.lowercase().replace("-", " ").trim() == normalizedSearch
-            }
-        }
+        private val byNormalizedName = entries.associateBy { normalize(it.displayName) }
+
+        private fun normalize(name: String): String = name.lowercase().replace('-', ' ').trim()
+
+        fun fromName(name: String): TrophyFrog? = byNormalizedName[normalize(name)]
     }
 }

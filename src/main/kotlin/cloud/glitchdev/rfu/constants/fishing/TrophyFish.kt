@@ -28,11 +28,10 @@ enum class TrophyFish(
     GOLDEN_FISH("Golden Fish", Rarity.LEGENDARY);
 
     companion object {
-        fun fromName(name: String): TrophyFish? {
-            val normalizedSearch = name.lowercase().replace("-", " ").trim()
-            return entries.find {
-                it.displayName.lowercase().replace("-", " ").trim() == normalizedSearch
-            }
-        }
+        private val byNormalizedName = entries.associateBy { normalize(it.displayName) }
+
+        private fun normalize(name: String): String = name.lowercase().replace('-', ' ').trim()
+
+        fun fromName(name: String): TrophyFish? = byNormalizedName[normalize(name)]
     }
 }
