@@ -99,9 +99,12 @@ object CosmeticsManager : Feature {
     fun setRemoteEntry(uuid: UUID, entry: ActiveCosmetic) {
         val prevStyle = activeStylesByUuid[uuid]
         val prevName = uuidToNameLower[uuid]
+        val prevDisplayName = prevName?.let { activeStylesByNameLower[it]?.first }
         val newStyle = resolveEntryStyle(entry)
-        val newName = if (newStyle != null && !entry.username.isNullOrBlank()) entry.username.lowercase() else null
+        val newDisplayName = if (newStyle != null && entry.username.isNotBlank()) entry.username else null
+        val newName = newDisplayName?.lowercase()
         remoteEntries[uuid] = entry
+        if (prevStyle == newStyle && prevName == newName && prevDisplayName == newDisplayName) return
         setPlayerStyle(uuid, entry.username, newStyle)
         val layoutChanged = prevName != newName || !hasSameChatLayout(prevStyle, newStyle)
         recomputeStateAndClearCaches(layoutChanged)

@@ -123,8 +123,7 @@ public abstract class ChatComponentMixin {
 
             @Override
             public boolean handleMessage(int y, float alpha, @NonNull FormattedCharSequence text) {
-                ChatCosmetics.trackLine(text);
-                return graphics.handleMessage(y, alpha, text);
+                return graphics.handleMessage(y, alpha, ChatCosmetics.trackAndWrapLine(text));
             }
 
             @Override

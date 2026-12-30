@@ -18,22 +18,35 @@ import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.FormattedText
 import net.minecraft.network.chat.Style
 import net.minecraft.util.FormattedCharSequence
+import net.minecraft.util.FormattedCharSink
 import net.minecraft.util.StringDecomposer
 import java.util.Optional
 
 object ChatCosmetics {
     private val WRAP_INDENT: FormattedCharSequence = FormattedCharSequence.codepoint(' '.code, Style.EMPTY)
 
-    private val scannedLines: MutableMap<FormattedCharSequence, Any> = MapMaker().weakKeys().makeMap()
-    private val matchedLines: MutableMap<FormattedCharSequence, Any> = MapMaker().weakKeys().makeMap()
-    private val bodyContinuationLines: MutableMap<FormattedCharSequence, Boolean> = MapMaker().weakKeys().makeMap()
-    private val renderCache: MutableMap<FormattedCharSequence, AnimatedRenderEntry<FormattedCharSequence>> =
-        MapMaker().weakKeys().makeMap()
+    private class ScannedLine(
+        val token: Any,
+        val forceMention: Boolean,
+        val entry: AnimatedRenderEntry<FormattedCharSequence>?
+    )
+
+    private class TrackedChatLine(
+        val original: FormattedCharSequence,
+        val token: Any,
+        val forceMention: Boolean,
+        val entry: AnimatedRenderEntry<FormattedCharSequence>
+    ) : FormattedCharSequence {
+        override fun accept(sink: FormattedCharSink): Boolean = original.accept(sink)
+    }
+
+    private val scannedLines: MutableMap<FormattedCharSequence, ScannedLine> =
+        MapMaker().concurrencyLevel(1).weakKeys().makeMap()
+    private val bodyContinuationLines: MutableMap<FormattedCharSequence, Boolean> =
+        MapMaker().concurrencyLevel(1).weakKeys().makeMap()
 
     internal fun clearCaches() {
         scannedLines.clear()
-        matchedLines.clear()
-        renderCache.clear()
     }
 
     @JvmStatic
@@ -82,16 +95,16 @@ object ChatCosmetics {
 
         val boldOverrides = BooleanArray(chars.size) { chars[it].style.isBold }
         var hasWidthChange = false
-        for (match in matches) {
-            for (seg in match.segments) {
-                for (idx in seg.range) {
-                    if (boldOverrides[idx] != seg.bold) {
-                        boldOverrides[idx] = seg.bold
+        for ((val segments, val customGroups) in matches) {
+            for ((val range, val bold) in segments) {
+                for (idx in range) {
+                    if (boldOverrides[idx] != bold) {
+                        boldOverrides[idx] = bold
                         hasWidthChange = true
                     }
                 }
             }
-            for (group in match.customGroups) {
+            for (group in customGroups) {
                 for (seg in group.segments) {
                     for (idx in seg.range) {
                         if (boldOverrides[idx] != seg.bold) {
@@ -148,31 +161,41 @@ object ChatCosmetics {
     }
 
     @JvmStatic
-    fun trackLine(line: FormattedCharSequence) {
-        val styles = CosmeticsManager.activeChatStylesOrNull() ?: return
+    fun trackAndWrapLine(line: FormattedCharSequence): FormattedCharSequence {
+        if (line is TrackedChatLine) return line
+        val styles = CosmeticsManager.activeChatStylesOrNull() ?: return line
         val token = CosmeticsManager.currentCatalogToken
-        if (scannedLines[line] === token) return
+        val existing = scannedLines[line]
+        if (existing != null && existing.token === token) {
+            val entry = existing.entry ?: return line
+            return TrackedChatLine(line, token, existing.forceMention, entry)
+        }
 
         val forceMention = isBodyContinuation(line)
-        val hasMatch = CosmeticTextParser.hasPotentialPlayerMatch(line, styles) &&
-            NameStyleFormatter.prepareCharSequence(line, styles, forceMention) != null
-        scannedLines[line] = token
-        if (hasMatch) {
-            matchedLines[line] = token
+        val prepared = if (CosmeticTextParser.hasPotentialPlayerMatch(line, styles)) {
+            NameStyleFormatter.prepareCharSequence(line, styles, forceMention)
         } else {
-            matchedLines.remove(line)
+            null
         }
+        val entry = when {
+            prepared == null -> null
+            prepared.isAnimated -> AnimatedRenderEntry.animated(token, forceMention) { nowMs -> prepared.render(nowMs) }
+            else -> AnimatedRenderEntry.static(token, prepared.render(System.currentTimeMillis()), forceMention)
+        }
+        scannedLines[line] = ScannedLine(token, forceMention, entry)
+        return if (entry != null) TrackedChatLine(line, token, forceMention, entry) else line
     }
 
     @JvmStatic
     fun isTrackedLine(line: FormattedCharSequence): Boolean {
-        if (matchedLines.isEmpty()) return false
+        if (line !is TrackedChatLine) return false
         if (CosmeticsManager.activeChatStylesOrNull() == null) return false
-        return matchedLines[line] === CosmeticsManager.currentCatalogToken
+        return line.token === CosmeticsManager.currentCatalogToken
     }
 
     @JvmStatic
     fun isBodyContinuation(line: FormattedCharSequence): Boolean {
+        if (line is TrackedChatLine) return line.forceMention
         if (bodyContinuationLines.isEmpty()) return false
         return bodyContinuationLines.containsKey(line)
     }
@@ -182,19 +205,23 @@ object ChatCosmetics {
     fun styleLine(original: FormattedCharSequence, forceMention: Boolean = false): FormattedCharSequence {
         val styles = CosmeticsManager.activeChatStylesOrNull() ?: return original
         val token = CosmeticsManager.currentCatalogToken
-        val cached = renderCache[original]
-        if (cached != null && cached.token === token && cached.sourceKey == forceMention) {
-            return cached.getOrRender()
+        if (original is TrackedChatLine && original.token === token && original.forceMention == forceMention) {
+            return original.entry.getOrRender()
+        }
+        val source = if (original is TrackedChatLine) original.original else original
+        val cached = scannedLines[source]
+        if (cached != null && cached.token === token && cached.forceMention == forceMention) {
+            return cached.entry?.getOrRender() ?: source
         }
 
-        val prepared = NameStyleFormatter.prepareCharSequence(original, styles, forceMention)
+        val prepared = NameStyleFormatter.prepareCharSequence(source, styles, forceMention)
         val entry = when {
-            prepared == null -> AnimatedRenderEntry.static(token, original, forceMention)
+            prepared == null -> null
             prepared.isAnimated -> AnimatedRenderEntry.animated(token, forceMention) { nowMs -> prepared.render(nowMs) }
             else -> AnimatedRenderEntry.static(token, prepared.render(System.currentTimeMillis()), forceMention)
         }
-        renderCache[original] = entry
-        return entry.rendered
+        scannedLines[source] = ScannedLine(token, forceMention, entry)
+        return entry?.rendered ?: source
     }
 
     private fun wrapLines(
