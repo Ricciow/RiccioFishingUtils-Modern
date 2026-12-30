@@ -208,6 +208,21 @@ object Network : RegisteredEvent {
         cache: CachePolicy = CachePolicy.None,
         callback: (Response) -> Unit
     ) {
+        if (cache is CachePolicy.Persistent && !HttpEtagCache.isPersistentLoaded()) {
+            Coroutines.launch(kotlinx.coroutines.Dispatchers.IO) {
+                executeGetRequest(url, useToken, cache, callback)
+            }
+            return
+        }
+        executeGetRequest(url, useToken, cache, callback)
+    }
+
+    private fun executeGetRequest(
+        url: String,
+        useToken: Boolean,
+        cache: CachePolicy,
+        callback: (Response) -> Unit
+    ) {
         try {
             val cached = readCachedEntry(url, cache)
             val requestBuilder = HttpRequest.newBuilder()

@@ -1,6 +1,7 @@
 package cloud.glitchdev.rfu.utils.network
 
 import cloud.glitchdev.rfu.RiccioFishingUtils
+import cloud.glitchdev.rfu.utils.BackupManager
 import cloud.glitchdev.rfu.utils.FileUtils
 import cloud.glitchdev.rfu.utils.RFULogger
 import java.io.BufferedInputStream
@@ -10,6 +11,8 @@ import java.io.DataOutputStream
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
@@ -31,8 +34,11 @@ internal object HttpEtagCache {
     )
 
     private val persistentLock = Any()
+    @Volatile
     private var persistentLoaded = false
     private val persistentEntries = LinkedHashMap<String, Entry>()
+    private val pendingFlushSnapshot = AtomicReference<List<Entry>?>(null)
+    private val flushScheduled = AtomicBoolean(false)
 
     private val ephemeralLock = Any()
     private val ephemeralMemory = object : LinkedHashMap<String, Entry>(MAX_MEMORY_ENTRIES + 1, 0.75f, true) {
@@ -40,6 +46,8 @@ internal object HttpEtagCache {
             return size > MAX_MEMORY_ENTRIES
         }
     }
+
+    fun isPersistentLoaded(): Boolean = persistentLoaded
 
     fun readPersistent(url: String, variant: String? = null): Entry? = synchronized(persistentLock) {
         ensureLoaded()
@@ -53,20 +61,58 @@ internal object HttpEtagCache {
         variant: String? = null
     ) {
         if (etag.isBlank()) return
-        synchronized(persistentLock) {
+        val snapshot = synchronized(persistentLock) {
             ensureLoaded()
             val entry = Entry(url = url, etag = etag, body = body, variant = variant)
             if (persistentEntries[url] == entry) return
             persistentEntries[url] = entry
             trimPersistentEntries()
-            flushPersistent()
+            ArrayList(persistentEntries.values)
         }
+        scheduleFlush(snapshot)
     }
 
-    fun clearPersistent(url: String) = synchronized(persistentLock) {
-        ensureLoaded()
-        if (persistentEntries.remove(url) != null) {
-            flushPersistent()
+    fun clearPersistent(url: String) {
+        if (!persistentLoaded && !BackupManager.ioWriter.isShutdown) {
+            BackupManager.ioWriter.submit { clearPersistentNow(url) }
+            return
+        }
+        clearPersistentNow(url)
+    }
+
+    private fun clearPersistentNow(url: String) {
+        val snapshot = synchronized(persistentLock) {
+            ensureLoaded()
+            if (persistentEntries.remove(url) == null) return
+            ArrayList(persistentEntries.values)
+        }
+        scheduleFlush(snapshot)
+    }
+
+    private fun scheduleFlush(snapshot: List<Entry>) {
+        pendingFlushSnapshot.set(snapshot)
+        scheduleFlushDrain()
+    }
+
+    private fun scheduleFlushDrain() {
+        if (!flushScheduled.compareAndSet(false, true)) return
+        val task = Runnable {
+            try {
+                while (true) {
+                    val toWrite = pendingFlushSnapshot.getAndSet(null) ?: break
+                    flushPersistent(toWrite)
+                }
+            } finally {
+                flushScheduled.set(false)
+                if (pendingFlushSnapshot.get() != null) {
+                    scheduleFlushDrain()
+                }
+            }
+        }
+        if (BackupManager.ioWriter.isShutdown) {
+            task.run()
+        } else {
+            BackupManager.ioWriter.submit(task)
         }
     }
 
@@ -118,10 +164,10 @@ internal object HttpEtagCache {
         }
     }
 
-    private fun flushPersistent() {
+    private fun flushPersistent(entries: List<Entry>) {
         val path = cacheFile
         try {
-            if (persistentEntries.isEmpty()) {
+            if (entries.isEmpty()) {
                 Files.deleteIfExists(path)
                 return
             }
@@ -130,8 +176,8 @@ internal object HttpEtagCache {
                     val dataOut = DataOutputStream(gzip)
                     dataOut.writeInt(MAGIC)
                     dataOut.writeInt(FORMAT_VERSION)
-                    dataOut.writeInt(persistentEntries.size)
-                    for (entry in persistentEntries.values) {
+                    dataOut.writeInt(entries.size)
+                    for (entry in entries) {
                         dataOut.writeNullableString(entry.url)
                         dataOut.writeNullableString(entry.etag)
                         dataOut.writeNullableString(entry.variant)

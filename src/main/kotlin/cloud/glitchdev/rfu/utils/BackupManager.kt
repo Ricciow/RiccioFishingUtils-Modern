@@ -19,10 +19,16 @@ import java.io.File
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.NoSuchFileException
+import java.nio.file.Path
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import java.util.function.Consumer
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
@@ -38,9 +44,20 @@ object BackupManager {
     private val settingsFile: File = backupDir.resolveSibling("settings.jsonc")
     private val sources = linkedMapOf<String, BackupSource>()
     private val backupLock = Any()
+    private val fileLocks = ConcurrentHashMap<Path, Any>()
+    private val lastKnownContent = ConcurrentHashMap<Path, String>()
     private val pendingNotifications = ConcurrentLinkedQueue<String>()
     private val timestampFormatter = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")
     private var backupJob: Job? = null
+
+    internal val ioWriter = Executors.newSingleThreadExecutor(
+        Thread.ofPlatform().daemon().name("RFU IO writer").factory()
+    )
+
+    private val pendingSettingsContent = AtomicReference<String?>(null)
+    private val settingsSaveScheduled = AtomicBoolean(false)
+    @Volatile
+    private var pendingSettingsFuture: Future<*>? = null
 
     private class BackupSource(val file: File, val parse: (String) -> Any?) {
         var nextBackup = TimeSource.Monotonic.markNow() + initialBackupDelay
@@ -48,6 +65,7 @@ object BackupManager {
 
     init {
         registerSource(settingsFile, SETTINGS_BACKUP, ::parseSettings)
+        EventScopes.startup.onClose { ioWriter.close() }
         EventScopes.withStartupScope { scope ->
             scope.registerTickEvent(interval = 20L) {
                 scheduleBackups(scope)
@@ -61,8 +79,41 @@ object BackupManager {
         }
     }
 
+    private fun fileLockFor(file: File): Any =
+        fileLocks.computeIfAbsent(file.toPath().toAbsolutePath().normalize()) { Any() }
+
+    private fun normalizedPath(file: File): Path =
+        file.toPath().toAbsolutePath().normalize()
+
     fun saveSettings(content: String) {
-        savePrimary(settingsFile, content)
+        pendingSettingsContent.set(content)
+        scheduleSettingsDrain()
+    }
+
+    private fun scheduleSettingsDrain() {
+        if (!settingsSaveScheduled.compareAndSet(false, true)) return
+        val task = Runnable {
+            try {
+                while (true) {
+                    val toWrite = pendingSettingsContent.getAndSet(null) ?: break
+                    try {
+                        savePrimary(settingsFile, toWrite)
+                    } catch (e: Exception) {
+                        RFULogger.warn("[${settingsFile.name}] Failed to save config file.", e)
+                    }
+                }
+            } finally {
+                settingsSaveScheduled.set(false)
+                if (pendingSettingsContent.get() != null) {
+                    scheduleSettingsDrain()
+                }
+            }
+        }
+        if (ioWriter.isShutdown) {
+            task.run()
+        } else {
+            pendingSettingsFuture = ioWriter.submit(task)
+        }
     }
 
     fun registerSource(file: File, backupName: String, parse: (String) -> Any?) {
@@ -71,9 +122,18 @@ object BackupManager {
         }
     }
 
-    @Synchronized
     fun savePrimary(file: File, content: String) {
-        if (readPrimary(file) != content) FileUtils.writeAtomically(file, content)
+        val path = normalizedPath(file)
+        synchronized(fileLockFor(file)) {
+            val known = lastKnownContent[path]
+            if (known == content) return
+            if (known == null && readPrimary(file) == content) {
+                lastKnownContent[path] = content
+                return
+            }
+            FileUtils.writeAtomically(file, content)
+            lastKnownContent[path] = content
+        }
     }
 
     private fun scheduleBackups(scope: EventScope) {
@@ -170,33 +230,41 @@ object BackupManager {
         }
     }
 
-    @Synchronized
     fun <T : Any> loadOrRestore(file: File, backupName: String, parse: (String) -> T?): T? {
-        val primary = readPrimary(file)?.let { parseOrNull(file, it, parse) }
-        if (primary != null) return primary
-
-        val backupNames = listOf(backupName, previousBackupName(backupName))
-        for (name in backupNames) {
-            val content = readGzBackup(name) ?: continue
-            val data = parseOrNull(File(backupDir, name), content, parse) ?: continue
-            try {
-                FileUtils.writeAtomically(file, content)
-                queueNotification("${TextColor.LIGHT_GREEN}Restored ${TextColor.YELLOW}${file.name}${TextColor.LIGHT_GREEN} from backups/$name.")
-                RFULogger.info("[${file.name}] Restored from backups/$name")
-            } catch (e: Exception) {
-                RFULogger.warn("[${file.name}] Loaded backups/$name but could not restore the primary file", e)
-                queueNotification("${TextColor.LIGHT_RED}Loaded ${TextColor.YELLOW}${file.name}${TextColor.LIGHT_RED} from backups/$name but could not restore the file on disk.")
+        val path = normalizedPath(file)
+        return synchronized(fileLockFor(file)) {
+            val primaryContent = readPrimary(file)
+            val primary = primaryContent?.let { parseOrNull(file, it, parse) }
+            if (primary != null) {
+                lastKnownContent[path] = primaryContent
+                return@synchronized primary
             }
-            return data
-        }
 
-        val quarantined = quarantineCorruptFile(file)
-        if (quarantined != null) {
-            queueNotification("${TextColor.LIGHT_RED}Failed to load ${TextColor.YELLOW}${file.name}${TextColor.LIGHT_RED} and its backups. Corrupted file saved to corrupted/${quarantined.name}.")
-        } else if (file.exists() || backupNames.any { File(backupDir, it).exists() }) {
-            queueNotification("${TextColor.LIGHT_RED}Failed to load ${TextColor.YELLOW}${file.name}${TextColor.LIGHT_RED} and its backups.")
+            val backupNames = listOf(backupName, previousBackupName(backupName))
+            for (name in backupNames) {
+                val content = readGzBackup(name) ?: continue
+                val data = parseOrNull(File(backupDir, name), content, parse) ?: continue
+                try {
+                    FileUtils.writeAtomically(file, content)
+                    lastKnownContent[path] = content
+                    queueNotification("${TextColor.LIGHT_GREEN}Restored ${TextColor.YELLOW}${file.name}${TextColor.LIGHT_GREEN} from backups/$name.")
+                    RFULogger.info("[${file.name}] Restored from backups/$name")
+                } catch (e: Exception) {
+                    RFULogger.warn("[${file.name}] Loaded backups/$name but could not restore the primary file", e)
+                    queueNotification("${TextColor.LIGHT_RED}Loaded ${TextColor.YELLOW}${file.name}${TextColor.LIGHT_RED} from backups/$name but could not restore the file on disk.")
+                }
+                return@synchronized data
+            }
+
+            val quarantined = quarantineCorruptFile(file)
+            lastKnownContent.remove(path)
+            if (quarantined != null) {
+                queueNotification("${TextColor.LIGHT_RED}Failed to load ${TextColor.YELLOW}${file.name}${TextColor.LIGHT_RED} and its backups. Corrupted file saved to corrupted/${quarantined.name}.")
+            } else if (file.exists() || backupNames.any { File(backupDir, it).exists() }) {
+                queueNotification("${TextColor.LIGHT_RED}Failed to load ${TextColor.YELLOW}${file.name}${TextColor.LIGHT_RED} and its backups.")
+            }
+            null
         }
-        return null
     }
 
     /**
@@ -229,6 +297,7 @@ object BackupManager {
         handler: Consumer<ConfigPatchEvent>,
         loadConfigCallback: Consumer<JsonObject>
     ) {
+        pendingSettingsFuture?.get()
         fun load(content: String): JsonObject? {
             val json = parseSettings(content) ?: return null
             loadConfigCallback.accept(Patcher.patch(json, version, handler))
