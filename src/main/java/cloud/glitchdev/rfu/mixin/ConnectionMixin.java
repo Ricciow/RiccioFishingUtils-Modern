@@ -29,7 +29,7 @@ public abstract class ConnectionMixin {
         cancellable = true
     )
     private void onSendPacket(Packet<?> packet, ChannelFutureListener listener, boolean flush, CallbackInfo ci) {
-        if (this.getSending() == PacketFlow.SERVERBOUND) {
+        if (this.getSending() == PacketFlow.SERVERBOUND && PacketSentEvents.INSTANCE.hasTasks()) {
             VoidCancelable cancelable = new VoidCancelable(ci);
             PacketSentEvents.INSTANCE.getRunTasks().invoke(packet, cancelable);
         }
