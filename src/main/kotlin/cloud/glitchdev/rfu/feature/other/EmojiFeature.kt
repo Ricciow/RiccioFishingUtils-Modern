@@ -1,5 +1,6 @@
 package cloud.glitchdev.rfu.feature.other
 
+import cloud.glitchdev.rfu.RiccioFishingUtils.mc
 import cloud.glitchdev.rfu.config.categories.OtherSettings
 import cloud.glitchdev.rfu.constants.text.Emoji
 import cloud.glitchdev.rfu.constants.text.EmojiData
@@ -23,7 +24,35 @@ import java.util.function.Supplier
 
 @RFUFeature
 object EmojiFeature : Feature {
-    private class VersionedMatcher(val version: Long, val matcher: EmojiMatcher)
+    private const val CACHE_SIZE = 512
+    private const val CACHE_MASK = CACHE_SIZE - 1
+    private const val MAX_CACHED_TEXT_LENGTH = 256
+
+    private class VersionedMatcher(val version: Long, val matcher: EmojiMatcher) {
+        private val cacheKeys = arrayOfNulls<String>(CACHE_SIZE)
+        private val cacheValues = arrayOfNulls<List<EmojiMatch>>(CACHE_SIZE)
+
+        fun findMatchesCached(text: String): List<EmojiMatch> {
+            if (!mc.isSameThread || text.length > MAX_CACHED_TEXT_LENGTH) {
+                return matcher.findMatches(text)
+            }
+            val slot = text.hashCode() and CACHE_MASK
+            if (cacheKeys[slot] == text) {
+                return cacheValues[slot]!!
+            }
+            val result = matcher.findMatches(text)
+            cacheKeys[slot] = text
+            cacheValues[slot] = result
+            return result
+        }
+
+        fun hasMatchesCached(text: String): Boolean {
+            if (!mc.isSameThread || text.length > MAX_CACHED_TEXT_LENGTH) {
+                return matcher.hasMatches(text)
+            }
+            return findMatchesCached(text).isNotEmpty()
+        }
+    }
 
     private val rawMeasurementActive = AtomicInteger(0)
     private val rawMeasurementDepth = ThreadLocal.withInitial { 0 }
@@ -120,18 +149,21 @@ object EmojiFeature : Feature {
         return null
     }
 
-    private fun currentMatcher(): EmojiMatcher {
+    private fun currentVersionedMatcher(): VersionedMatcher {
         val version = EmojiPreferences.disabledVersion
         val current = matcherSnapshot
-        if (current != null && current.version == version) return current.matcher
+        if (current != null && current.version == version) return current
         return synchronized(matcherLock) {
             val latestVersion = EmojiPreferences.disabledVersion
             val latest = matcherSnapshot
             if (latest != null && latest.version == latestVersion) {
-                latest.matcher
+                latest
             } else {
-                val rebuilt = EmojiMatcher.build(colonTriggers, otherTriggers, EmojiPreferences::isEnabled)
-                matcherSnapshot = VersionedMatcher(latestVersion, rebuilt)
+                val rebuilt = VersionedMatcher(
+                    latestVersion,
+                    EmojiMatcher.build(colonTriggers, otherTriggers, EmojiPreferences::isEnabled),
+                )
+                matcherSnapshot = rebuilt
                 rebuilt
             }
         }
@@ -140,14 +172,14 @@ object EmojiFeature : Feature {
     @JvmStatic
     fun hasEmojis(text: String): Boolean {
         if (!OtherSettings.emojis || isMeasuringRawText()) return false
-        return currentMatcher().hasMatches(text)
+        return currentVersionedMatcher().hasMatchesCached(text)
     }
 
     data class EmojiMatch(val start: Int, val end: Int, val emoji: EmojiData)
 
     fun findEmojiMatches(text: String): List<EmojiMatch> {
         if (!OtherSettings.emojis || isMeasuringRawText()) return emptyList()
-        return currentMatcher().findMatches(text)
+        return currentVersionedMatcher().findMatchesCached(text)
     }
 
     internal data class StyledChar(val start: Int, val end: Int, val style: Style, val codepoint: Int)
@@ -166,18 +198,18 @@ object EmojiFeature : Feature {
     internal fun replaceChars(chars: List<StyledChar>, matches: List<EmojiMatch>): List<StyledChar> {
         val result = mutableListOf<StyledChar>()
         var index = 0
-        for (match in matches) {
-            while (index < chars.size && chars[index].start < match.start) result.add(chars[index++])
+        for ((val start, val end, val emoji) in matches) {
+            while (index < chars.size && chars[index].start < start) result.add(chars[index++])
             val style = chars[index].style
-            if (match.emoji.font != null) {
-                result.add(StyledChar(match.start, match.end, match.emoji.spriteStyle(style), 0xFFFC))
+            if (emoji.font != null) {
+                result.add(StyledChar(start, end, emoji.spriteStyle(style), 0xFFFC))
             } else {
-                StringDecomposer.iterateFormatted(match.emoji.text, style) { _, replacementStyle, codepoint ->
-                    result.add(StyledChar(match.start, match.end, replacementStyle, codepoint))
+                StringDecomposer.iterateFormatted(emoji.text, style) { _, replacementStyle, codepoint ->
+                    result.add(StyledChar(start, end, replacementStyle, codepoint))
                     true
                 }
             }
-            while (index < chars.size && chars[index].start < match.end) index++
+            while (index < chars.size && chars[index].start < end) index++
         }
         result.addAll(chars.subList(index, chars.size))
         return result

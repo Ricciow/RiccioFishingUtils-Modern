@@ -12,12 +12,13 @@ internal class EmojiMatcher private constructor(
     private val colonRootAscii: Array<ColonTrieNode?>,
     private val colonRootNonAscii: Char2ObjectOpenHashMap<ColonTrieNode>?,
     private val minColonLength: Int,
+    private val minTriggerLength: Int,
     private val latin1CustomTriggers: Array<Array<CompiledCustomTrigger>?>,
     private val nonLatin1CustomTriggers: Char2ObjectOpenHashMap<Array<CompiledCustomTrigger>>?,
     private val hasAnyTriggers: Boolean,
 ) {
     fun hasMatches(text: String): Boolean {
-        if (!hasAnyTriggers || text.isEmpty()) return false
+        if (!hasAnyTriggers || text.length < minTriggerLength) return false
         val len = text.length
         var i = 0
         while (i < len) {
@@ -30,7 +31,7 @@ internal class EmojiMatcher private constructor(
                     if ((mask and MASK_CUSTOM) != 0 && matchCustom(text, i, len, latin1CustomTriggers[code]!!) != null) return true
                 }
             } else {
-                val bucket = lookupNonLatin1(c)
+                val bucket = nonLatin1CustomTriggers?.get(c)
                 if (bucket != null && matchCustom(text, i, len, bucket) != null) return true
             }
             i++
@@ -39,7 +40,7 @@ internal class EmojiMatcher private constructor(
     }
 
     fun findMatches(text: String): List<EmojiMatch> {
-        if (!hasAnyTriggers || text.isEmpty()) return emptyList()
+        if (!hasAnyTriggers || text.length < minTriggerLength) return emptyList()
         val len = text.length
         var matches: MutableList<EmojiMatch>? = null
         var i = 0
@@ -74,7 +75,7 @@ internal class EmojiMatcher private constructor(
                 }
                 i++
             } else {
-                val bucket = lookupNonLatin1(c)
+                val bucket = nonLatin1CustomTriggers?.get(c)
                 if (bucket != null) {
                     val customHit = matchCustom(text, i, len, bucket)
                     if (customHit != null) {
@@ -89,13 +90,6 @@ internal class EmojiMatcher private constructor(
             }
         }
         return matches ?: emptyList()
-    }
-
-    private fun lookupNonLatin1(c: Char): Array<CompiledCustomTrigger>? {
-        val folded = foldChar(c)
-        val foldedCode = folded.code
-        if (foldedCode < 256) return latin1CustomTriggers[foldedCode]
-        return nonLatin1CustomTriggers?.get(folded)
     }
 
     private fun matchColon(text: String, start: Int, len: Int): ColonTrieNode? {
@@ -295,10 +289,12 @@ internal class EmojiMatcher private constructor(
 
             val latin1Buckets = arrayOfNulls<MutableList<CompiledCustomTrigger>>(256)
             var nonLatin1Buckets: Char2ObjectOpenHashMap<MutableList<CompiledCustomTrigger>>? = null
+            var minCustomLength = Int.MAX_VALUE
             var hasCustom = false
 
-            for ((trigger, emoji) in customTriggers) {
+            for ([trigger, emoji] in customTriggers) {
                 if (trigger.isEmpty() || !isEnabled(emoji)) continue
+                if (trigger.length < minCustomLength) minCustomLength = trigger.length
                 val lowerChars = CharArray(trigger.length) { idx -> foldChar(trigger[idx]) }
                 val wordOnly = trigger.all { it.isLetterOrDigit() }
                 val messageShortcut = emoji.messageReplacement != null && !trigger.equals(emoji.messageReplacement, ignoreCase = true)
@@ -324,8 +320,11 @@ internal class EmojiMatcher private constructor(
                     }
                 } else {
                     val map = nonLatin1Buckets ?: Char2ObjectOpenHashMap<MutableList<CompiledCustomTrigger>>().also { nonLatin1Buckets = it }
-                    val list = map.get(firstFolded) ?: ArrayList<CompiledCustomTrigger>(2).also { map.put(firstFolded, it) }
-                    list.add(compiled)
+                    (map.get(firstFolded) ?: ArrayList<CompiledCustomTrigger>(2).also { map.put(firstFolded, it) }).add(compiled)
+                    val upper = firstFolded.uppercaseChar()
+                    if (upper != firstFolded && upper.code >= 256) {
+                        (map.get(upper) ?: ArrayList<CompiledCustomTrigger>(2).also { map.put(upper, it) }).add(compiled)
+                    }
                 }
                 hasCustom = true
             }
@@ -346,6 +345,7 @@ internal class EmojiMatcher private constructor(
                 colonRootAscii = colonRootAscii,
                 colonRootNonAscii = colonRootNonAscii,
                 minColonLength = minColonLength,
+                minTriggerLength = minOf(minColonLength, minCustomLength),
                 latin1CustomTriggers = latin1CustomTriggers,
                 nonLatin1CustomTriggers = nonLatin1CustomTriggers,
                 hasAnyTriggers = hasColon || hasCustom,
