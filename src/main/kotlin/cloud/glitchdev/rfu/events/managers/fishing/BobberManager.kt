@@ -100,6 +100,10 @@ object BobberManager : RegisteredEvent {
         entityToBobberMap.clear()
     }
 
+    fun getActiveBobber(entityId: Int): BobberInfo? {
+        return activeBobbers[entityId]
+    }
+
     fun getActiveBobbers(): List<BobberInfo> {
         return activeBobbers.values.toList()
     }
