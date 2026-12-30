@@ -10,14 +10,14 @@ import cloud.glitchdev.rfu.gui.components.textinput.UIDecoratedTextInput
 import cloud.glitchdev.rfu.model.data.DataOption
 import cloud.glitchdev.rfu.model.pets.ItemRarity
 import cloud.glitchdev.rfu.model.pets.PetCategory
+import cloud.glitchdev.rfu.utils.Coroutines
 import gg.essential.elementa.components.UIContainer
 import gg.essential.elementa.constraints.CenterConstraint
 import gg.essential.elementa.constraints.ChildBasedMaxSizeConstraint
 import gg.essential.elementa.constraints.CramSiblingConstraint
 import gg.essential.elementa.constraints.SiblingConstraint
 import gg.essential.elementa.dsl.*
-import java.util.Timer
-import java.util.TimerTask
+import kotlinx.coroutines.Job
 
 class UIPetFilterArea(var onSearch: () -> Unit = {}) : UIContainer() {
     lateinit var categoryDropdown: UIDropdown
@@ -27,7 +27,7 @@ class UIPetFilterArea(var onSearch: () -> Unit = {}) : UIContainer() {
     lateinit var candyToggle: UIToggleCard
     lateinit var uniqueToggle: UIToggleCard
 
-    private var debounceTimer: Timer? = null
+    private var debounceJob: Job? = null
     private lateinit var categoryDropdownForeground: VanillaForegroundEffect
     private lateinit var rarityDropdownForeground: VanillaForegroundEffect
 
@@ -37,13 +37,15 @@ class UIPetFilterArea(var onSearch: () -> Unit = {}) : UIContainer() {
 
     private fun triggerUpdate() {
         countField.isEnabled = !uniqueToggle.selected
-        debounceTimer?.cancel()
-        debounceTimer = Timer()
-        debounceTimer?.schedule(object : TimerTask() {
-            override fun run() {
-                onSearch()
-            }
-        }, 500)
+        debounceJob?.cancel()
+        debounceJob = Coroutines.setTimeout(500L) {
+            onSearch()
+        }
+    }
+
+    fun cancelPendingSearch() {
+        debounceJob?.cancel()
+        debounceJob = null
     }
 
     private fun create() {
@@ -143,6 +145,7 @@ class UIPetFilterArea(var onSearch: () -> Unit = {}) : UIContainer() {
     fun getUnique(): Boolean = uniqueToggle.selected
 
     fun releaseRenderResources() {
+        cancelPendingSearch()
         if (::categoryDropdownForeground.isInitialized) categoryDropdownForeground.close()
         if (::rarityDropdownForeground.isInitialized) rarityDropdownForeground.close()
     }

@@ -9,8 +9,11 @@ import cloud.glitchdev.rfu.data.mob.SkyblockEntity
 import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.events.managers.inventory.ArmorChangeEventManager
 import cloud.glitchdev.rfu.events.managers.chat.registerGameEvent
+import cloud.glitchdev.rfu.events.managers.connection.registerDisconnectEvent
+import cloud.glitchdev.rfu.events.managers.connection.registerLocationEvent
 import cloud.glitchdev.rfu.events.managers.entity.registerMobDeathEvent
 import cloud.glitchdev.rfu.events.managers.entity.registerMobDetectEvent
+import cloud.glitchdev.rfu.events.managers.entity.registerMobDisposeEvent
 import cloud.glitchdev.rfu.events.managers.entity.registerPlayerDetectEvent
 import cloud.glitchdev.rfu.events.managers.fishing.registerSeaCreatureCatchEvent
 import cloud.glitchdev.rfu.events.managers.lifecycle.registerTickEvent
@@ -49,7 +52,31 @@ object SurvivalistAchievement : StageAchievement() {
         addStageInfo(8, "Professional Survivalist+", "Solo kill a double hooked Jawbus without armor with Hard Mode enabled.\nNo player must be nearby for this.", AchievementDifficulty.IMPOSSIBLE)
     }
 
+    private fun clearTracking() {
+        trackingJawbus = null
+        waitingForJawbus = false
+    }
+
     override fun setupListeners(scope: EventScope) {
+        scope.onClose {
+            clearTracking()
+        }
+
+        scope.registerLocationEvent {
+            clearTracking()
+        }
+
+        scope.registerDisconnectEvent {
+            clearTracking()
+        }
+
+        scope.registerMobDisposeEvent { entities ->
+            val jawbus = trackingJawbus ?: return@registerMobDisposeEvent
+            if (entities.contains(jawbus)) {
+                trackingJawbus = null
+            }
+        }
+
         scope.registerSeaCreatureCatchEvent { sc, doubleHook, _, _, _ ->
             if (sc == SEA_CREATURE) {
                 waitingForJawbus = true

@@ -250,4 +250,10 @@ object BestPetsWindow : BaseWindow(false) {
     override fun onOpenWindow() {
         fetchData()
     }
+
+    override fun onWindowClose() {
+        if (::filterContainer.isInitialized) {
+            filterContainer.cancelPendingSearch()
+        }
+    }
 }

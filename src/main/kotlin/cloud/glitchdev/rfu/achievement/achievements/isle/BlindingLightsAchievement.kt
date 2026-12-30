@@ -10,6 +10,8 @@ import cloud.glitchdev.rfu.constants.fishing.RareDrops
 import cloud.glitchdev.rfu.constants.fishing.SeaCreatures
 import cloud.glitchdev.rfu.data.mob.SkyblockEntity
 import cloud.glitchdev.rfu.events.EventScope
+import cloud.glitchdev.rfu.events.managers.connection.registerDisconnectEvent
+import cloud.glitchdev.rfu.events.managers.connection.registerLocationEvent
 import cloud.glitchdev.rfu.events.managers.loot.registerRareDropEvent
 import cloud.glitchdev.rfu.events.managers.entity.registerMobDetectEvent
 import cloud.glitchdev.rfu.events.managers.entity.registerMobDisposeEvent
@@ -34,6 +36,22 @@ object BlindingLightsAchievement : NumericAchievement() {
     private val unmatchedDrops = mutableListOf<Long>()
 
     override fun setupListeners(scope: EventScope) {
+        scope.onClose {
+            foundThunders.clear()
+            unmatchedDisposals.clear()
+            unmatchedDrops.clear()
+        }
+
+        scope.registerLocationEvent {
+            foundThunders.clear()
+        }
+
+        scope.registerDisconnectEvent {
+            foundThunders.clear()
+            unmatchedDisposals.clear()
+            unmatchedDrops.clear()
+        }
+
         scope.registerMobDetectEvent { entities ->
             entities.forEach { entity ->
                 if (entity.sbName == SEA_CREATURE?.scName) {
@@ -59,6 +77,7 @@ object BlindingLightsAchievement : NumericAchievement() {
         }
 
         scope.registerTickEvent(interval = 20) {
+            if (unmatchedDisposals.isEmpty() && unmatchedDrops.isEmpty()) return@registerTickEvent
             val now = System.currentTimeMillis()
 
             val disposalIterator = unmatchedDisposals.iterator()
