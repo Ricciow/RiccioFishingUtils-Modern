@@ -8,6 +8,7 @@
 - /rfupets now displays the pets.
 - Added treasure dye to the rare drop tracker.
 - Added Treasure Fishing achievements.
+- Hovering over an emoji in chat now shows its name.
 
 ### Changes
 - Moved Party Finder and party invite settings from Other to the Party settings category.

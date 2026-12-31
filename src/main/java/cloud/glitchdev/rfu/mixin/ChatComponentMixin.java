@@ -1,6 +1,7 @@
 package cloud.glitchdev.rfu.mixin;
 
 import cloud.glitchdev.rfu.feature.cosmetics.ChatCosmetics;
+import cloud.glitchdev.rfu.feature.other.EmojiFeature;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.gui.Font;
@@ -57,20 +58,22 @@ public abstract class ChatComponentMixin {
         int maxWidth,
         Operation<List<FormattedCharSequence>> original
     ) {
-        if (this.rfu$lastChatLayoutKey == Long.MIN_VALUE) {
-            this.rfu$lastChatLayoutKey = ChatCosmetics.layoutKey();
-        }
-        if (ChatCosmetics.hasPotentialMatch(message)) {
-            List<FormattedCharSequence> wrapped = ChatCosmetics.wrapMessageOrNull(message, font, maxWidth);
-            if (wrapped != null) {
-                this.rfu$hasCosmeticWrappedLines = true;
-                return wrapped;
+        return EmojiFeature.withChatEmojiTagging(() -> {
+            if (this.rfu$lastChatLayoutKey == Long.MIN_VALUE) {
+                this.rfu$lastChatLayoutKey = ChatCosmetics.layoutKey();
             }
-            List<FormattedCharSequence> lines = original.call(message, font, maxWidth);
-            ChatCosmetics.trackVanillaLines(lines);
-            return lines;
-        }
-        return original.call(message, font, maxWidth);
+            if (ChatCosmetics.hasPotentialMatch(message)) {
+                List<FormattedCharSequence> wrapped = ChatCosmetics.wrapMessageOrNull(message, font, maxWidth);
+                if (wrapped != null) {
+                    this.rfu$hasCosmeticWrappedLines = true;
+                    return wrapped;
+                }
+                List<FormattedCharSequence> lines = original.call(message, font, maxWidth);
+                ChatCosmetics.trackVanillaLines(lines);
+                return lines;
+            }
+            return original.call(message, font, maxWidth);
+        });
     }
 
     @Unique

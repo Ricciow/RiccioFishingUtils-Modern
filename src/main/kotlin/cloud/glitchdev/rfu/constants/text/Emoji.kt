@@ -3,6 +3,7 @@ package cloud.glitchdev.rfu.constants.text
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.FontDescription
+import net.minecraft.network.chat.HoverEvent
 import net.minecraft.network.chat.MutableComponent
 import net.minecraft.network.chat.Style
 import net.minecraft.network.chat.contents.objects.AtlasSprite
@@ -34,6 +35,23 @@ data class EmojiData(
             .withUnderlined(false).withStrikethrough(false)
     }
     private val componentStyle: Style? = baseSpriteStyle?.withFont(null)
+    @Volatile
+    private var cachedChatHoverEvent: HoverEvent? = null
+    @Volatile
+    private var cachedChatSpriteStyle: Style? = null
+
+    val chatHoverEvent: HoverEvent?
+        get() {
+            if (primaryAlias.isBlank()) return null
+            cachedChatHoverEvent?.let { return it }
+            val tooltip = Component.empty().withStyle(ChatFormatting.GRAY)
+            tooltip.append(Component.literal(":"))
+            for (ch in primaryAlias) {
+                tooltip.append(Component.literal(ch.toString()))
+            }
+            tooltip.append(Component.literal(":"))
+            return HoverEvent.ShowText(tooltip).also { cachedChatHoverEvent = it }
+        }
 
     fun spriteStyle(style: Style): Style {
         val base = baseSpriteStyle ?: return style.withFont(null).withColor(ChatFormatting.WHITE)
@@ -45,6 +63,24 @@ data class EmojiData(
         var result = base
         style.clickEvent?.let { result = result.withClickEvent(it) }
         style.hoverEvent?.let { result = result.withHoverEvent(it) }
+        style.insertion?.let { result = result.withInsertion(it) }
+        return result
+    }
+
+    fun chatSpriteStyle(style: Style): Style {
+        if (style.hoverEvent != null) return spriteStyle(style)
+        val base = cachedChatSpriteStyle ?: run {
+            val spriteBase = baseSpriteStyle ?: return spriteStyle(style).let { s ->
+                chatHoverEvent?.let { s.withHoverEvent(it) } ?: s
+            }
+            val hover = chatHoverEvent ?: return spriteStyle(style)
+            spriteBase.withHoverEvent(hover).also { cachedChatSpriteStyle = it }
+        }
+        if (style === Style.EMPTY || (style.clickEvent == null && style.insertion == null)) {
+            return base
+        }
+        var result = base
+        style.clickEvent?.let { result = result.withClickEvent(it) }
         style.insertion?.let { result = result.withInsertion(it) }
         return result
     }
