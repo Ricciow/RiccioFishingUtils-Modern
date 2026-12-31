@@ -19,7 +19,6 @@ import cloud.glitchdev.rfu.gui.components.elementa.RFUWrappedText
 import cloud.glitchdev.rfu.gui.components.elementa.RFUFitText
 import cloud.glitchdev.rfu.gui.components.elementa.UIVanillaTooltip
 import cloud.glitchdev.rfu.model.data.DataOption
-import cloud.glitchdev.rfu.party.PartyFinderManager
 import cloud.glitchdev.rfu.party.PartyRequirementsManager
 import cloud.glitchdev.rfu.utils.Party
 import cloud.glitchdev.rfu.utils.dsl.isUser
@@ -399,9 +398,7 @@ class UIPartyCard(
             "$prompt\nThis adds them to your RFU ignore list.",
             "Blocked ${party.user}.\nUnblock with /rfuignore remove ${party.user}."
         ) {
-            val entry = IgnoreUtils.getIgnoredEntry()
-            if (entry.add(party.user)) IgnoreUtils.saveIgnoredEntry(entry)
-            PartyFinderManager.refreshParties()
+            IgnoreUtils.add(party.user)
         }
     }
 

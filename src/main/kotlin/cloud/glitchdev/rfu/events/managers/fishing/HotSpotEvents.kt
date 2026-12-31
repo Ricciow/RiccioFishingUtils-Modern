@@ -17,14 +17,13 @@ import cloud.glitchdev.rfu.constants.text.TextColor
 import cloud.glitchdev.rfu.constants.text.TextEffects
 import cloud.glitchdev.rfu.data.fishing.Hotspot
 import cloud.glitchdev.rfu.data.fishing.HotspotCache
-import cloud.glitchdev.rfu.data.other.OtherManager
-import cloud.glitchdev.rfu.data.other.data.StringSetEntry
 import cloud.glitchdev.rfu.events.AutoRegister
 import cloud.glitchdev.rfu.events.RegisteredEvent
 import cloud.glitchdev.rfu.feature.fishing.FishingSession
 import cloud.glitchdev.rfu.utils.Chat
 import cloud.glitchdev.rfu.utils.TextUtils
 import cloud.glitchdev.rfu.utils.World
+import cloud.glitchdev.rfu.utils.dsl.isIgnored
 import cloud.glitchdev.rfu.utils.dsl.isUser
 import cloud.glitchdev.rfu.utils.dsl.toExactRegex
 import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
@@ -141,7 +140,7 @@ object HotSpotEvents : RegisteredEvent {
                 }
 
                 if (cachedEntry != null) {
-                    val (blockPos, data) = cachedEntry
+                    val [blockPos, data] = cachedEntry
                     val center = Vec3(blockPos.x + 0.5, blockPos.y.toDouble(), blockPos.z + 0.5)
                     val uuid = UUID.nameUUIDFromBytes("virtual_${blockPos}".toByteArray())
 
@@ -481,10 +480,7 @@ object HotSpotEvents : RegisteredEvent {
     }
 
     private fun handleHotspotMessage(sender: String, stat: String, x: Double, y: Double, z: Double) {
-        if (sender.isUser()) return
-
-        val ignoredEntry = OtherManager.getField("ignored_users") { StringSetEntry() } as StringSetEntry
-        if (ignoredEntry.contains(sender)) return
+        if (sender.isUser() || sender.isIgnored()) return
 
         val pos = Vec3(x, y, z)
         val type = HotspotType.fromBuff(stat)

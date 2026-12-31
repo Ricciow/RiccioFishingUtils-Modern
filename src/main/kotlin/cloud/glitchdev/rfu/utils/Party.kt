@@ -41,6 +41,7 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.jvm.optionals.getOrNull
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 @AutoRegister
 object Party : RegisteredEvent {
@@ -237,7 +238,7 @@ object Party : RegisteredEvent {
         } else {
             if (delayedRequestJob == null) {
                 delayedRequestJob = Coroutines.launch {
-                    delay(3000 - elapsed)
+                    delay((3000 - elapsed).milliseconds)
                     delayedRequestJob = null
                     sendPartyInfoPacket()
                 }
@@ -314,6 +315,14 @@ object Party : RegisteredEvent {
                 )
         )
         text.append(
+            Component.literal("  ${TextColor.RED}${TextEffects.BOLD}[Ignore]")
+                .setStyle(
+                    Style.EMPTY
+                        .withClickEvent(ClickEvent.RunCommand("/rfuignore add $username"))
+                        .withHoverEvent(HoverEvent.ShowText(Component.literal("Click to add $username to /rfuignore")))
+                )
+        )
+        text.append(
             Component.literal("\n${TextColor.CYAN}${TextEffects.STRIKE}-----------------------------------------------------")
         )
         Chat.sendMessage(text as Component)
@@ -347,7 +356,7 @@ object Party : RegisteredEvent {
         if (preventDuplicate && !firstInvite) return
         Chat.sendCommand("party $username")
         Coroutines.launch {
-            delay(60_000)
+            delay(60_000.milliseconds)
             pendingPFInvites.remove(username)
         }
     }

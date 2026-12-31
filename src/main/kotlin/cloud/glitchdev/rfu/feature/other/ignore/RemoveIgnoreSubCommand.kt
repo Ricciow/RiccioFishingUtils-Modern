@@ -1,7 +1,6 @@
 package cloud.glitchdev.rfu.feature.other.ignore
 
 import cloud.glitchdev.rfu.constants.text.TextColor
-import cloud.glitchdev.rfu.party.PartyFinderManager
 import cloud.glitchdev.rfu.utils.TextUtils
 import cloud.glitchdev.rfu.utils.command.AbstractCommand
 import com.mojang.brigadier.arguments.StringArgumentType
@@ -13,18 +12,40 @@ object RemoveIgnoreSubCommand : AbstractCommand("remove") {
 
     override fun build(builder: LiteralArgumentBuilder<FabricClientCommandSource>) {
         builder.then(
-            arg("username", StringArgumentType.word()).executes { context ->
-                val username = StringArgumentType.getString(context, "username")
-                val entry = IgnoreUtils.getIgnoredEntry()
-                if (entry.remove(username)) {
-                    IgnoreUtils.saveIgnoredEntry(entry)
-                    PartyFinderManager.refreshParties()
-                    context.source.sendFeedback(TextUtils.rfuLiteral("Removed ${TextColor.GOLD}$username${TextColor.LIGHT_GREEN} from the ignore list.", TextColor.LIGHT_GREEN))
-                } else {
-                    context.source.sendFeedback(TextUtils.rfuLiteral("${TextColor.GOLD}$username${TextColor.YELLOW} is not in the ignore list.", TextColor.YELLOW))
+            arg("username", StringArgumentType.word())
+                .suggests { _, suggestionsBuilder ->
+                    val remaining = suggestionsBuilder.remainingLowerCase
+                    IgnoreUtils.getRemoveSuggestions()
+                        .filter { it.lowercase().contains(remaining) }
+                        .forEach { suggestionsBuilder.suggest(it) }
+                    suggestionsBuilder.buildFuture()
                 }
-                1
-            }
+                .executes { context ->
+                    val username = StringArgumentType.getString(context, "username").trim()
+                    (val removed, val displayName) = IgnoreUtils.remove(username)
+                    if (removed) {
+                        val message = TextUtils.rfuLiteral(
+                            "Removed ${TextColor.GOLD}$displayName${TextColor.LIGHT_GREEN} from the ignore list. ",
+                            TextColor.LIGHT_GREEN
+                        ).append(
+                            IgnoreUtils.clickableButton(
+                                label = "Undo",
+                                command = "/rfuignore add $displayName",
+                                hover = "Click to add $displayName back to /rfuignore",
+                                color = TextColor.YELLOW
+                            )
+                        )
+                        context.source.sendFeedback(message)
+                    } else {
+                        context.source.sendFeedback(
+                            TextUtils.rfuLiteral(
+                                "${TextColor.GOLD}$username${TextColor.YELLOW} is not in the ignore list.",
+                                TextColor.YELLOW
+                            )
+                        )
+                    }
+                    1
+                }
         )
     }
 }

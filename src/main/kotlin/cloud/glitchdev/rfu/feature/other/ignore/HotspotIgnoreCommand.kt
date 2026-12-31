@@ -7,7 +7,7 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource
 
 @Command
 object HotspotIgnoreCommand : SimpleCommand("rfuignore") {
-    override val description: String = "Manage ignored users for hotspots and parties"
+    override val description: String = "Manage ignored users for hotspots, parties, and party commands"
 
     init {
         append(AddIgnoreSubCommand)

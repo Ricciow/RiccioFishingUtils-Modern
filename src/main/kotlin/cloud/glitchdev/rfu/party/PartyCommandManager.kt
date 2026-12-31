@@ -12,9 +12,11 @@ import cloud.glitchdev.rfu.utils.Coroutines
 import cloud.glitchdev.rfu.utils.Chat
 import cloud.glitchdev.rfu.utils.Party
 import cloud.glitchdev.rfu.utils.dsl.escapeForRegex
+import cloud.glitchdev.rfu.utils.dsl.isIgnored
 import cloud.glitchdev.rfu.utils.dsl.removeRankTag
 import cloud.glitchdev.rfu.utils.dsl.toExactRegex
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 @AutoRegister
 object PartyCommandManager : RegisteredEvent {
@@ -55,7 +57,7 @@ object PartyCommandManager : RegisteredEvent {
 
                 recentlyExecuted.add(executionKey)
                 Coroutines.launch {
-                    delay((PartySettings.spamCooldown * 1000).toLong())
+                    delay((PartySettings.spamCooldown * 1000).toLong().milliseconds)
                     recentlyExecuted.remove(executionKey)
                 }
             }
@@ -91,6 +93,7 @@ object PartyCommandManager : RegisteredEvent {
 
     private fun shouldExecute(command: IPartyCommand, sender: String): Boolean {
         if (!command.isEnabled()) return false
+        if (sender.isIgnored()) return false
 
         val isListed = PartySettings.partyCommandPlayers.any { it.trim().equals(sender, ignoreCase = true) }
         when (PartySettings.partyCommandListMode) {

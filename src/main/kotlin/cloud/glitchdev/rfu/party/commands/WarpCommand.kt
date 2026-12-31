@@ -13,9 +13,11 @@ import cloud.glitchdev.rfu.party.PartyCommandPermission
 import cloud.glitchdev.rfu.party.WarpKickManager
 import cloud.glitchdev.rfu.utils.Coroutines
 import cloud.glitchdev.rfu.utils.Party
+import cloud.glitchdev.rfu.utils.dsl.isIgnored
 import cloud.glitchdev.rfu.utils.dsl.removeRankTag
 import cloud.glitchdev.rfu.utils.dsl.toExactRegex
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 @RFUFeature
 @PartyCommand
@@ -46,6 +48,7 @@ object WarpCommand : AbstractPartyCommand(
             val sender = match?.groupValues?.get(1)?.removeRankTag() ?: return@registerGameEvent
             val member = Party.members.keys.firstOrNull { it.equals(sender, ignoreCase = true) }
                 ?: return@registerGameEvent
+            if (member.isIgnored()) return@registerGameEvent
 
             val isListed = PartySettings.partyCommandPlayers.any { it.trim().equals(member, ignoreCase = true) }
             when (PartySettings.partyCommandListMode) {
@@ -56,7 +59,7 @@ object WarpCommand : AbstractPartyCommand(
             if (!recentlyTriggered.add(member.lowercase())) return@registerGameEvent
             execute(member, emptyList())
             Coroutines.launch(scope) {
-                delay((PartySettings.spamCooldown * 1000).toLong())
+                delay((PartySettings.spamCooldown * 1000).toLong().milliseconds)
                 recentlyTriggered.remove(member.lowercase())
             }
         }
