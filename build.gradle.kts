@@ -189,9 +189,12 @@ if (hotSwap) {
             vendor.set(JvmVendorSpec.matching("JetBrains"))
         })
     }
+    val classesDirs = sourceSets.main.get().output.classesDirs.files
+        .joinToString(File.pathSeparator) { it.absolutePath }
     loom.runConfigs.named("client") {
         jvmArguments.add("-XX:+AllowEnhancedClassRedefinition")
         jvmArguments.add(agentArg)
+        jvmArguments.add("-Drfu.hotswap.classes=$classesDirs")
         mixinAgent.set(providers.gradleProperty("rfu.hotswap.mixins").getOrElse("true").toBoolean())
     }
 
