@@ -1,11 +1,14 @@
 package cloud.glitchdev.rfu.gui.components.partyfinder
 
+import cloud.glitchdev.rfu.RiccioFishingUtils.mc
 import cloud.glitchdev.rfu.constants.fishing.FishingIslands
 import cloud.glitchdev.rfu.constants.skyblock.Skills
+import cloud.glitchdev.rfu.constants.text.TextColor
 import cloud.glitchdev.rfu.data.party.PartyPresetsManager
 import cloud.glitchdev.rfu.data.other.data.PartyPresetData
 import cloud.glitchdev.rfu.gui.components.UIButton
 import cloud.glitchdev.rfu.gui.components.UIPopup
+import cloud.glitchdev.rfu.gui.components.UISuggestionBanner
 import cloud.glitchdev.rfu.gui.components.textinput.UIDecoratedTextInput
 import cloud.glitchdev.rfu.gui.components.textinput.ColorCodeText
 import cloud.glitchdev.rfu.gui.components.dropdown.UIDropdown
@@ -18,6 +21,7 @@ import cloud.glitchdev.rfu.party.PartyRequirementsManager
 import cloud.glitchdev.rfu.utils.Party
 import cloud.glitchdev.rfu.utils.User
 import cloud.glitchdev.rfu.utils.dsl.compact
+import cloud.glitchdev.rfu.utils.dsl.removeFormatting
 import cloud.glitchdev.rfu.utils.network.PartyWebSocket
 import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.events.managers.connection.registerLocationEvent
@@ -25,6 +29,7 @@ import cloud.glitchdev.rfu.events.managers.party.registerMyPartyChangedEvent
 import cloud.glitchdev.rfu.events.managers.ui.registerErrorMessageEvent
 import cloud.glitchdev.rfu.utils.Coroutines
 import cloud.glitchdev.rfu.utils.World
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlin.jvm.optionals.getOrNull
 import cloud.glitchdev.rfu.gui.UIScheme
@@ -36,12 +41,12 @@ import cloud.glitchdev.rfu.gui.window.PartyFinderWindow
 import cloud.glitchdev.rfu.utils.gui.isHidden
 import cloud.glitchdev.rfu.utils.gui.setHidden
 import cloud.glitchdev.rfu.utils.network.WebSocketClient
+import gg.essential.elementa.UIComponent
 import gg.essential.elementa.components.ScrollComponent
 import gg.essential.elementa.components.UIContainer
 import gg.essential.elementa.components.UIRoundedRectangle
 import gg.essential.elementa.components.UIText
 import gg.essential.elementa.constraints.CenterConstraint
-import gg.essential.elementa.constraints.ChildBasedMaxSizeConstraint
 import gg.essential.elementa.constraints.ChildBasedSizeConstraint
 import gg.essential.elementa.constraints.CramSiblingConstraint
 import gg.essential.elementa.constraints.ScaledTextConstraint
@@ -56,6 +61,8 @@ import gg.essential.elementa.dsl.percent
 import gg.essential.elementa.dsl.pixels
 import gg.essential.elementa.dsl.toConstraint
 import gg.essential.elementa.effects.ScissorEffect
+import net.minecraft.network.chat.Component
+import java.awt.Color
 import kotlin.time.Duration.Companion.milliseconds
 
 class UICreateParty : UIContainer() {
@@ -87,6 +94,12 @@ class UICreateParty : UIContainer() {
     private lateinit var overflowField: UIDecoratedTextInput
     private lateinit var maxPlayersField: UIDecoratedTextInput
     private val partyTypeToggles = linkedMapOf<PartyTypeOption, UIToggleCard>()
+    private val partyTypeSlots = linkedMapOf<PartyTypeOption, UIComponent>()
+    private val suggestionBanners = linkedMapOf<PartyTypeOption, UISuggestionBanner>()
+    private val dismissedSuggestions = mutableSetOf<PartyTypeOption>()
+    private var eventScope: EventScope? = null
+    private var suggestionDebounceJob: Job? = null
+    private var isFormVisible = false
     private lateinit var killerToggle: UIToggleCard
     private lateinit var endermanToggle: UIToggleCard
     private lateinit var brainFoodToggle: UIToggleCard
@@ -105,6 +118,13 @@ class UICreateParty : UIContainer() {
     }
 
     fun initialize(scope: EventScope) {
+        eventScope = scope
+        scope.onClose {
+            suggestionDebounceJob?.cancel()
+            suggestionDebounceJob = null
+            eventScope = null
+        }
+
         val currentParty = PartyWebSocket.myParty
         if (currentParty != null && currentParty !== party) {
             party = currentParty
@@ -259,6 +279,7 @@ class UICreateParty : UIContainer() {
 
         descriptionField.onChange = { text ->
             descriptionCount.setText(ColorCodeText.toFormatted(text).length.toString())
+            schedulePartyTypeSuggestionUpdate()
         }
         descriptionField.setText(party.description, triggerOnChange = true)
 
@@ -339,23 +360,68 @@ class UICreateParty : UIContainer() {
     }
 
     private fun createPartyTypeSection(parent: UIContainer) {
-        createLabel("PARTY TYPE", parent, UIScheme.pfSectionSpacing)
+        val section = UIContainer().constrain {
+            x = 0.pixels()
+            y = SiblingConstraint(UIScheme.pfSectionSpacing)
+            width = 100.percent()
+            height = ChildBasedSizeConstraint()
+        } childOf parent
+
+        createLabel("PARTY TYPE", section, 0f)
 
         val envContainer = UIContainer().constrain {
             x = 0.pixels()
             y = SiblingConstraint(3f)
-            width = ChildBasedSizeConstraint()
-            height = ChildBasedMaxSizeConstraint()
-        } childOf parent
+            width = 100.percent()
+            height = CramAwareMaxSizeConstraint()
+        } childOf section
 
         val currentType = PartyTypeOption.from(party.fishingType, party.liquid)
+        val suggestionsByOption = PARTY_TYPE_SUGGESTIONS.associateBy { it.option }
         for (type in PartyTypeOption.entries) {
-            partyTypeToggles[type] = UIToggleCard(
-                DataOption(type.name.lowercase(), type.label), currentType == type
-            ) { selectPartyType(type) }.constrain {
-                x = SiblingConstraint(2f)
-                y = CenterConstraint()
-            } childOf envContainer
+            val toggle = UIToggleCard(
+                option = DataOption(type.name.lowercase(), type.creationLabel),
+                initialState = currentType == type,
+                tooltipProvider = { listOf(Component.literal("${TextColor.DARK_GRAY}${type.description}")) }
+            ) { selectPartyType(type) }
+
+            val suggestion = suggestionsByOption[type]
+            val slot: UIComponent = if (suggestion != null) {
+                val banner = UISuggestionBanner(
+                    text = suggestion.text,
+                    iconResource = suggestion.iconResource,
+                    onClick = { selectPartyType(suggestion.option) },
+                    onDismiss = {
+                        dismissedSuggestions.add(suggestion.option)
+                        updatePartyTypeSuggestion()
+                    }
+                ).constrain {
+                    x = CramSiblingConstraint(4f)
+                    y = CramSiblingConstraint(3f)
+                }.colors {
+                    borderColor = suggestion.borderColor.toConstraint()
+                    primaryColor = suggestion.bgColor.toConstraint()
+                    hoverColor = suggestion.hoverBgColor.toConstraint()
+                    textColor = UIScheme.primaryTextColor.toConstraint()
+                    iconColor = suggestion.borderColor.toConstraint()
+                } childOf envContainer
+
+                toggle.constrain {
+                    x = 0.pixels()
+                    y = 0.pixels()
+                } childOf banner
+
+                suggestionBanners[type] = banner
+                banner
+            } else {
+                toggle.constrain {
+                    x = CramSiblingConstraint(4f)
+                    y = CramSiblingConstraint(3f)
+                } childOf envContainer
+            }
+
+            partyTypeToggles[type] = toggle
+            partyTypeSlots[type] = slot
         }
     }
 
@@ -607,6 +673,9 @@ class UICreateParty : UIContainer() {
     }
 
     private fun setupInteractions() {
+        titleField.onChange = {
+            schedulePartyTypeSuggestionUpdate()
+        }
         levelField.onChange = { text ->
             val level = (text.toIntOrNull() ?: 0).coerceIn(0, 50)
             if (text.toIntOrNull() != null && text.toInt() != level) levelField.setText(level.toString())
@@ -620,9 +689,9 @@ class UICreateParty : UIContainer() {
     }
 
     private fun updatePartyTypeVisibility(island: FishingIslands) {
-        for ([type, toggle] in partyTypeToggles) {
-            toggle.hide(true)
-            if (type.liquidFor(island) != null) toggle.unhide(useLastPosition = false)
+        for ([type, slot] in partyTypeSlots) {
+            slot.hide(true)
+            if (type.liquidFor(island) != null) slot.unhide(useLastPosition = false)
         }
         val currentType = PartyTypeOption.from(party.fishingType, party.liquid)
         selectPartyType(currentType.takeIf { it.liquidFor(island) != null }
@@ -635,6 +704,70 @@ class UICreateParty : UIContainer() {
         party.liquid = liquid
         for ([option, toggle] in partyTypeToggles) {
             toggle.selected = option == type
+        }
+        updatePartyTypeSuggestion()
+    }
+
+    fun setFormVisible(visible: Boolean) {
+        isFormVisible = visible
+        if (visible) {
+            schedulePartyTypeSuggestionUpdate()
+        } else {
+            updatePartyTypeSuggestion()
+        }
+    }
+
+    private fun schedulePartyTypeSuggestionUpdate() {
+        suggestionDebounceJob?.cancel()
+        val hasVisibleBanner = suggestionBanners.values.any { it.isBannerVisible() }
+        val delayMs = if (hasVisibleBanner) SUGGESTION_UPDATE_DEBOUNCE_MS else SUGGESTION_SHOW_DELAY_MS
+        val callback = { mc.execute { updatePartyTypeSuggestion() } }
+        suggestionDebounceJob = eventScope?.let { scope ->
+            Coroutines.setTimeout(scope, delayMs, callback)
+        } ?: Coroutines.setTimeout(delayMs, callback)
+    }
+
+    private fun updatePartyTypeSuggestion() {
+        suggestionDebounceJob?.cancel()
+        suggestionDebounceJob = null
+        if (!::titleField.isInitialized || !::descriptionField.isInitialized || suggestionBanners.isEmpty()) return
+        val title = titleField.getText()
+        val description = descriptionField.getText()
+
+        val matchingOptions = PARTY_TYPE_SUGGESTIONS.filter { (val option, val mentionRegex) ->
+            val available = option.liquidFor(party.island) != null
+            val mentions = mentionsPattern(mentionRegex, title, description)
+            if (!mentions || !available || party.fishingType == option.fishingType) {
+                dismissedSuggestions.remove(option)
+            }
+            available &&
+                party.fishingType != option.fishingType &&
+                mentions &&
+                option !in dismissedSuggestions
+        }
+
+        val currentSuggestion = PARTY_TYPE_SUGGESTIONS.find { it.option.fishingType == party.fishingType }
+        val currentAlreadyMatches = currentSuggestion != null &&
+            mentionsPattern(currentSuggestion.mentionRegex, title, description)
+
+        val activeOption = if (currentAlreadyMatches) {
+            null
+        } else {
+            (matchingOptions.firstOrNull { mentionsPattern(it.mentionRegex, title) }
+                ?: matchingOptions.firstOrNull())?.option
+        }
+
+        for ([option, banner] in suggestionBanners) {
+            banner.setVisible(isFormVisible && activeOption == option)
+        }
+    }
+
+    private fun mentionsPattern(regex: Regex, vararg texts: String): Boolean {
+        return texts.any { raw ->
+            val plain = ColorCodeText.toFormatted(raw).removeFormatting()
+            regex.findAll(plain).any { match ->
+                !NEGATION_PREFIX_REGEX.containsMatchIn(match.value)
+            }
         }
     }
 
@@ -660,6 +793,7 @@ class UICreateParty : UIContainer() {
     }
 
     private fun updateFields() {
+        dismissedSuggestions.clear()
         titleField.setText(party.title)
         descriptionField.setText(party.description, triggerOnChange = true)
         islandField.setSelected(party.island.toDataOption())
@@ -709,5 +843,55 @@ class UICreateParty : UIContainer() {
         val text = overflowField.getText()
         if (text.isBlank()) return 0L
         return Skills.parseXpOrNull(text)?.takeIf { it <= Long.MAX_VALUE - Skills.getTotalXpAtLevel(50) }
+    }
+
+    private data class PartyTypeSuggestion(
+        val option: PartyTypeOption,
+        val text: String,
+        val iconResource: String,
+        val borderColor: Color,
+        val bgColor: Color,
+        val hoverBgColor: Color,
+        val mentionRegex: Regex
+    )
+
+    companion object {
+        private const val SUGGESTION_SHOW_DELAY_MS = 1500L
+        private const val SUGGESTION_UPDATE_DEBOUNCE_MS = 250L
+        private val NEGATION_PREFIX_REGEX = Regex("""(?i)^(?:no|not|non|without|w/o)[\s-]+""")
+
+        private fun mentionRegex(termsPattern: String) = Regex(
+            """(?i)(?:\b(?:no|not|non|without|w/o)[\s-]+(?:a[\s-]+)?)?\b(?:$termsPattern)\b"""
+        )
+
+        private val PARTY_TYPE_SUGGESTIONS = listOf(
+            PartyTypeSuggestion(
+                option = PartyTypeOption.HOTSPOT,
+                text = "Switch to Hotspot?",
+                iconResource = "/assets/rfu/ui/location.png",
+                borderColor = UIScheme.pfConditionCardHotspotBorder,
+                bgColor = UIScheme.pfHotspotHintBg,
+                hoverBgColor = UIScheme.pfHotspotHintBgHovered,
+                mentionRegex = mentionRegex("""hs|hot[\s-]?spot(?:s|ting)?""")
+            ),
+            PartyTypeSuggestion(
+                option = PartyTypeOption.TROPHY,
+                text = "Switch to Trophy?",
+                iconResource = "/assets/rfu/ui/trophy.png",
+                borderColor = UIScheme.pfConditionCardTrophyBorder,
+                bgColor = UIScheme.pfTrophyHintBg,
+                hoverBgColor = UIScheme.pfTrophyHintBgHovered,
+                mentionRegex = mentionRegex("""troph(?:y|ies|ying)""")
+            ),
+            PartyTypeSuggestion(
+                option = PartyTypeOption.TREASURE,
+                text = "Switch to Treasure?",
+                iconResource = "/assets/rfu/ui/treasure.png",
+                borderColor = UIScheme.pfConditionCardTreasureBorder,
+                bgColor = UIScheme.pfTreasureHintBg,
+                hoverBgColor = UIScheme.pfTreasureHintBgHovered,
+                mentionRegex = mentionRegex("""treasur(?:es?|ing)""")
+            )
+        )
     }
 }

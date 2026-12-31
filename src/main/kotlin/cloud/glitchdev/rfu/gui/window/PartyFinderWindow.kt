@@ -618,6 +618,7 @@ object PartyFinderWindow : BaseWindow(false), Feature {
                 wasFilterOpen = true
             }
             creationArea.unhide()
+            creationArea.setFormVisible(true)
             creationArea.animate {
                 setHeightAnimation(Animations.OUT_EXP, 0.5f, 100.percent)
                 onComplete {
@@ -629,6 +630,7 @@ object PartyFinderWindow : BaseWindow(false), Feature {
                 filtersOpen = true
                 wasFilterOpen = false
             }
+            creationArea.setFormVisible(false)
             partiesContainer.unhide()
             creationArea.animate {
                 setHeightAnimation(Animations.OUT_EXP, 0.5f, 0.pixels)
