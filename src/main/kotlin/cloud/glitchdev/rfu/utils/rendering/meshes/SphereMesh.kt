@@ -155,6 +155,8 @@ class SphereMesh(val stacks: Int = 16, val slices: Int = 16) {
     companion object {
         private val cache = Long2ObjectOpenHashMap<SphereMesh>()
 
+        internal fun clearCache() = cache.clear()
+
         fun of(stacks: Int, slices: Int): SphereMesh {
             val key = (stacks.toLong() shl 32) or (slices.toLong() and 0xFFFF_FFFFL)
             return cache.get(key) ?: SphereMesh(stacks, slices).also { cache.put(key, it) }

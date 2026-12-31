@@ -19,11 +19,15 @@ internal class Text3DLayout(
         private var cachedFont: Font? = null
         private var cachedEmojiVersion: Long = Long.MIN_VALUE
 
+        fun clearCache() {
+            cacheKeys.fill(null)
+            cacheValues.fill(null)
+        }
+
         fun get(text: String, font: Font): Text3DLayout {
             val emojiVersion = if (OtherSettings.emojis) EmojiPreferences.disabledVersion else -1L
             if (font !== cachedFont || emojiVersion != cachedEmojiVersion) {
-                cacheKeys.fill(null)
-                cacheValues.fill(null)
+                clearCache()
                 cachedFont = font
                 cachedEmojiVersion = emojiVersion
             }

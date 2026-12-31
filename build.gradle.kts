@@ -1,4 +1,6 @@
 import net.fabricmc.loom.api.LoomGradleExtensionAPI
+import org.apache.tools.ant.types.Commandline
+import org.apache.tools.ant.util.DOMElementWriter
 
 plugins {
     id("net.fabricmc.fabric-loom")
@@ -127,6 +129,8 @@ dependencies {
     ksp(project(":processor"))
 }
 
+val hotSwap = providers.gradleProperty("rfu.hotswap").getOrElse("true").toBoolean()
+
 configure<LoomGradleExtensionAPI> {
     fabricModJsonPath = rootProject.file("src/main/resources/fabric.mod.json")
     accessWidenerPath = rootProject.file("src/main/resources/$awFileName")
@@ -137,7 +141,7 @@ configure<LoomGradleExtensionAPI> {
 
     val modsFolder = project.findProperty("stonecutter.redirect")?.toString() ?: stonecutter.current.version
     runConfigs.all {
-        generateRunConfig.set(name == "client")
+        generateRunConfig.set(name == "client" && !hotSwap)
         preferGradleTask.set(true)
         ideConfigFolder.set("Minecraft")
 
@@ -158,6 +162,86 @@ java {
     withSourcesJar()
     toolchain {
         languageVersion.set(JavaLanguageVersion.of(requiredJava.majorVersion.toInt()))
+    }
+}
+
+if (hotSwap) {
+    val compileAgent = tasks.register<JavaCompile>("compileHotSwapAgent") {
+        group = "development"
+        description = "Compiles the RFU HotSwap agent"
+        source(rootProject.file("gradle/hotswap"))
+        classpath = files()
+        destinationDirectory.set(layout.buildDirectory.dir("hotswap/classes"))
+    }
+    val agent = tasks.register<Jar>("hotSwapAgent") {
+        group = "development"
+        description = "Packages the RFU HotSwap agent into a JAR for runClient"
+        from(compileAgent.flatMap { it.destinationDirectory })
+        destinationDirectory.set(layout.buildDirectory.dir("hotswap"))
+        archiveFileName.set("rfu-hotswap.jar")
+        manifest.attributes("Premain-Class" to "dev.rfu.HotSwapAgent", "Can-Redefine-Classes" to "true")
+    }
+    val agentArg = "-javaagent:${agent.get().archiveFile.get().asFile}"
+    val client = tasks.named<JavaExec>("runClient") {
+        dependsOn(agent)
+        javaLauncher.set(javaToolchains.launcherFor {
+            languageVersion.set(JavaLanguageVersion.of(requiredJava.majorVersion.toInt()))
+            vendor.set(JvmVendorSpec.matching("JetBrains"))
+        })
+    }
+    loom.runConfigs.named("client") {
+        jvmArguments.add("-XX:+AllowEnhancedClassRedefinition")
+        jvmArguments.add(agentArg)
+        mixinAgent.set(providers.gradleProperty("rfu.hotswap.mixins").getOrElse("true").toBoolean())
+    }
+
+    // IDEA delegates Application profiles back to Gradle. A JAR profile keeps the JVM
+    // options visible to its debugger while Gradle still compiles the selected version.
+    val launcher = tasks.register<Jar>("hotSwapLauncher") {
+        group = "development"
+        description = "Creates the IntelliJ launcher for the Minecraft client"
+        destinationDirectory.set(layout.buildDirectory.dir("hotswap"))
+        archiveFileName.set("rfu-client.jar")
+        val paths = client.map { run ->
+            run.classpath.files.joinToString(" ") { file ->
+                val uri = file.toURI().toASCIIString()
+                if (file.extension == "jar" || uri.endsWith('/')) uri else "$uri/"
+            }
+        }
+        manifest.attributes("Main-Class" to client.flatMap { it.mainClass }, "Class-Path" to paths)
+    }
+    val versionPath = project.path
+    val root = rootProject.projectDir
+    tasks.matching { it.name == "ideaSyncTask" }.configureEach {
+        enabled = true
+        dependsOn(agent, launcher, "configureClientLaunch")
+        doLast {
+            val run = client.get()
+            val jbr = run.javaLauncher.get().metadata.installationPath.asFile
+            val jar = launcher.get().archiveFile.get().asFile
+            val args = run.jvmArgumentProviders.flatMap { it.asArguments() }
+                .filterNot { it.startsWith("@") }
+                .map { if (it == agentArg) "$it=idea" else it }
+            val xml = DOMElementWriter()
+            val name = "Minecraft Client ($versionPath)"
+            val fileName = name.replace(Regex("[^a-zA-Z0-9_]"), "_") + versionPath.replace(':', '_')
+            val output = root.resolve(".idea/runConfigurations/$fileName.xml")
+            output.parentFile.mkdirs()
+            output.writeText("""
+                <component name="ProjectRunConfigurationManager">
+                  <configuration default="false" name="$name" type="JarApplication" folderName="Minecraft">
+                    <option name="JAR_PATH" value="${xml.encode(jar.invariantSeparatorsPath)}" />
+                    <option name="ALTERNATIVE_JRE_PATH_ENABLED" value="true" />
+                    <option name="ALTERNATIVE_JRE_PATH" value="${xml.encode(jbr.invariantSeparatorsPath)}" />
+                    <option name="VM_PARAMETERS" value="${xml.encode(Commandline.toString(args.toTypedArray()))}" />
+                    <option name="WORKING_DIRECTORY" value="${'$'}PROJECT_DIR${'$'}/run" />
+                    <method v="2">
+                      <option name="Gradle.BeforeRunTask" enabled="true" tasks="$versionPath:classes $versionPath:hotSwapAgent $versionPath:hotSwapLauncher $versionPath:configureClientLaunch" externalProjectPath="${'$'}PROJECT_DIR${'$'}" />
+                    </method>
+                  </configuration>
+                </component>
+            """.trimIndent())
+        }
     }
 }
 

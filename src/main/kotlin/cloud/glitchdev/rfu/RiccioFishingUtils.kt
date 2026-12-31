@@ -7,6 +7,7 @@ import cloud.glitchdev.rfu.config.migration.ConfigMigration
 import cloud.glitchdev.rfu.constants.text.BundledEmojiSprites
 import cloud.glitchdev.rfu.constants.text.EmojiPack
 import cloud.glitchdev.rfu.events.EventScopes
+import cloud.glitchdev.rfu.feature.debug.HotSwap
 import net.fabricmc.api.ClientModInitializer
 import net.minecraft.client.Minecraft
 import cloud.glitchdev.rfu.generated.RFULoader
@@ -68,6 +69,7 @@ object RiccioFishingUtils : ClientModInitializer {
             RFULoader.registerAchievements()
             RFULoader.postInitializeEvents()
             isInitialized = true
+            if (FabricLoaderImpl.INSTANCE.isDevelopmentEnvironment) HotSwap.install()
         }
     }
 

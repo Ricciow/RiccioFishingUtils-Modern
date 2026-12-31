@@ -142,6 +142,8 @@ class CylinderMesh(val slices: Int = 32) {
     companion object {
         private val cache = Int2ObjectOpenHashMap<CylinderMesh>()
 
+        internal fun clearCache() = cache.clear()
+
         fun of(slices: Int): CylinderMesh =
             cache.get(slices) ?: CylinderMesh(slices).also { cache.put(slices, it) }
     }
