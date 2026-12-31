@@ -10,7 +10,8 @@ import cloud.glitchdev.rfu.events.managers.party.registerOnPartyChangeEvent
 import cloud.glitchdev.rfu.events.managers.party.registerMyPartyChangedEvent
 import cloud.glitchdev.rfu.events.managers.party.OnPartyChangeEventManager
 import cloud.glitchdev.rfu.RiccioFishingUtils.mc
-import cloud.glitchdev.rfu.config.categories.OtherSettings
+import cloud.glitchdev.rfu.config.categories.PartySettings
+import cloud.glitchdev.rfu.constants.chat.PartyJoinRequestMode
 import cloud.glitchdev.rfu.constants.chat.RegexConstants.PLAYER_REGEX
 import cloud.glitchdev.rfu.constants.text.TextColor
 import cloud.glitchdev.rfu.constants.text.TextEffects
@@ -19,6 +20,7 @@ import cloud.glitchdev.rfu.events.AutoRegister
 import cloud.glitchdev.rfu.events.RegisteredEvent
 import cloud.glitchdev.rfu.events.managers.connection.HypixelModApiEvents.hypixelModAPI
 import cloud.glitchdev.rfu.events.managers.party.PartyJoinedEventManager
+import cloud.glitchdev.rfu.feature.partyfinder.poll.PartyPollManager
 import cloud.glitchdev.rfu.model.party.FishingParty
 import cloud.glitchdev.rfu.party.WarpKickManager
 import cloud.glitchdev.rfu.utils.command.AbstractCommand
@@ -94,10 +96,10 @@ object Party : RegisteredEvent {
             if (currentParty != null && effectiveMemberCount >= currentParty.players.max) {
                 return@registerJoinRequestEvent
             }
-            if (OtherSettings.autoAcceptPlayers) {
-                sendPFInvite(applicant, preventDuplicate = true)
-            } else {
-                promptInvite(applicant)
+            when (PartySettings.joinRequestMode) {
+                PartyJoinRequestMode.AUTO_ACCEPT -> sendPFInvite(applicant, preventDuplicate = true)
+                PartyJoinRequestMode.PARTY_POLL -> PartyPollManager.enqueuePoll(applicant, isPartyFinder = true)
+                PartyJoinRequestMode.MANUAL -> promptInvite(applicant)
             }
         }
 
@@ -287,15 +289,25 @@ object Party : RegisteredEvent {
             )
         )
         text.append(
-            Component.literal("\n${TextColor.LIGHT_GREEN}${TextEffects.BOLD}          [Accept]")
+            Component.literal("\n${TextColor.LIGHT_GREEN}${TextEffects.BOLD}[Accept]")
                 .setStyle(
                     Style.EMPTY
                         .withClickEvent(ClickEvent.RunCommand("rfusendinvite $username"))
                         .withHoverEvent(HoverEvent.ShowText(Component.literal("/party $username")))
                 )
         )
+        if (inParty && isLeader && memberCount > 1) {
+            text.append(
+                Component.literal("  ${TextColor.AQUAMARINE}${TextEffects.BOLD}[Poll]")
+                    .setStyle(
+                        Style.EMPTY
+                            .withClickEvent(ClickEvent.RunCommand("/rfupoll pf $username"))
+                            .withHoverEvent(HoverEvent.ShowText(Component.literal("Start a party poll to invite $username")))
+                    )
+            )
+        }
         text.append(
-            Component.literal("${TextColor.LIGHT_RED}${TextEffects.BOLD} [Deny]")
+            Component.literal("  ${TextColor.LIGHT_RED}${TextEffects.BOLD}[Deny]")
                 .setStyle(
                     Style.EMPTY
                         .withHoverEvent(HoverEvent.ShowText(Component.literal("This does nothing :dog:")))
@@ -330,7 +342,7 @@ object Party : RegisteredEvent {
         oldMembers.putAll(members)
     }
 
-    private fun sendPFInvite(username: String, preventDuplicate: Boolean = false) {
+    fun sendPFInvite(username: String, preventDuplicate: Boolean = false) {
         val firstInvite = pendingPFInvites.add(username)
         if (preventDuplicate && !firstInvite) return
         Chat.sendCommand("party $username")

@@ -1,7 +1,7 @@
 package cloud.glitchdev.rfu.feature.other
 
 import cloud.glitchdev.rfu.RiccioFishingUtils.mc
-import cloud.glitchdev.rfu.config.categories.OtherSettings
+import cloud.glitchdev.rfu.config.categories.PartySettings
 import cloud.glitchdev.rfu.constants.text.TextColor
 import cloud.glitchdev.rfu.constants.text.TextEffects
 import cloud.glitchdev.rfu.events.EventScope
@@ -30,7 +30,7 @@ object PartyInviteMsg : Feature {
 
     override fun onInitialize(scope: EventScope) {
         scope.registerGameEvent(CHAT_REGEX) { _, _, _, matches ->
-            if (!OtherSettings.partyInviteMsgs) return@registerGameEvent
+            if (!PartySettings.partyInviteMsgs) return@registerGameEvent
 
             val groups = matches?.groupValues ?: return@registerGameEvent
             if (groups.size < 2) return@registerGameEvent
@@ -51,7 +51,7 @@ object PartyInviteMsg : Feature {
         }
 
         scope.registerGameEvent(BOOP_REGEX) { _, _, _, matches ->
-            if (!OtherSettings.partyInviteMsgs) return@registerGameEvent
+            if (!PartySettings.partyInviteMsgs) return@registerGameEvent
             val player = matches?.groupValues?.getOrNull(1) ?: return@registerGameEvent
             if (player.isUser()) return@registerGameEvent
             sendInviteMessage(scope, player)

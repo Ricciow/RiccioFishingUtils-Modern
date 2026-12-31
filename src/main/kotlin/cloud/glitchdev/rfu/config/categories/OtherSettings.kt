@@ -8,7 +8,6 @@ import cloud.glitchdev.rfu.config.TitleSettings
 import cloud.glitchdev.rfu.constants.chat.MessageTypes
 import cloud.glitchdev.rfu.constants.text.EmojiUpdater
 import cloud.glitchdev.rfu.constants.ui.TooltipGuiScale
-import cloud.glitchdev.rfu.constants.ui.PartyFinderGuiScale
 import cloud.glitchdev.rfu.constants.ui.VisiblePlayerEquipment
 import cloud.glitchdev.rfu.constants.text.TextColor.LIGHT_RED
 import cloud.glitchdev.rfu.feature.other.HidePlayers
@@ -88,11 +87,6 @@ object OtherSettings : Category("Other") {
     var removeNetherFog by bool(false) {
         name = Literal("Remove Nether Fog")
         description = Literal("Removes the nether fog")
-    }
-
-    var partyInviteMsgs by bool(true) {
-        name = Literal("Party invite messages")
-        description = Literal("Sends a prompt to invite player msg when some keywords are said by player")
     }
 
     init {
@@ -238,44 +232,6 @@ object OtherSettings : Category("Other") {
         name = Literal("Low Mana Alert")
         description = Literal("Alerts when your mana goes below a configured percentage. Toggle and edit the title, subtitle, duration, and preview.")
         searchTerms = listOf("low mana", "lowmana", "mana", "flare", "flux", "threshold", "fishing", "title", "subtitle", "duration", "sound", "volume")
-    }
-
-    init {
-        separator {
-            title = "Party Finder"
-            description = "${LIGHT_RED}This feature requires backend acceptance!"
-            condition = { !BackendSettings.backendAccepted }
-        }
-    }
-
-    var partyFinderGuiScale by enum(PartyFinderGuiScale.DEFAULT) {
-        name = Literal("Party Finder GUI Scale")
-        description = Literal("The GUI scale for the Party Finder screen.")
-        condition = { BackendSettings.backendAccepted }
-    }
-
-    var partyFinderAlert by bool(false) {
-        name = Literal("Party Finder Alert")
-        description = Literal("Sends a message in chat if there are new parties in the party finder.")
-        condition = { BackendSettings.backendAccepted }
-    }
-
-    var partyRequeueAlert by bool(true) {
-        name = Literal("Party Requeue Alert")
-        description = Literal("Sends a message with a requeue button when your party is dequeued.")
-        condition = { BackendSettings.backendAccepted }
-    }
-
-    var autoAcceptPlayers by bool(false) {
-        name = Literal("Auto accept players")
-        description = Literal("Automatically invites players who request to join your Party Finder listing.")
-        condition = { BackendSettings.backendAccepted }
-    }
-
-    var peekPartyFinderKeybind by key(0) {
-        name = Literal("Peek Party Finder Keybind")
-        description = Literal("Keybind to peek the party finder window without opening the GUI.")
-        condition = { BackendSettings.backendAccepted }
     }
 
     init {

@@ -2,7 +2,7 @@ package cloud.glitchdev.rfu.gui.window
 
 import cloud.glitchdev.rfu.RiccioFishingUtils.mc
 import cloud.glitchdev.rfu.config.categories.BackendSettings
-import cloud.glitchdev.rfu.config.categories.OtherSettings
+import cloud.glitchdev.rfu.config.categories.PartySettings
 import cloud.glitchdev.rfu.constants.skyblock.SkillType
 import cloud.glitchdev.rfu.constants.text.TextColor
 import cloud.glitchdev.rfu.events.EventScope
@@ -123,7 +123,7 @@ object PartyFinderWindow : BaseWindow(false), Feature {
     override fun onOpenWindow() {
         super.onOpenWindow()
         updateSeasonalComponents()
-        newGuiScale = OtherSettings.partyFinderGuiScale.scaleValue
+        newGuiScale = PartySettings.partyFinderGuiScale.scaleValue
         if (filteringDirty) {
             updateFiltering()
         }
@@ -220,7 +220,7 @@ object PartyFinderWindow : BaseWindow(false), Feature {
         }
 
         scope.registerKeybind {
-            key = { OtherSettings.peekPartyFinderKeybind }
+            key = { PartySettings.peekPartyFinderKeybind }
             onPress {
                 if (!BackendSettings.backendAccepted) {
                     Chat.sendMessage(TextUtils.backendAcceptMessage())

@@ -1,6 +1,6 @@
 package cloud.glitchdev.rfu.feature.partyfinder
 
-import cloud.glitchdev.rfu.config.categories.OtherSettings
+import cloud.glitchdev.rfu.config.categories.PartySettings
 import cloud.glitchdev.rfu.constants.text.TextColor.*
 import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.feature.Feature
@@ -74,13 +74,13 @@ object PartyFinderAlert : Feature {
             lastParties.addAll(ready)
             ready.forEach { pendingAlerts.remove(it) }
 
-            if (OtherSettings.partyFinderAlert) {
+            if (PartySettings.partyFinderAlert) {
                 val message = Component.literal("\n")
                     .append(
                         TextUtils.rfupfLiteral("There are $WHITE$count$GOLD new parties!\n", GOLD)
                             .setStyle(
                                 Style.EMPTY
-                                    .withHoverEvent(HoverEvent.ShowText(Component.literal("Open party finder /rfupf\n§8You can disable this message in the settings!\n§8Other -> Party Finder Alert")))
+                                    .withHoverEvent(HoverEvent.ShowText(Component.literal("Open party finder /rfupf\n§8You can disable this message in the settings!\n§8Party -> Party Finder Alert")))
                                     .withClickEvent(ClickEvent.RunCommand("rfupf"))
                             )
                     )

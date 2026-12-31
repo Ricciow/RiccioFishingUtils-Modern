@@ -2,12 +2,98 @@ package cloud.glitchdev.rfu.config.categories
 
 import cloud.glitchdev.rfu.config.Category
 import cloud.glitchdev.rfu.constants.chat.PartyCommandListMode
+import cloud.glitchdev.rfu.constants.chat.PartyJoinRequestMode
+import cloud.glitchdev.rfu.constants.chat.PartyPollMode
+import cloud.glitchdev.rfu.constants.text.TextColor.LIGHT_RED
+import cloud.glitchdev.rfu.constants.ui.PartyFinderGuiScale
 import cloud.glitchdev.rfu.party.PartyCommandManager
 import com.teamresourceful.resourcefulconfig.api.types.options.TranslatableValue
 
 object PartySettings : Category("Party") {
     override val description: TranslatableValue
         get() = Literal("Settings for Party related features!")
+
+    init {
+        dualSeparator {
+            title = "General"
+        }
+    }
+
+    var partyInviteMsgs by bool(true) {
+        name = Literal("Party invite messages")
+        description = Literal("Sends a prompt to invite player msg when some keywords are said by player")
+    }
+
+    init {
+        dualSeparator {
+            title = "Party Finder"
+            condition = { BackendSettings.backendAccepted }
+        }
+
+        separator {
+            title = "Party Finder"
+            description = "${LIGHT_RED}This feature requires backend acceptance!"
+            condition = { !BackendSettings.backendAccepted }
+        }
+    }
+
+    var partyFinderGuiScale by enum(PartyFinderGuiScale.DEFAULT) {
+        name = Literal("Party Finder GUI Scale")
+        description = Literal("The GUI scale for the Party Finder screen.")
+        condition = { BackendSettings.backendAccepted }
+    }
+
+    var partyFinderAlert by bool(false) {
+        name = Literal("Party Finder Alert")
+        description = Literal("Sends a message in chat if there are new parties in the party finder.")
+        condition = { BackendSettings.backendAccepted }
+    }
+
+    var partyRequeueAlert by bool(true) {
+        name = Literal("Party Requeue Alert")
+        description = Literal("Sends a message with a requeue button when your party is dequeued.")
+        condition = { BackendSettings.backendAccepted }
+    }
+
+    var joinRequestMode by enum(PartyJoinRequestMode.MANUAL) {
+        name = Literal("Join Request Mode")
+        description = Literal("Choose how Party Finder join requests are handled: manual prompt, auto accept, or automatic party poll.")
+        searchTerms = listOf("auto accept", "party finder", "join", "poll", "invite")
+        condition = { BackendSettings.backendAccepted }
+    }
+
+    var peekPartyFinderKeybind by key(0) {
+        name = Literal("Peek Party Finder Keybind")
+        description = Literal("Keybind to peek the party finder window without opening the GUI.")
+        condition = { BackendSettings.backendAccepted }
+    }
+
+    init {
+        dualSeparator {
+            title = "Party Polls"
+            description = "Settings for party invite polls"
+        }
+    }
+
+    var partyPollMode by enum(PartyPollMode.PREFER_HYPIXEL) {
+        name = Literal("Poll Provider")
+        description = Literal("Prefer Hypixel uses /p poll when MVP++ is available and falls back to RFU's party chat poll otherwise. Prefer RFU always uses RFU's party chat poll.")
+        searchTerms = listOf("poll", "hypixel", "mvp++", "party chat", "vote")
+    }
+
+    var rfuPollDuration by int(30) {
+        name = Literal("RFU Poll Duration (s)")
+        description = Literal("How long RFU's custom party chat poll stays open before tallying votes.")
+        range = 10..60
+        slider = true
+        searchTerms = listOf("poll", "duration", "timer", "vote")
+    }
+
+    var partyPollPassOnTie by bool(false) {
+        name = Literal("Pass Poll on Tie")
+        description = Literal("Invites the user if a party poll ends in a tie (requires at least 1 Yes vote)")
+        searchTerms = listOf("poll", "tie", "majority", "vote")
+    }
 
     init {
         dualSeparator {

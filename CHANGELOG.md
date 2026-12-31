@@ -1,6 +1,7 @@
 # v1.22.2 - Minor
 
 ### Features
+- Added a poll option for when a user tries to join your party in rfupf
 - Added a configurable Low Mana Alert when fishing without a flare/flux (Off by default). 
 - Added a way to save custom styles.
 - Added a character counter inside the party description field.
@@ -9,6 +10,7 @@
 - Added Treasure Fishing achievements.
 
 ### Changes
+- Moved Party Finder and party invite settings from Other to the Party settings category.
 - Locked cosmetics can now be edited and previewed before unlocking.
 - Party descriptions made entirely of emojis now display them larger in the Party Finder.
 - Significantly improved overall mod performance (~45% lower CPU usage).
