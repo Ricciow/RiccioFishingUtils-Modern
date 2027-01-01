@@ -3,7 +3,11 @@ package cloud.glitchdev.rfu.utils
 import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.events.managers.chat.registerAnyChatEvent
 import cloud.glitchdev.rfu.events.managers.chat.registerSendCommandEvent
+import cloud.glitchdev.rfu.events.managers.connection.registerPacketSentEvent
 import net.minecraft.network.chat.Component
+import net.minecraft.network.protocol.game.ServerboundChatCommandPacket
+import net.minecraft.network.protocol.game.ServerboundChatCommandSignedPacket
+import net.minecraft.network.protocol.game.ServerboundChatPacket
 import cloud.glitchdev.rfu.constants.text.TextColor
 import cloud.glitchdev.rfu.RiccioFishingUtils.mc
 import cloud.glitchdev.rfu.data.other.OtherManager
@@ -25,11 +29,12 @@ object Chat : RegisteredEvent {
 
     private val commandQueue: ArrayDeque<String> = ArrayDeque()
     private var isRunning = false
+    @Volatile
     private var lastMessage = Instant.DISTANT_PAST
     private var lastMuteReminder = Instant.DISTANT_PAST
     var isSendingModMessage = false
     var isSendingModCommand = false
-    private val commandCooldown = 1000
+    private val commandCooldown = 1100
 
     val isMuted: Boolean
         get() = muteExpiration != null
@@ -46,8 +51,10 @@ object Chat : RegisteredEvent {
         }
 
     override fun register(scope: EventScope) {
-        scope.registerSendCommandEvent { _ ->
-            lastMessage = Clock.System.now()
+        scope.registerSendCommandEvent { command ->
+            if (!command.startsWith("rfu", ignoreCase = true)) {
+                lastMessage = Clock.System.now()
+            }
             true
         }
 
@@ -66,6 +73,16 @@ object Chat : RegisteredEvent {
                 synchronized(commandQueue) {
                     commandQueue.removeAll { isChatMessage(it) }
                 }
+            }
+        }
+
+        scope.registerPacketSentEvent(priority = 100) { packet, cancelable ->
+            if (cancelable.isCancelled()) return@registerPacketSentEvent
+            if (packet is ServerboundChatCommandPacket ||
+                packet is ServerboundChatCommandSignedPacket ||
+                packet is ServerboundChatPacket
+            ) {
+                lastMessage = Clock.System.now()
             }
         }
     }
@@ -92,16 +109,22 @@ object Chat : RegisteredEvent {
     }
 
     private fun processQueue() {
-        synchronized(this) {
+        synchronized(commandQueue) {
             if (isRunning) return
             isRunning = true
         }
 
         Coroutines.launch {
+            var released = false
             try {
                 while (true) {
                     val command = synchronized(commandQueue) {
-                        commandQueue.removeFirstOrNull()
+                        val next = commandQueue.removeFirstOrNull()
+                        if (next == null) {
+                            isRunning = false
+                            released = true
+                        }
+                        next
                     } ?: break
 
                     if (isBlockedByMute(command)) {
@@ -112,10 +135,10 @@ object Chat : RegisteredEvent {
                         continue
                     }
 
-                    val timeSince = (Clock.System.now() - lastMessage).inWholeMilliseconds
-                    val waitTime = commandCooldown - timeSince
-
-                    if (waitTime > 0) {
+                    while (true) {
+                        val timeSince = (Clock.System.now() - lastMessage).inWholeMilliseconds
+                        val waitTime = commandCooldown - timeSince
+                        if (waitTime <= 0) break
                         delay(waitTime)
                     }
 
@@ -130,8 +153,10 @@ object Chat : RegisteredEvent {
                     }
                 }
             } finally {
-                synchronized(this@Chat) {
-                    isRunning = false
+                if (!released) {
+                    synchronized(commandQueue) {
+                        isRunning = false
+                    }
                 }
             }
         }

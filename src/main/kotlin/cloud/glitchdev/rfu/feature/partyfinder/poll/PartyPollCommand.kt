@@ -31,6 +31,21 @@ object PartyPollCommand : AbstractCommand("rfupoll") {
                 }
             )
             .then(
+                lit("vote")
+                    .then(
+                        lit("y").executes {
+                            Chat.sendPartyMessage("y")
+                            1
+                        }
+                    )
+                    .then(
+                        lit("n").executes {
+                            Chat.sendPartyMessage("n")
+                            1
+                        }
+                    )
+            )
+            .then(
                 lit("pf").then(
                     arg("username", StringArgumentType.word()).executes { context ->
                         val username = StringArgumentType.getString(context, "username")

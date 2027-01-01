@@ -34,9 +34,9 @@ internal object PartyPollFormatter {
         text.append(Component.literal("${TextColor.GOLD}Invite "))
         text.append(clickableApplicant(applicant))
         text.append(Component.literal("${TextColor.GOLD} to the party?\n"))
-        text.append(voteButton("[Yes]", TextColor.LIGHT_GREEN, "Vote Yes (/pc y)", "/pc y"))
+        text.append(voteButton("[Yes]", TextColor.LIGHT_GREEN, "Vote Yes (/pc y)", "/rfupoll vote y"))
         text.append(Component.literal("  "))
-        text.append(voteButton("[No]", TextColor.LIGHT_RED, "Vote No (/pc n)", "/pc n"))
+        text.append(voteButton("[No]", TextColor.LIGHT_RED, "Vote No (/pc n)", "/rfupoll vote n"))
         return text.append("\n").append(dividerLine())
     }
 
