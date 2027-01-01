@@ -17,6 +17,7 @@ import cloud.glitchdev.rfu.events.RegisteredEvent
 import cloud.glitchdev.rfu.utils.dsl.toExactRegex
 import kotlinx.coroutines.delay
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -139,7 +140,7 @@ object Chat : RegisteredEvent {
                         val timeSince = (Clock.System.now() - lastMessage).inWholeMilliseconds
                         val waitTime = commandCooldown - timeSince
                         if (waitTime <= 0) break
-                        delay(waitTime)
+                        delay(waitTime.milliseconds)
                     }
 
                     lastMessage = Clock.System.now()

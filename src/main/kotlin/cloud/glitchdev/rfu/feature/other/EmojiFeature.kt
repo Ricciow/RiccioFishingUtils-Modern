@@ -496,11 +496,11 @@ object EmojiFeature : Feature {
                 val emoji = match.emoji
                 advance = if (emoji.font != null) {
                     val spriteStyle = emoji.spriteStyle(Style.EMPTY)
-                    font.width(FormattedCharSequence { sink -> sink.accept(0, spriteStyle, 0xFFFC) })
+                    font.width { sink -> sink.accept(0, spriteStyle, 0xFFFC) }
                 } else {
-                    font.width(FormattedCharSequence { sink ->
+                    font.width { sink ->
                         StringDecomposer.iterateFormatted(emoji.text, Style.EMPTY, sink)
-                    })
+                    }
                 }
             } else {
                 val c = displayed[pos]
@@ -517,7 +517,7 @@ object EmojiFeature : Feature {
                     charLen = 1
                 }
                 end = pos + charLen
-                advance = font.width(FormattedCharSequence { sink -> sink.accept(0, Style.EMPTY, cp) })
+                advance = font.width { sink -> sink.accept(0, Style.EMPTY, cp) }
             }
             if (positionInText < x + advance / 2f) return pos
             if (positionInText <= x + advance) return end
