@@ -1,4 +1,4 @@
-# v1.22.2 - Minor
+# v1.23.0 - Major
 
 ### Features
 - Added a poll option for when a user tries to join your party in rfupf
