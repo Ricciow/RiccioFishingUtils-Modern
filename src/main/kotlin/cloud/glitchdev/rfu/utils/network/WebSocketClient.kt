@@ -24,12 +24,18 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import java.util.concurrent.CompletionStage
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.pow
 import kotlin.time.Duration.Companion.milliseconds
 
 object WebSocketClient {
+    private const val STABLE_CONNECTION_RESET_MS = 120_000L
+
     private val client = HttpClient.newHttpClient()
     private val USER_AGENT = "Java-http-client/${System.getProperty("java.version")} rfu:${RFU_VERSION.friendlyString}"
+    @Volatile
     private var webSocket: WebSocket? = null
     @Volatile
     private var sendQueue: SendQueue? = null
@@ -38,14 +44,18 @@ object WebSocketClient {
     private var isStompConnected = false
     private val subscriptions = ConcurrentHashMap<String, (String) -> Unit>()
     private val gson = Gson()
+    @Volatile
     private var lastAuthToken: String? = null
-    private var reconnectAttempts = 0
+    private val reconnectAttempts = AtomicInteger(0)
+    private val isReconnectingFlag = AtomicBoolean(false)
+    private val isConnectingFlag = AtomicBoolean(false)
+    private val connectionGeneration = AtomicLong(0L)
     @Volatile
-    private var isReconnecting = false
-    @Volatile
-    private var isConnecting = false
     private var heartbeatJob: Job? = null
+    @Volatile
     private var reconnectJob: Job? = null
+    @Volatile
+    private var stableConnectionResetJob: Job? = null
     @Volatile
     private var nextReconnectAt = 0L
     @Volatile
@@ -60,10 +70,10 @@ object WebSocketClient {
             return when {
                 isConnected -> "${TextColor.LIGHT_GREEN}Connected."
                 authenticationStatus != null -> authenticationStatus
-                isConnecting -> "${TextColor.YELLOW}Connecting to the RFU back-end..."
-                isReconnecting -> {
+                isConnectingFlag.get() -> "${TextColor.YELLOW}Connecting to the RFU back-end..."
+                isReconnectingFlag.get() -> {
                     val seconds = ((nextReconnectAt - System.currentTimeMillis() + 999) / 1000).coerceAtLeast(0)
-                    "${TextColor.LIGHT_RED}Retrying in ${seconds}s (attempt $reconnectAttempts)."
+                    "${TextColor.LIGHT_RED}Retrying in ${seconds}s (attempt ${reconnectAttempts.get()})."
                 }
                 disconnectReason == "AFK" && AfkEvents.isAfk -> "${TextColor.LIGHT_RED}Connection paused while AFK. Move to auto-reconnect."
                 else -> "${TextColor.LIGHT_RED}No active connection."
@@ -81,9 +91,10 @@ object WebSocketClient {
 
     fun connect(authToken: String) {
         lastAuthToken = authToken
-        if (isConnected || isReconnecting || isConnecting) return
-        
-        isConnecting = true
+        if (isConnected || isReconnectingFlag.get()) return
+        if (!isConnectingFlag.compareAndSet(false, true)) return
+
+        val attemptGen = connectionGeneration.incrementAndGet()
         disconnectReason = null
         val wsUrl = WS_URL
         RFULogger.dev("Connecting to WebSocket: $wsUrl")
@@ -94,8 +105,12 @@ object WebSocketClient {
                 private val textBuffer = StringBuilder()
 
                 override fun onOpen(webSocket: WebSocket) {
+                    if (connectionGeneration.get() != attemptGen) {
+                        try { webSocket.sendClose(WebSocket.NORMAL_CLOSURE, "Superseded") } catch (_: Exception) {}
+                        return
+                    }
                     RFULogger.dev("WebSocket Opened (URL: $wsUrl), sending CONNECT frame...")
-                    isReconnecting = false
+                    isReconnectingFlag.set(false)
                     this@WebSocketClient.webSocket = webSocket
                     val queue = SendQueue(webSocket)
                     sendQueue?.close()
@@ -127,11 +142,12 @@ object WebSocketClient {
                 override fun onClose(webSocket: WebSocket, statusCode: Int, reason: String): CompletionStage<*>? {
                     textBuffer.setLength(0)
                     RFULogger.info("WebSocket Closed: $statusCode $reason")
-                    if (this@WebSocketClient.webSocket !== webSocket) {
+                    if (connectionGeneration.get() != attemptGen || this@WebSocketClient.webSocket !== webSocket) {
                         return null
                     }
                     if (lastAuthToken != null && lastConnectionIssue == null) {
-                        lastConnectionIssue = "The server closed the connection (code $statusCode)."
+                        val reasonSuffix = if (reason.isNotBlank()) ": $reason" else ""
+                        lastConnectionIssue = "The server closed the connection (code $statusCode$reasonSuffix)."
                     }
                     clearActiveConnection()
                     if (statusCode != WebSocket.NORMAL_CLOSURE) {
@@ -143,7 +159,7 @@ object WebSocketClient {
                 override fun onError(webSocket: WebSocket, error: Throwable) {
                     textBuffer.setLength(0)
                     RFULogger.error("WebSocket Error (on Listener): ", error)
-                    if (this@WebSocketClient.webSocket !== webSocket && this@WebSocketClient.webSocket != null) {
+                    if (connectionGeneration.get() != attemptGen || (this@WebSocketClient.webSocket !== webSocket && this@WebSocketClient.webSocket != null)) {
                         return
                     }
                     lastConnectionIssue = describeConnectionError(error)
@@ -152,15 +168,19 @@ object WebSocketClient {
                 }
             }).thenAccept { ws ->
                 RFULogger.dev("WebSocket buildAsync successful")
-                if (webSocket == null) {
+                if (connectionGeneration.get() != attemptGen) {
+                    try { ws.sendClose(WebSocket.NORMAL_CLOSURE, "Superseded") } catch (_: Exception) {}
+                } else if (webSocket == null) {
                     webSocket = ws
                 }
             }.exceptionally { error ->
                 RFULogger.error("WebSocket buildAsync failed: ", error)
-                lastConnectionIssue = describeConnectionError(error)
-                isReconnecting = false
-                isConnecting = false
-                attemptReconnect()
+                if (connectionGeneration.get() == attemptGen) {
+                    lastConnectionIssue = describeConnectionError(error)
+                    isReconnectingFlag.set(false)
+                    isConnectingFlag.set(false)
+                    attemptReconnect()
+                }
                 null
             }
     }
@@ -179,24 +199,24 @@ object WebSocketClient {
     }
 
     private fun attemptReconnect() {
-        if (isConnected || isReconnecting || lastAuthToken == null) return
-        isReconnecting = true
+        if (isConnected || lastAuthToken == null) return
+        if (!isReconnectingFlag.compareAndSet(false, true)) return
         
-        reconnectAttempts++
-        val baseDelay = minOf(2.0.pow(reconnectAttempts), 60.0).toLong()
+        val attempt = reconnectAttempts.incrementAndGet()
+        val baseDelay = minOf(2.0.pow(attempt.coerceAtMost(6)), 60.0).toLong()
         val jitter = (Math.random() * 5).toLong()
         val delaySeconds = baseDelay + jitter
         nextReconnectAt = System.currentTimeMillis() + delaySeconds * 1000
-        RFULogger.info("Attempting to reconnect WebSocket in $delaySeconds seconds (attempt $reconnectAttempts)...")
+        RFULogger.info("Attempting to reconnect WebSocket in $delaySeconds seconds (attempt $attempt)...")
         
         reconnectJob = Coroutines.launch {
             delay((delaySeconds * 1000).milliseconds)
-            isReconnecting = false
+            isReconnectingFlag.set(false)
             nextReconnectAt = 0L
             
             if (Network.isTokenExpired()) {
                 RFULogger.dev("Token expired during reconnect, re-authenticating...")
-                Network.authenticateUser()
+                Network.authenticateUser(onFailure = { attemptReconnect() })
             } else {
                 lastAuthToken?.let { connect(it) }
             }
@@ -250,9 +270,16 @@ object WebSocketClient {
             val activeQueue = sendQueue ?: return
 
             lastConnectionIssue = null
-            reconnectAttempts = 0
-            isConnecting = false
+            isConnectingFlag.set(false)
             RFULogger.info("STOMP Connected")
+
+            stableConnectionResetJob?.cancel()
+            stableConnectionResetJob = Coroutines.launch {
+                delay(STABLE_CONNECTION_RESET_MS.milliseconds)
+                if (isActive && isConnected && webSocket === ws) {
+                    reconnectAttempts.set(0)
+                }
+            }
 
             synchronized(subscriptionLock) {
                 if (webSocket !== ws) return
@@ -294,7 +321,7 @@ object WebSocketClient {
             }
         } else if (command == "ERROR") {
             lastConnectionIssue = "The RFU back-end rejected the session. Try /rfubackend reconnect."
-            isConnecting = false
+            isConnectingFlag.set(false)
             RFULogger.error("Received STOMP ERROR frame:\nHeaders: $headers\nBody: $body")
         } else {
             RFULogger.dev("Unhandled STOMP command: $command")
@@ -359,16 +386,19 @@ object WebSocketClient {
         synchronized(subscriptionLock) {
             isStompConnected = false
         }
+        stableConnectionResetJob?.cancel()
+        stableConnectionResetJob = null
         heartbeatJob?.cancel()
         heartbeatJob = null
         sendQueue?.close()
         sendQueue = null
         webSocket = null
         isConnected = false
-        isConnecting = false
+        isConnectingFlag.set(false)
     }
 
     fun disconnect(reason: String = "Disconnecting") {
+        connectionGeneration.incrementAndGet()
         val ws = webSocket
         if (ws != null) RFULogger.info("WebSocket Disconnecting: $reason")
         disconnectReason = reason
@@ -376,9 +406,10 @@ object WebSocketClient {
         reconnectJob?.cancel()
         reconnectJob = null
         nextReconnectAt = 0L
+        reconnectAttempts.set(0)
         lastAuthToken = null
         clearActiveConnection()
-        isReconnecting = false
+        isReconnectingFlag.set(false)
         ws?.sendClose(WebSocket.NORMAL_CLOSURE, reason)
     }
 

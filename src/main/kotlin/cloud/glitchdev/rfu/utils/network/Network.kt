@@ -45,6 +45,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
@@ -160,7 +161,7 @@ object Network : RegisteredEvent {
     private fun scheduleDisconnect() {
         if (disconnectJob != null) return
         disconnectJob = Coroutines.launch {
-            delay(30_000)
+            delay(30_000.milliseconds)
             mc.execute {
                 if (!World.isOnHypixel) {
                     WebSocketClient.disconnect()
@@ -212,7 +213,7 @@ object Network : RegisteredEvent {
         callback: (Response) -> Unit
     ) {
         if (cache is CachePolicy.Persistent && !HttpEtagCache.isPersistentLoaded()) {
-            Coroutines.launch(kotlinx.coroutines.Dispatchers.IO) {
+            Coroutines.launch(Dispatchers.IO) {
                 executeGetRequest(url, useToken, cache, callback)
             }
             return
@@ -396,7 +397,7 @@ object Network : RegisteredEvent {
      * Authenticates through mojang's session server
      * and rfu back-end if the token has expired or is invalid
      */
-    fun authenticateUser() {
+    fun authenticateUser(onFailure: (() -> Unit)? = null) {
         RFULogger.dev("Authenticating user...")
 
         if (!BackendSettings.decisionMade) return
@@ -430,6 +431,7 @@ object Network : RegisteredEvent {
                         if (response.isSuccessful()) {
                             authenticationStatus = null
                             token = response.body
+                            expiresAt = null
                             authenticating.set(false)
                             if (World.isOnHypixel) {
                                 WebSocketClient.connect(token!!)
@@ -443,12 +445,14 @@ object Network : RegisteredEvent {
                             }
                             authenticating.set(false)
                             RFULogger.warn("Failed to log into RFU Back-end\n${response.body}")
+                            if (World.isOnHypixel) onFailure?.invoke()
                         }
                     }
                 } catch (e: Exception) {
                     authenticationStatus = "${LIGHT_RED}Failed to login onto RFU Back-end. Try restarting Minecraft."
                     authenticating.set(false)
                     RFULogger.error("Verification failed: ${e.message}")
+                    if (World.isOnHypixel) onFailure?.invoke()
                 }
             }
         } else {
@@ -490,7 +494,7 @@ object Network : RegisteredEvent {
                     Chat.sendMessage(TextUtils.rfuLiteral(result.first, TextStyle(result.second)))
                     return@launch
                 }
-                delay(250)
+                delay(250.milliseconds)
             }
             Chat.sendMessage(TextUtils.rfuLiteral(
                 "RFU is still disconnected after 30 seconds. ${WebSocketClient.connectionStatus}\nCheck latest.log for details.",
