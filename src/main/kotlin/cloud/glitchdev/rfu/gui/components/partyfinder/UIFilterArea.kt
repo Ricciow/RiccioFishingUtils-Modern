@@ -202,8 +202,8 @@ class UIFilterArea(private val filterHeight: YConstraint, var onFilterChange: ()
         notifyFilterChange()
     }
 
-    fun applyFilter(parties: List<FishingParty>): MutableList<FishingParty> {
-        val text = searchField.getText().lowercase()
+    fun applyFilter(parties: List<FishingParty>): List<FishingParty> {
+        val text = searchField.getText().trim().lowercase()
         val levelLimit = levelField.getText().toIntOrNull()
         val includedTypes = partyTypeToggles.filterValues { it.state == FilterState.INCLUDE }.keys
         val excludedTypes = partyTypeToggles.filterValues { it.state == FilterState.EXCLUDE }.keys
@@ -211,6 +211,7 @@ class UIFilterArea(private val filterHeight: YConstraint, var onFilterChange: ()
         return parties.filter { party ->
             if (!(
                 text.isEmpty() ||
+                party.user.lowercase().contains(text) ||
                 party.island.island.lowercase().contains(text) ||
                 party.title.lowercase().contains(text) ||
                 party.description.lowercase().contains(text)
@@ -223,7 +224,7 @@ class UIFilterArea(private val filterHeight: YConstraint, var onFilterChange: ()
             if (partyType in excludedTypes) return@filter false
 
             if (canJoinToggle.selected && (
-                party.players.current >= party.players.max ||
+                party.isFull ||
                 !PartyRequirementsManager.canJoinParty(party).isSuccess
             )) return@filter false
 
@@ -236,6 +237,6 @@ class UIFilterArea(private val filterHeight: YConstraint, var onFilterChange: ()
             }
 
             return@filter true
-        } as MutableList<FishingParty>
+        }
     }
 }

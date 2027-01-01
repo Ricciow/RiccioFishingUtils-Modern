@@ -3,6 +3,7 @@
 ### Features
 
 ### Changes
+- Full parties are now hidden by default on pf
 
 ### Fixes
 
