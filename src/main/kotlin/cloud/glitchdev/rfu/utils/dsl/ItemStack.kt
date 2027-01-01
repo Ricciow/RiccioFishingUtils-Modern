@@ -41,12 +41,21 @@ private fun ItemStack.customDataTag(): CompoundTag? {
     return (customData as CustomDataAccessor).`rfu$getTag`()
 }
 
-fun ItemStack.skyblockId(): String? {
+private fun ItemStack.skyblockString(key: String): String? {
     if (this.isEmpty) return null
     val tag = customDataTag() ?: return null
     val extraAttributes = tag.getCompound("ExtraAttributes").orElse(null)
-    return extraAttributes?.getString("id")?.orElse(null)?.takeIf { it.isNotEmpty() }
-        ?: tag.getString("id").orElse(null)?.takeIf { it.isNotEmpty() }
+    return extraAttributes?.getString(key)?.orElse(null)?.takeIf { it.isNotBlank() }
+        ?: tag.getString(key).orElse(null)?.takeIf { it.isNotBlank() }
+}
+
+fun ItemStack.skyblockId(): String? = skyblockString("id")
+fun ItemStack.skyblockUuid(): String? = skyblockString("uuid")
+fun ItemStack.skyblockDye(): String? = skyblockString("dye_item")
+
+private fun ItemStack.skyblockAttributes(): CompoundTag? {
+    val tag = customDataTag() ?: return null
+    return tag.getCompound("ExtraAttributes").orElse(tag)
 }
 
 private val BOBBIN_TIME_REGEX = Regex("""\bBobbin['’]\s*Time\s+(III|IV|V|3|4|5)\b""", RegexOption.IGNORE_CASE)
@@ -54,9 +63,7 @@ private val BOBBIN_TIME_REGEX = Regex("""\bBobbin['’]\s*Time\s+(III|IV|V|3|4|5
 fun ItemStack.bobbinTimeLevel(): Int {
     if (this.isEmpty) return 0
 
-    val tag = customDataTag()
-    val attributes = tag?.getCompound("ExtraAttributes")?.orElse(tag)
-    val enchantments = attributes?.getCompound("enchantments")?.orElse(null)
+    val enchantments = skyblockAttributes()?.getCompound("enchantments")?.orElse(null)
     val dataLevel = enchantments?.getInt("ultimate_bobbin_time")?.orElse(null)
     if (dataLevel != null && dataLevel in 3..5) return dataLevel
 

@@ -68,6 +68,13 @@ public class ClientPacketListenerMixin {
         SetSlotEvents.INSTANCE.getRunTasks().invoke(packet.getContainerId(), packet.getSlot(), packet.getItem());
     }
 
+    @Inject(method = "handleSetPlayerInventory", at = @At(value = "INVOKE", shift = At.Shift.AFTER,
+        target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/network/PacketProcessor;)V"))
+    private void handleSetPlayerInventory(ClientboundSetPlayerInventoryPacket packet, CallbackInfo ci) {
+        if (!SetSlotEvents.INSTANCE.hasTasks()) return;
+        SetSlotEvents.INSTANCE.getRunTasks().invoke(-2, packet.slot(), packet.contents());
+    }
+
     @Inject(method = "handleParticleEvent", at = @At(value = "INVOKE", shift = At.Shift.AFTER,
         target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/network/PacketProcessor;)V"), cancellable = true)
     private void handleLevelParticles(ClientboundLevelParticlesPacket packet, CallbackInfo ci) {
