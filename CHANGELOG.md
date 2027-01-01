@@ -19,6 +19,7 @@
 - Hovering over the Bobbin' Time Magic Find bonus on rare sea creature death messages now shows which party members had their bobbers cast.
 - Clarified Normal Lava/Water labels in party finder and added a suggestion to change the party type when the title or description mentions it.
 - Improved /rfuignore experience a bit and made it also ask when you ignore an user on hypixel
+- Made Mute Annoying Sounds configurable per sound and added player damage sounds to the list.
 
 ### Fixes
 - Fixed narrow emojis being misaligned horizontally.

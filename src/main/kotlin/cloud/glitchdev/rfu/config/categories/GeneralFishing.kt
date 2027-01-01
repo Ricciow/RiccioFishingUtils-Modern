@@ -3,6 +3,7 @@ package cloud.glitchdev.rfu.config.categories
 import cloud.glitchdev.rfu.config.Category
 import cloud.glitchdev.rfu.config.SoundTitleSettings
 import cloud.glitchdev.rfu.config.TitleSettings
+import cloud.glitchdev.rfu.constants.fishing.AnnoyingSound
 import cloud.glitchdev.rfu.constants.fishing.BobbinTimeBonus
 import cloud.glitchdev.rfu.constants.fishing.FishTrackingType
 import cloud.glitchdev.rfu.constants.fishing.LiquidTypes
@@ -261,9 +262,16 @@ object GeneralFishing : Category("General Fishing") {
         }
     }
 
-    var muteAnnoyingSounds by bool(false) {
+    var muteAnnoyingSounds by reloadableBoolean(false) {
         name = Literal("Mute Annoying Sounds")
-        description = Literal("Mutes Ghast cries in Backwater Bayou, Elder Guardian moans in the Crimson Isle, totem activation in Jerry's Workshop, and Jade Dragon sounds in Galatea.")
+        description = Literal("Mutes selected annoying sounds.")
+    }
+
+    var mutedAnnoyingSounds by enums(*AnnoyingSound.entries.toTypedArray()) {
+        name = Literal("Muted Sounds")
+        description = Literal("Select which annoying sounds to mute.")
+        searchTerms = listOf("mute", "annoying", "sounds", "ghast", "elder guardian", "totem", "jade dragon", "player damage", "hurt")
+        condition = { muteAnnoyingSounds }
     }
 
     var muteNonRfuSounds by bool(false) {
