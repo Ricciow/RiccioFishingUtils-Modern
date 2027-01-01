@@ -2,6 +2,9 @@ package cloud.glitchdev.rfu.data
 
 import cloud.glitchdev.rfu.utils.dsl.bobbinTimeLevel
 import cloud.glitchdev.rfu.utils.dsl.hasDescriptionText
+import cloud.glitchdev.rfu.utils.dsl.skyblockDye
+import cloud.glitchdev.rfu.utils.dsl.skyblockId
+import cloud.glitchdev.rfu.utils.dsl.skyblockUuid
 import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import net.minecraft.core.component.DataComponents
 import net.minecraft.network.chat.Component
@@ -36,13 +39,14 @@ data class ArmorSet(
     }
 
     val isWearingTrophyHunterArmor: Boolean by lazy {
-        items.any { item ->
-            !item.isEmpty && item.hasDescriptionText("Tiered Bonus: Peace Treaty (2/2)")
-        }
+        items.count { item ->
+            !item.isEmpty && item.hasDescriptionText("Tiered Bonus: Peace Treaty")
+        } >= 2
     }
 
     val isWearingTikiMask: Boolean by lazy {
         if (head.isEmpty) return@lazy false
+        if (head.skyblockId() == "TIKI_MASK") return@lazy true
         val headName = (head.customName ?: head.hoverName).toUnformattedString()
         headName.contains("Tiki Mask", ignoreCase = true)
     }
@@ -137,28 +141,31 @@ data class ArmorSet(
         else -> ItemStack.EMPTY
     }
 
-    fun hasChanged(other: ArmorSet): Boolean {
-        return !isSameArmorPiece(head, other.head) ||
-                !isSameArmorPiece(chest, other.chest) ||
-                !isSameArmorPiece(legs, other.legs) ||
-                !isSameArmorPiece(feet, other.feet)
+    fun withPiece(slot: EquipmentSlot, item: ItemStack): ArmorSet {
+        val old = this[slot]
+        if (ItemStack.matches(old, item) || isSameDyedPiece(old, item)) return this
+        return when (slot) {
+            EquipmentSlot.HEAD -> copy(head = item.copy())
+            EquipmentSlot.CHEST -> copy(chest = item.copy())
+            EquipmentSlot.LEGS -> copy(legs = item.copy())
+            EquipmentSlot.FEET -> copy(feet = item.copy())
+            else -> this
+        }
     }
 
     companion object {
-        private fun isSameArmorPiece(a: ItemStack, b: ItemStack): Boolean {
-            if (ItemStack.matches(a, b)) return true
-            if (a.isEmpty || b.isEmpty) return false
+        private fun isSameDyedPiece(old: ItemStack, item: ItemStack): Boolean {
+            if (old.isEmpty || item.isEmpty) return false
+            if (old.skyblockDye() == null) return false
+            val oldUuid = old.skyblockUuid() ?: return false
+            val newUuid = item.skyblockUuid()
+            if (newUuid != null) return newUuid == oldUuid
 
-            val nameA = a.hoverName.toUnformattedString()
-            val nameB = b.hoverName.toUnformattedString()
-
-            if (nameA.contains("✦") || nameA.contains("✿") || nameB.contains("✦") || nameB.contains("✿")) {
-                return a.item == b.item &&
-                        nameA == nameB &&
-                        a[DataComponents.LORE] == b[DataComponents.LORE]
-            }
-
-            return false
+            return old.item == item.item &&
+                    item[DataComponents.CUSTOM_DATA] == null &&
+                    item.has(DataComponents.DYED_COLOR) &&
+                    item.customName == null &&
+                    item[DataComponents.LORE]?.lines.isNullOrEmpty()
         }
 
         private val fishingStatsKeywords = arrayOf(

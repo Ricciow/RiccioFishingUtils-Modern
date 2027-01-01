@@ -13,7 +13,6 @@ object PartyFinderManager {
     private val _parties = CopyOnWriteArrayList<FishingParty>()
     val parties: List<FishingParty> get() = _parties
         .filter { !it.user.isIgnored() }
-        .sortedBy { it.players.current >= it.players.max }
 
     fun handleSync(newParties: List<FishingParty>) {
         _parties.clear()

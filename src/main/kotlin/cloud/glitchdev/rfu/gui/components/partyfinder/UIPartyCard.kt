@@ -120,7 +120,7 @@ class UIPartyCard(
                 joinErrorPopup.showWarning("You are already the leader of this party!")
             } else if (Party.members.contains(party.user)) {
                 joinErrorPopup.showWarning("You are already in this party!")
-            } else if (party.players.current >= party.players.max) {
+            } else if (party.isFull) {
                 joinErrorPopup.showWarning("This party is full!")
             } else if (PartyWebSocket.myParty != null) {
                 joinErrorPopup.showWarning("You are already hosting a party! Please delete your current party listing before joining another.")
@@ -206,7 +206,7 @@ class UIPartyCard(
 
         createListingAction(userRow, userText)
 
-        val isFull = party.players.current >= party.players.max
+        val isFull = party.isFull
         memberBadge = UIPartyBadge(
             if (isFull) "${TextColor.LIGHT_RED}FULL" else "PARTY",
             (if (isFull) TextColor.LIGHT_RED.toString() else "") + party.players.getString(),

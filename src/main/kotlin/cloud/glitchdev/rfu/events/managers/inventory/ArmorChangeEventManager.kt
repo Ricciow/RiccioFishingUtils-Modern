@@ -1,20 +1,26 @@
 package cloud.glitchdev.rfu.events.managers.inventory
 
-import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.RiccioFishingUtils.mc
 import cloud.glitchdev.rfu.data.ArmorSet
 import cloud.glitchdev.rfu.events.AbstractEventManager
 import cloud.glitchdev.rfu.events.EventManager
+import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.events.RegisteredEvent
+import cloud.glitchdev.rfu.events.managers.connection.registerDisconnectEvent
 import cloud.glitchdev.rfu.utils.Coroutines
 import kotlinx.coroutines.Job
+import net.minecraft.world.entity.EquipmentSlot
+import net.minecraft.world.inventory.InventoryMenu
 
 @EventManager
 object ArmorChangeEventManager : AbstractEventManager<(ArmorSet) -> Unit, ArmorChangeEventManager.ArmorChangeEvent>(), RegisteredEvent {
     var currentArmorSet: ArmorSet = ArmorSet()
         private set
 
+    private val containerArmorSlots = arrayOf(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET)
+    private val playerInventoryArmorSlots = arrayOf(EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD)
     private var debounceJob: Job? = null
+    private var pendingNotify = false
     private const val DEBOUNCE_DELAY_MS = 100L
 
     override val runTasks: (ArmorSet) -> Unit = { armorSet ->
@@ -24,30 +30,56 @@ object ArmorChangeEventManager : AbstractEventManager<(ArmorSet) -> Unit, ArmorC
     }
 
     override fun register(scope: EventScope) {
-        scope.registerSetSlotEvent { containerId, slot, _ ->
-            if (debounceJob != null || !isArmorSlot(containerId, slot)) return@registerSetSlotEvent
+        scope.onClose {
+            pendingNotify = false
+            debounceJob?.cancel()
+            debounceJob = null
+        }
 
-            debounceJob = Coroutines.setTimeout(DEBOUNCE_DELAY_MS) {
-                try {
-                    checkArmorUpdate()
-                } finally {
-                    debounceJob = null
-                }
+        scope.registerContainerOpenEvent { _, containerId, items ->
+            if (containerId != InventoryMenu.CONTAINER_ID) return@registerContainerOpenEvent
+            var updated = currentArmorSet
+            containerArmorSlots.forEachIndexed { index, slot ->
+                val item = items.getOrNull(InventoryMenu.ARMOR_SLOT_START + index) ?: return@forEachIndexed
+                updated = updated.withPiece(slot, item)
+            }
+            applyUpdate(scope, updated)
+        }
+
+        scope.registerSetSlotEvent { containerId, index, item ->
+            val slot = resolveArmorSlot(containerId, index) ?: return@registerSetSlotEvent
+            applyUpdate(scope, currentArmorSet.withPiece(slot, item))
+        }
+
+        scope.registerDisconnectEvent {
+            pendingNotify = false
+            debounceJob?.cancel()
+            debounceJob = null
+            if (!currentArmorSet.isEmpty) {
+                currentArmorSet = ArmorSet()
+                runTasks(currentArmorSet)
             }
         }
     }
 
-    private fun isArmorSlot(containerId: Int, slot: Int): Boolean {
-        return (containerId == 0 && slot in 5..8) || (containerId == -2 && slot in 36..39)
+    private fun resolveArmorSlot(containerId: Int, index: Int): EquipmentSlot? = when (containerId) {
+        InventoryMenu.CONTAINER_ID -> containerArmorSlots.getOrNull(index - InventoryMenu.ARMOR_SLOT_START)
+        -2 -> playerInventoryArmorSlots.getOrNull(index - 36)
+        else -> null
     }
 
-    private fun checkArmorUpdate() {
-        val player = mc.player ?: return
-        val newSet = ArmorSet.fromPlayer(player)
-
-        if (currentArmorSet.hasChanged(newSet)) {
-            currentArmorSet = newSet
-            runTasks(newSet)
+    private fun applyUpdate(scope: EventScope, updated: ArmorSet) {
+        if (updated === currentArmorSet) return
+        currentArmorSet = updated
+        if (pendingNotify) return
+        pendingNotify = true
+        debounceJob = Coroutines.setTimeout(scope, DEBOUNCE_DELAY_MS) {
+            mc.execute {
+                if (!pendingNotify) return@execute
+                pendingNotify = false
+                debounceJob = null
+                runTasks(currentArmorSet)
+            }
         }
     }
 

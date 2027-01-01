@@ -30,6 +30,8 @@ data class FishingParty(
     var players: Players,
     var overflow: Long? = null
 ) {
+    val isFull: Boolean get() = players.current >= players.max
+
     fun removeLootingRequirement() {
         requisites.removeAll { it.id == "looting_5" }
     }

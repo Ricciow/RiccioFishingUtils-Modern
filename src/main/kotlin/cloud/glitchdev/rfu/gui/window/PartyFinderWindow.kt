@@ -59,6 +59,7 @@ import gg.essential.elementa.constraints.SiblingConstraint
 import gg.essential.elementa.constraints.TextAspectConstraint
 import gg.essential.elementa.constraints.animation.Animations
 import gg.essential.elementa.dsl.animate
+import gg.essential.elementa.dsl.basicWidthConstraint
 import gg.essential.elementa.dsl.childOf
 import gg.essential.elementa.dsl.constrain
 import gg.essential.elementa.dsl.effect
@@ -86,7 +87,9 @@ object PartyFinderWindow : BaseWindow(false), Feature {
     private var creationOpen = false
     private var reloadOnCooldown = false
     private var parties : List<FishingParty> = PartyFinderManager.parties
-    private var partyCards : MutableList<UIPartyCard> = mutableListOf()
+    private var partyListItems = emptyList<UIComponent>()
+    private var fullPartiesExpanded = false
+    private lateinit var fullPartiesDivider: UIButton
     private var isPeeking = false
     private var filteringDirty = false
     private var pendingInfoMessage: Pair<String, Boolean>? = null
@@ -512,6 +515,33 @@ object PartyFinderWindow : BaseWindow(false), Feature {
 
         scrollArea.setScrollBarComponent(scrollBar, hideWhenUseless = true, isHorizontal = false)
 
+        fullPartiesDivider = UIButton("", baseTextScale = 0.85f) {
+            fullPartiesExpanded = !fullPartiesExpanded
+            updateFiltering()
+        }.constrain {
+            x = JustifiedCramSiblingConstraint(2f)
+            y = JustifiedCramSiblingConstraint(2f)
+            width = 100.percent
+            height = UIScheme.pfInputHeight.pixels
+        }.colors {
+            primaryColor = UIScheme.transparent.toConstraint()
+            hoverColor = UIScheme.transparent.toConstraint()
+            textColor = UIScheme.secondaryTextColor.toConstraint()
+            hoverTextColor = UIScheme.pfCardTitleHoverColor.toConstraint()
+        }
+
+        for (right in listOf(false, true)) {
+            UIBlock(UIScheme.pfCardBorder).constrain {
+                x = 0.pixels(right)
+                y = CenterConstraint()
+                width = basicWidthConstraint {
+                    val remaining = fullPartiesDivider.getWidth() - fullPartiesDivider.textArea.getWidth()
+                    (remaining / 2f - smallSpacing).coerceAtLeast(0f)
+                }
+                height = 1.pixels
+            } childOf fullPartiesDivider
+        }
+
         emptyFilteredContainer = UIContainer().constrain {
             x = CenterConstraint()
             y = CenterConstraint()
@@ -568,14 +598,16 @@ object PartyFinderWindow : BaseWindow(false), Feature {
         if (!::scrollArea.isInitialized) return
         filteringDirty = false
 
-        val currentFilteredParties = filterContainer.applyFilter(parties)
-        val showNoRequirements = currentFilteredParties.any { party ->
+        val filteredParties = filterContainer.applyFilter(parties)
+        val [fullParties, openParties] = filteredParties.partition { it.isFull }
+        val visibleParties = if (fullPartiesExpanded) openParties + fullParties else openParties
+        val showNoRequirements = visibleParties.any { party ->
             party.requisites.any { it.value && it.id != "has_killer" }
         }
-        val existingCardsMap = partyCards.associateBy { it.party.user }
+        val existingCardsMap = partyListItems.filterIsInstance<UIPartyCard>().associateBy { it.party.user }
         val canPreserveHover = !isPeeking && !partiesContainer.isHidden()
 
-        val newCards = currentFilteredParties.map { party ->
+        val newItems = visibleParties.mapTo(mutableListOf<UIComponent>()) { party ->
             val existingCard = existingCardsMap[party.user]
             if (existingCard?.party == party && existingCard.showNoRequirements == showNoRequirements) {
                 existingCard
@@ -589,18 +621,26 @@ object PartyFinderWindow : BaseWindow(false), Feature {
             }
         }
 
-        if (newCards != partyCards) {
+        if (fullParties.isNotEmpty()) {
+            newItems.add(openParties.size, fullPartiesDivider)
+        }
+
+        if (newItems != partyListItems) {
             scrollArea.clearChildren()
             GroupManager.clearGroup("PartyCardDescription")
             GroupManager.clearGroup("PartyCardTags")
-            newCards.forEach { it childOf scrollArea }
+            newItems.forEach { it childOf scrollArea }
+            partyListItems = newItems
+        }
 
-            partyCards.clear()
-            partyCards.addAll(newCards)
+        if (fullParties.isNotEmpty()) {
+            val arrow = if (fullPartiesExpanded) "▼" else "▶"
+            val label = "$arrow Full Parties (${fullParties.size})"
+            if (fullPartiesDivider.text != label) fullPartiesDivider.updateText(label)
         }
 
         if (::emptyFilteredContainer.isInitialized) {
-            val showEmptyFiltered = parties.isNotEmpty() && currentFilteredParties.isEmpty() && filterContainer.hasActiveFilters()
+            val showEmptyFiltered = parties.isNotEmpty() && filteredParties.isEmpty() && filterContainer.hasActiveFilters()
             if (showEmptyFiltered) {
                 val hiddenCount = parties.size
                 emptyFilteredSubtext.setText("$hiddenCount ${if (hiddenCount == 1) "party" else "parties"} hidden")
