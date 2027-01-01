@@ -18,6 +18,8 @@ import cloud.glitchdev.rfu.party.PartyRequirementsManager
 import cloud.glitchdev.rfu.utils.network.WebSocketClient
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import net.hypixel.data.rank.MonthlyPackageRank
+import net.hypixel.data.rank.PlayerRank
 import net.hypixel.modapi.packet.impl.clientbound.ClientboundPlayerInfoPacket
 import net.hypixel.modapi.packet.impl.serverbound.ServerboundPlayerInfoPacket
 
@@ -51,7 +53,7 @@ object User : RegisteredEvent {
             }
         }
 
-        scope.registerAnyChatEvent(Regex("""Profile ID:\s*([a-fA-F0-9\-]+)""")) { _, matches ->
+        scope.registerAnyChatEvent(Regex("""Profile ID:\s*([a-fA-F0-9\-]+)""")) { _, _, matches ->
             val id = matches?.groupValues?.getOrNull(1)?.trim() ?: return@registerAnyChatEvent
             updateProfileId(id)
         }
@@ -87,5 +89,14 @@ object User : RegisteredEvent {
 
     fun isUser(username : String) : Boolean {
         return getUsername() == username
+    }
+
+    @Suppress("DEPRECATION")
+    fun hasHypixelPollAccess(): Boolean {
+        val info = hypixelPlayerInfo ?: return false
+        return info.monthlyPackageRank == MonthlyPackageRank.SUPERSTAR ||
+            info.playerRank == PlayerRank.YOUTUBER ||
+            info.playerRank == PlayerRank.STAFF ||
+            info.playerRank == PlayerRank.ADMIN
     }
 }

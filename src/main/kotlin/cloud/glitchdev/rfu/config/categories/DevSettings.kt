@@ -21,7 +21,7 @@ object DevSettings : Category("Developer") {
         description = Literal("Enable developer mode.")
     }
 
-    var suppressTextureSignatureLogs by boolean(false) {
+    var suppressTextureSignatureLogs by bool(false) {
         name = Literal("Suppress Texture Signature Logs")
         description = Literal("Hide malformed texture signature errors, texture signature verification errors, and invalid texture signature warnings in the log.")
         condition = { devMode }
@@ -39,7 +39,7 @@ object DevSettings : Category("Developer") {
         condition = { devMode }
     }
 
-    var isInSkyblock by boolean(false) {
+    var isInSkyblock by bool(false) {
         name = Literal("Force In Skyblock")
         description = Literal("Forces the mod to consider you're inside skyblock.")
         condition = { devMode }
@@ -76,11 +76,11 @@ object DevSettings : Category("Developer") {
         condition = { devMode && useCustomWebSocket }
     }
 
-    var bypassHypixelCheck by observable(boolean(false) {
+    var bypassHypixelCheck by bool(false) {
         name = Literal("Bypass Hypixel Check")
         description = Literal("Bypasses the requirement of being on Hypixel to connect to the websocket.")
         condition = { devMode }
-    }) { _, _ ->
+    }.onChange { _, _ ->
         Network.authenticateUser()
     }
 }

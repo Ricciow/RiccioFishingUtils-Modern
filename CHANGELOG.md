@@ -1,11 +1,31 @@
-# v1.22.1 - Minor
+# v1.23.0 - Major
+
+### Features
+- Added a poll option for when a user tries to join your party in rfupf
+- Added a configurable Low Mana Alert when fishing without a flare/flux (Off by default). 
+- Added a way to save custom styles.
+- Added a character counter inside the party description field.
+- /rfupets now displays the pets.
+- Added treasure dye to the rare drop tracker.
+- Added Treasure Fishing achievements.
+- Hovering over an emoji in chat now shows its name.
 
 ### Changes
-- Enabled "Warp on Muted Messages" by default.
+- Moved Party Finder and party invite settings from Other to the Party settings category.
+- Locked cosmetics can now be edited and previewed before unlocking.
+- Party descriptions made entirely of emojis now display them larger in the Party Finder.
+- Significantly improved overall mod performance (~45% lower CPU usage).
+- Improved emoji suggestions and search with smarter matching
+- Hovering over the Bobbin' Time Magic Find bonus on rare sea creature death messages now shows which party members had their bobbers cast.
+- Clarified Normal Lava/Water labels in party finder and added a suggestion to change the party type when the title or description mentions it.
+- Improved /rfuignore experience a bit and made it also ask when you ignore an user on hypixel
+- Made Mute Annoying Sounds configurable per sound and added player damage sounds to the list.
 
 ### Fixes
-- Fixed bait and arrow hotbar counters displaying 1 less digit of precision when below 2k
-- Fixed the player not rendering in /rfucosmetics on Minecraft 26.2 and 26.3.
-- Fixed cosmetic name styles not coloring SkyBlock levels and emblems when visiting another island.
-- Improved cosmetic compatibility with other mods.
-- Fixed chat lines with bold cosmetic names or name emojis overflowing past the chat.
+- Fixed narrow emojis being misaligned horizontally.
+- Player cosmetics now appear on item tooltips.
+- Made skill exp and trophies save less often and on the background.
+- Fixed treasure message hiding not hiding junk catches.
+
+### Back-end
+- Added HTTP ETag caching.

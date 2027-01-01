@@ -3,7 +3,6 @@ package cloud.glitchdev.rfu.feature.fishing
 import cloud.glitchdev.rfu.RiccioFishingUtils.mc
 import cloud.glitchdev.rfu.config.categories.CustomBinds
 import cloud.glitchdev.rfu.config.categories.GeneralFishing
-import cloud.glitchdev.rfu.config.categories.SeaCreatureConfig.RARE_SC_REGEX
 import cloud.glitchdev.rfu.constants.text.TextColor
 import cloud.glitchdev.rfu.data.mob.MobManager
 import cloud.glitchdev.rfu.events.EventScope
@@ -103,7 +102,7 @@ object FishingKeybindsHandler : Feature {
         val screen = mc.gui.screen()
         if (screen != null) return false
 
-        if (GeneralFishing.disableOnRareSC && MobManager.getEntities().any { RARE_SC_REGEX.matches(it.sbName) }) {
+        if (GeneralFishing.disableOnRareSC && MobManager.getEntities().any { it.isRare }) {
             return false
         }
 

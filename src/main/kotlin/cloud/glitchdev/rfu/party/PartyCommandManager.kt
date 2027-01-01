@@ -1,4 +1,4 @@
-﻿package cloud.glitchdev.rfu.party
+package cloud.glitchdev.rfu.party
 
 import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.events.managers.chat.registerAllowGameEvent
@@ -12,16 +12,22 @@ import cloud.glitchdev.rfu.utils.Coroutines
 import cloud.glitchdev.rfu.utils.Chat
 import cloud.glitchdev.rfu.utils.Party
 import cloud.glitchdev.rfu.utils.dsl.escapeForRegex
+import cloud.glitchdev.rfu.utils.dsl.isIgnored
 import cloud.glitchdev.rfu.utils.dsl.removeRankTag
 import cloud.glitchdev.rfu.utils.dsl.toExactRegex
-import gg.essential.universal.utils.toUnformattedString
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 @AutoRegister
 object PartyCommandManager : RegisteredEvent {
     private val commands = mutableMapOf<String, IPartyCommand>()
-    
     private val recentlyExecuted = mutableSetOf<String>()
+    private lateinit var commandRegex: Regex
+    private val templateRegexCache = mutableMapOf<Pair<String, Boolean>, Regex>()
+
+    fun updateCommandPrefix(prefix: String) {
+        commandRegex = """Party > ($PLAYER_REGEX): ${Regex.escape(prefix)}(\w+)(.*)""".toExactRegex()
+    }
 
     fun register(command: IPartyCommand) {
         commands[command.name.lowercase()] = command
@@ -29,14 +35,12 @@ object PartyCommandManager : RegisteredEvent {
     }
 
     override fun register(scope: EventScope) {
-        scope.registerAllowGameEvent { text, _, _ ->
+        updateCommandPrefix(PartySettings.partyCommandPrefix)
+        scope.registerAllowGameEvent { _, message, _, _ ->
             if (!PartySettings.togglePartyCommands) return@registerAllowGameEvent true
-            
-            val message = text.toUnformattedString()
-            val prefix = PartySettings.partyCommandPrefix
-            val regex = """Party > ($PLAYER_REGEX): ${Regex.escape(prefix)}(\w+)(.*)""".toExactRegex()
-            
-            val match = regex.find(message) ?: return@registerAllowGameEvent true
+            if (!message.startsWith("Party > ")) return@registerAllowGameEvent true
+
+            val match = commandRegex.find(message) ?: return@registerAllowGameEvent true
             val matchGroups = match.groupValues
             val sender = matchGroups[1].removeRankTag()
             val commandName = matchGroups[2].lowercase()
@@ -53,7 +57,7 @@ object PartyCommandManager : RegisteredEvent {
 
                 recentlyExecuted.add(executionKey)
                 Coroutines.launch {
-                    delay((PartySettings.spamCooldown * 1000).toLong())
+                    delay((PartySettings.spamCooldown * 1000).toLong().milliseconds)
                     recentlyExecuted.remove(executionKey)
                 }
             }
@@ -79,14 +83,17 @@ object PartyCommandManager : RegisteredEvent {
     }
 
     private fun templateToRegex(template: String, exact: Boolean = false): Regex {
-        var pattern = template.escapeForRegex()
-        pattern = pattern.replace(Regex("""\\\{.*?\\\}"""), "(.*)")
-        pattern = pattern.replace(" ", "\\s+")
-        return (if (exact) "^$pattern$" else pattern).toRegex()
+        return templateRegexCache.getOrPut(template to exact) {
+            var pattern = template.escapeForRegex()
+            pattern = pattern.replace(Regex("""\\\{.*?\\\}"""), "(.*)")
+            pattern = pattern.replace(" ", "\\s+")
+            (if (exact) "^$pattern$" else pattern).toRegex()
+        }
     }
 
     private fun shouldExecute(command: IPartyCommand, sender: String): Boolean {
         if (!command.isEnabled()) return false
+        if (sender.isIgnored()) return false
 
         val isListed = PartySettings.partyCommandPlayers.any { it.trim().equals(sender, ignoreCase = true) }
         when (PartySettings.partyCommandListMode) {

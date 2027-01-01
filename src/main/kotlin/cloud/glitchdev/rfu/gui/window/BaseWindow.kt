@@ -10,6 +10,10 @@ import gg.essential.universal.UKeyboard
 abstract class BaseWindow(drawDefaultBackground : Boolean = false) : WindowScreen(ElementaVersion.V11, drawDefaultBackground = drawDefaultBackground) {
     private val windowScopes = EventScopes()
 
+    @Volatile
+    var isOpen: Boolean = false
+        private set
+
     init {
         useElementaRenderer = true
 
@@ -26,11 +30,13 @@ abstract class BaseWindow(drawDefaultBackground : Boolean = false) : WindowScree
     protected open fun initializeWindow(scope: EventScope) {}
 
     final override fun initScreen(width: Int, height: Int) {
+        isOpen = true
         super.initScreen(width, height)
         windowScopes.load(::initializeWindow)
     }
 
     final override fun onScreenClose() {
+        isOpen = false
         try {
             windowScopes.close()
         } finally {

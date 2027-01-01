@@ -18,7 +18,6 @@ import cloud.glitchdev.rfu.utils.rendering.Render3DBuilder.Companion.beacon
 import cloud.glitchdev.rfu.utils.rendering.Render3DBuilder.Companion.cube
 import cloud.glitchdev.rfu.utils.rendering.Render3DBuilder.Companion.playerHead
 import cloud.glitchdev.rfu.utils.rendering.Render3DBuilder.Companion.text
-import gg.essential.universal.utils.toUnformattedString
 import net.minecraft.client.renderer.PlayerSkinRenderCache
 import net.minecraft.world.item.component.ResolvableProfile
 import net.minecraft.world.phys.Vec3
@@ -74,9 +73,9 @@ object ChatCoordinates : Feature {
     private val markers = mutableMapOf<Pair<String, Coordinates>, Marker>()
 
     override fun onInitialize(scope: EventScope) {
-        scope.registerAnyChatEvent { text, _ ->
+        scope.registerAnyChatEvent { _, text, _ ->
             if (!OtherSettings.renderChatCoords || mc.level == null) return@registerAnyChatEvent
-            val message = parse(text.toUnformattedString()) ?: return@registerAnyChatEvent
+            val message = parse(text) ?: return@registerAnyChatEvent
             val (x, y, z) = message.coordinates
             val profile = mc.connection?.getPlayerInfo(message.sender)?.profile
             val resolvableProfile = profile?.let { ResolvableProfile.createResolved(it) }

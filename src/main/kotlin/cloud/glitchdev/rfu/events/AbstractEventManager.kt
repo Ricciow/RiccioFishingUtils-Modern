@@ -21,6 +21,8 @@ abstract class AbstractEventManager<CB, T : AbstractEventManager.ManagedTask<CB,
     private val tasksLock = Any()
     protected val tasks = CopyOnWriteArrayList<T>()
 
+    open fun hasTasks(): Boolean = tasks.isNotEmpty()
+
     fun submitTask(task: T): T {
         synchronized(tasksLock) {
             tasks.add(task)

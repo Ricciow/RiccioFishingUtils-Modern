@@ -16,7 +16,10 @@ import cloud.glitchdev.rfu.events.managers.connection.registerLocationEvent
 import cloud.glitchdev.rfu.events.managers.inventory.registerItemUsedEvent
 import cloud.glitchdev.rfu.events.managers.input.registerKeybind
 import cloud.glitchdev.rfu.events.managers.fishing.registerSeaCreatureCatchEvent
+import cloud.glitchdev.rfu.events.managers.fishing.registerTreasureCatchEvent
 import cloud.glitchdev.rfu.events.managers.lifecycle.registerTickEvent
+import cloud.glitchdev.rfu.events.managers.player.PetUpdateEventManager
+import cloud.glitchdev.rfu.events.managers.player.registerPetUpdateEvent
 import cloud.glitchdev.rfu.events.managers.progress.registerSkillXpUpdateEvent
 import cloud.glitchdev.rfu.utils.SkillTracker
 import cloud.glitchdev.rfu.constants.skyblock.SkillType
@@ -60,10 +63,19 @@ object FishingSession : Feature {
     val isTrophyFishing: Boolean
         get() = fishingType == FishingType.TROPHY
 
+    private val isPrecursorDroneActive: Boolean
+        get() = PetUpdateEventManager.currentPetName?.removeSuffix(" ✦") == "Precursor Drone"
+
     val isTreasureFishing: Boolean
-        get() = fishingType == FishingType.TREASURE
+        get() = fishingType == FishingType.TREASURE || (
+            fishingType == FishingType.NORMAL && (
+                isPrecursorDroneActive ||
+                    (Clock.System.now() - lastPrecursorDroneAt) < 1.minutes
+            )
+        )
 
     private var hasTreasureHook = false
+    private var lastPrecursorDroneAt: Instant = Instant.DISTANT_PAST
 
     private var totalFishingXp: Long = 0L
 
@@ -96,6 +108,12 @@ object FishingSession : Feature {
             updateFishingType()
         }
 
+        scope.registerPetUpdateEvent { _, _, _ ->
+            if (isPrecursorDroneActive) {
+                lastPrecursorDroneAt = Clock.System.now()
+            }
+        }
+
         scope.registerItemUsedEvent { item ->
             if (!item.isFishingRod() || mc.player?.fishing != null) return@registerItemUsedEvent
 
@@ -124,6 +142,10 @@ object FishingSession : Feature {
             scTracker.addEvent(if (isDoubleHook) 2.0 else 1.0)
         }
 
+        scope.registerTreasureCatchEvent { _, _, _ ->
+            handleActivity()
+        }
+
         scope.registerLocationEvent {
             lastHotspot = null
         }
@@ -136,6 +158,10 @@ object FishingSession : Feature {
         scope.registerTickEvent(interval = 20) {
             val now = Clock.System.now()
             val limit = GeneralFishing.fishingTime.minutes
+
+            if (isPrecursorDroneActive) {
+                lastPrecursorDroneAt = now
+            }
 
             if (isFishing && pausedAt == null && (now - lastFishingEvent) > limit) {
                 if (GeneralFishing.pauseSessionOnWindowReached) {
@@ -196,6 +222,7 @@ object FishingSession : Feature {
         pausedAt = null
         lastHotspot = null
         hasTreasureHook = false
+        lastPrecursorDroneAt = Instant.DISTANT_PAST
         updateFishingType()
         totalFishingXp = SkillTracker.getSkillXp(SkillType.FISHING)
 

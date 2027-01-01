@@ -10,7 +10,8 @@ import cloud.glitchdev.rfu.events.managers.party.registerOnPartyChangeEvent
 import cloud.glitchdev.rfu.events.managers.party.registerMyPartyChangedEvent
 import cloud.glitchdev.rfu.events.managers.party.OnPartyChangeEventManager
 import cloud.glitchdev.rfu.RiccioFishingUtils.mc
-import cloud.glitchdev.rfu.config.categories.OtherSettings
+import cloud.glitchdev.rfu.config.categories.PartySettings
+import cloud.glitchdev.rfu.constants.chat.PartyJoinRequestMode
 import cloud.glitchdev.rfu.constants.chat.RegexConstants.PLAYER_REGEX
 import cloud.glitchdev.rfu.constants.text.TextColor
 import cloud.glitchdev.rfu.constants.text.TextEffects
@@ -19,6 +20,7 @@ import cloud.glitchdev.rfu.events.AutoRegister
 import cloud.glitchdev.rfu.events.RegisteredEvent
 import cloud.glitchdev.rfu.events.managers.connection.HypixelModApiEvents.hypixelModAPI
 import cloud.glitchdev.rfu.events.managers.party.PartyJoinedEventManager
+import cloud.glitchdev.rfu.feature.partyfinder.poll.PartyPollManager
 import cloud.glitchdev.rfu.model.party.FishingParty
 import cloud.glitchdev.rfu.party.WarpKickManager
 import cloud.glitchdev.rfu.utils.command.AbstractCommand
@@ -39,6 +41,7 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.jvm.optionals.getOrNull
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 @AutoRegister
 object Party : RegisteredEvent {
@@ -94,14 +97,14 @@ object Party : RegisteredEvent {
             if (currentParty != null && effectiveMemberCount >= currentParty.players.max) {
                 return@registerJoinRequestEvent
             }
-            if (OtherSettings.autoAcceptPlayers) {
-                sendPFInvite(applicant, preventDuplicate = true)
-            } else {
-                promptInvite(applicant)
+            when (PartySettings.joinRequestMode) {
+                PartyJoinRequestMode.AUTO_ACCEPT -> sendPFInvite(applicant, preventDuplicate = true)
+                PartyJoinRequestMode.PARTY_POLL -> PartyPollManager.enqueuePoll(applicant, isPartyFinder = true)
+                PartyJoinRequestMode.MANUAL -> promptInvite(applicant)
             }
         }
 
-        scope.registerGameEvent("""You have joined ($PLAYER_REGEX)'s? party!""".toExactRegex()) { _, _, matches ->
+        scope.registerGameEvent("""You have joined ($PLAYER_REGEX)'s? party!""".toExactRegex()) { _, _, _, matches ->
             val matchGroups = matches?.groupValues ?: return@registerGameEvent
             val username = matchGroups[1].removeRankTag()
             if (username == requestedUser) {
@@ -116,7 +119,7 @@ object Party : RegisteredEvent {
             requestPartyInfo()
         }
 
-        scope.registerGameEvent("""($PLAYER_REGEX) joined the party\.""".toExactRegex()) { _, _, matches ->
+        scope.registerGameEvent("""($PLAYER_REGEX) joined the party\.""".toExactRegex()) { _, _, _, matches ->
             val matchGroups = matches?.groupValues ?: return@registerGameEvent
             val player = matchGroups[1].removeRankTag()
 
@@ -132,7 +135,7 @@ object Party : RegisteredEvent {
             requestPartyInfo()
         }
 
-        scope.registerGameEvent("""Party > ($PLAYER_REGEX): .*""".toExactRegex()) { _, _, matches ->
+        scope.registerGameEvent("""Party > ($PLAYER_REGEX): .*""".toExactRegex()) { _, _, _, matches ->
             val matchGroups = matches?.groupValues ?: return@registerGameEvent
             val username = matchGroups[1].removeRankTag()
             if (!members.containsKey(username)) {
@@ -148,25 +151,25 @@ object Party : RegisteredEvent {
                     "|$PLAYER_REGEX has disbanded the party!" +
                     "|You're not in a party right now\\.")
                 .toExactRegex()
-        ) { _, _, _ ->
+        ) { _, _, _, _ ->
             requestPartyInfo()
         }
 
-        scope.registerGameEvent("""Created a public party! Players can join with /party join .+""".toExactRegex()) { _, _, _ ->
+        scope.registerGameEvent("""Created a public party! Players can join with /party join .+""".toExactRegex()) { _, _, _, _ ->
             requestPartyInfo()
         }
 
-        scope.registerGameEvent("""$PLAYER_REGEX invited $PLAYER_REGEX to the party! They have 60 seconds to accept.""".toExactRegex()) { _, _, _ ->
+        scope.registerGameEvent("""$PLAYER_REGEX invited $PLAYER_REGEX to the party! They have 60 seconds to accept.""".toExactRegex()) { _, _, _, _ ->
             if(!inParty) {
                 requestPartyInfo()
             }
         }
 
-        scope.registerGameEvent("""The party was transferred to ($PLAYER_REGEX) by ($PLAYER_REGEX)""".toExactRegex()) { _, _, _ ->
+        scope.registerGameEvent("""The party was transferred to ($PLAYER_REGEX) by ($PLAYER_REGEX)""".toExactRegex()) { _, _, _, _ ->
             requestPartyInfo()
         }
 
-        scope.registerGameEvent("""The party was transferred to ($PLAYER_REGEX) because ($PLAYER_REGEX) left""".toExactRegex()) { _, _, _ ->
+        scope.registerGameEvent("""The party was transferred to ($PLAYER_REGEX) because ($PLAYER_REGEX) left""".toExactRegex()) { _, _, _, _ ->
             requestPartyInfo()
         }
 
@@ -175,16 +178,16 @@ object Party : RegisteredEvent {
                     "|was removed from your party because they disconnected\\." +
                     "|has been removed from the party\\.)"
                     ).toExactRegex()
-        ) { _, _, _ ->
+        ) { _, _, _, _ ->
             requestPartyInfo()
         }
 
-        scope.registerGameEvent("$PLAYER_REGEX enabled All Invite".toExactRegex()) { _, _, _ ->
+        scope.registerGameEvent("$PLAYER_REGEX enabled All Invite".toExactRegex()) { _, _, _, _ ->
             isAllInvite = true
             executePartyChange()
         }
 
-        scope.registerGameEvent("$PLAYER_REGEX disabled All Invite".toExactRegex()) { _, _, _ ->
+        scope.registerGameEvent("$PLAYER_REGEX disabled All Invite".toExactRegex()) { _, _, _, _ ->
             isAllInvite = false
             executePartyChange()
         }
@@ -235,7 +238,7 @@ object Party : RegisteredEvent {
         } else {
             if (delayedRequestJob == null) {
                 delayedRequestJob = Coroutines.launch {
-                    delay(3000 - elapsed)
+                    delay((3000 - elapsed).milliseconds)
                     delayedRequestJob = null
                     sendPartyInfoPacket()
                 }
@@ -287,18 +290,36 @@ object Party : RegisteredEvent {
             )
         )
         text.append(
-            Component.literal("\n${TextColor.LIGHT_GREEN}${TextEffects.BOLD}          [Accept]")
+            Component.literal("\n${TextColor.LIGHT_GREEN}${TextEffects.BOLD}[Accept]")
                 .setStyle(
                     Style.EMPTY
                         .withClickEvent(ClickEvent.RunCommand("rfusendinvite $username"))
                         .withHoverEvent(HoverEvent.ShowText(Component.literal("/party $username")))
                 )
         )
+        if (inParty && isLeader && memberCount > 1) {
+            text.append(
+                Component.literal("  ${TextColor.AQUAMARINE}${TextEffects.BOLD}[Poll]")
+                    .setStyle(
+                        Style.EMPTY
+                            .withClickEvent(ClickEvent.RunCommand("/rfupoll pf $username"))
+                            .withHoverEvent(HoverEvent.ShowText(Component.literal("Start a party poll to invite $username")))
+                    )
+            )
+        }
         text.append(
-            Component.literal("${TextColor.LIGHT_RED}${TextEffects.BOLD} [Deny]")
+            Component.literal("  ${TextColor.LIGHT_RED}${TextEffects.BOLD}[Deny]")
                 .setStyle(
                     Style.EMPTY
                         .withHoverEvent(HoverEvent.ShowText(Component.literal("This does nothing :dog:")))
+                )
+        )
+        text.append(
+            Component.literal("  ${TextColor.RED}${TextEffects.BOLD}[Ignore]")
+                .setStyle(
+                    Style.EMPTY
+                        .withClickEvent(ClickEvent.RunCommand("/rfuignore add $username"))
+                        .withHoverEvent(HoverEvent.ShowText(Component.literal("Click to add $username to /rfuignore")))
                 )
         )
         text.append(
@@ -330,12 +351,12 @@ object Party : RegisteredEvent {
         oldMembers.putAll(members)
     }
 
-    private fun sendPFInvite(username: String, preventDuplicate: Boolean = false) {
+    fun sendPFInvite(username: String, preventDuplicate: Boolean = false) {
         val firstInvite = pendingPFInvites.add(username)
         if (preventDuplicate && !firstInvite) return
         Chat.sendCommand("party $username")
         Coroutines.launch {
-            delay(60_000)
+            delay(60_000.milliseconds)
             pendingPFInvites.remove(username)
         }
     }

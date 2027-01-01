@@ -12,18 +12,18 @@ object DailyStreakSettings : Category("Daily Streaks") {
         description = Literal("Tracks your daily fishing streak and daily challenges.")
     }
 
-    var dailyStreakHudEnabled by boolean(true) {
+    var dailyStreakHudEnabled by bool(true) {
         name = Literal("Daily Streak HUD")
         description = Literal("Toggle whether the daily streak hud is displayed")
     }
 
-    var showLoginNotification by boolean(true) {
+    var showLoginNotification by bool(true) {
         name = Literal("Login Streak Notification")
         description = Literal("Sends a subtle summary of your daily streak status in chat when joining.")
         condition = { dailyStreakEnabled }
     }
 
-    var autoHideCompletedHud by boolean(true) {
+    var autoHideCompletedHud by bool(true) {
         name = Literal("Auto-Hide Completed HUD")
         description = Literal("Hides the daily streak HUD element when all daily challenges for today are completed.")
         condition = { dailyStreakEnabled }

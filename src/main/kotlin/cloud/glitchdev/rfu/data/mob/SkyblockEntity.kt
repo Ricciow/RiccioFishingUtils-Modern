@@ -3,7 +3,6 @@ package cloud.glitchdev.rfu.data.mob
 import cloud.glitchdev.rfu.access.EntityAccess
 import cloud.glitchdev.rfu.RiccioFishingUtils.mc
 import cloud.glitchdev.rfu.config.categories.SeaCreatureConfig
-import cloud.glitchdev.rfu.config.categories.SeaCreatureConfig.RARE_SC_REGEX
 import cloud.glitchdev.rfu.constants.fishing.SeaCreatures
 import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.events.EventScopes
@@ -12,9 +11,11 @@ import cloud.glitchdev.rfu.utils.RFULogger
 import cloud.glitchdev.rfu.utils.rendering.Render3D
 import cloud.glitchdev.rfu.utils.rendering.Render3DBuilder.Companion.sphere
 import cloud.glitchdev.rfu.utils.rendering.Render3DBuilder.Companion.text
+import cloud.glitchdev.rfu.utils.rendering.meshes.SphereMesh
 import cloud.glitchdev.rfu.constants.text.TextColor
-import gg.essential.universal.utils.toUnformattedString
+import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import cloud.glitchdev.rfu.events.managers.render.LevelRenderContext
+import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.decoration.ArmorStand
 import java.awt.Color
@@ -46,9 +47,18 @@ class SkyblockEntity(
     var modelEntity: LivingEntity = modelEntities.firstOrNull() ?: (nameTagEntity as LivingEntity)
 
     lateinit var sbName: String
+
+    val seaCreature: SeaCreatures?
+        get() = if (::sbName.isInitialized) SeaCreatures.get(sbName) else null
+    val isRare: Boolean
+        get() = seaCreature?.special == true
+    val hasBossBar: Boolean
+        get() = seaCreature?.let { it.special && it.bossbar } == true
+
     val createdAt : Instant = initialCreatedAt ?: (Clock.System.now() - (modelEntity.tickCount * 50L).milliseconds)
     private var cachedHealth: Long? = null
     private var cachedMaxHealth: Long? = null
+    private var lastParsedCustomName: Component? = null
 
     var healthStr: String = "0"
         set(value) {
@@ -99,7 +109,7 @@ class SkyblockEntity(
         modelEntities.addAll(models)
         models.forEach { modelIds.add(it.id) }
         updateParts()
-        if (!wasRedetected && originBobber == null && ::sbName.isInitialized && SeaCreatures.get(sbName) != null) {
+        if (!wasRedetected && originBobber == null && seaCreature != null) {
             originBobber = parts.firstNotNullOfOrNull { BobberManager.getBobberForEntity(it.id) }
         }
     }
@@ -250,21 +260,27 @@ class SkyblockEntity(
         val isSbEntity = isNameTagEntity(newTag)
         if (isSbEntity) {
             this.nameTagEntity = newTag
+            this.lastParsedCustomName = null
         } else {
             RFULogger.warn("Attempted to set a non-skyblock nametag to a Skyblock Entity")
         }
     }
 
-    fun updateEntityData() {
+    fun updateEntityData(): Boolean {
+        val customName = nameTagEntity.customName
+        if (customName === lastParsedCustomName && ::sbName.isInitialized) return false
         val newData = parseNameTag(nameTagEntity)
         if (newData != null) {
+            lastParsedCustomName = customName
             this.sbName = newData.sbName
             this.healthStr = newData.healthStr
             this.maxHealthStr = newData.maxHealthStr
             this.hasHealth = newData.hasHealth
             this.isShurikened = newData.isShurikened
+            return true
         } else {
             RFULogger.warn("Attempted to update Skyblock Entity Data without a Skyblock Entity")
+            return false
         }
     }
 
@@ -293,24 +309,22 @@ class SkyblockEntity(
         hasLsRange = true
 
         registerRenderer { context, entity ->
-            val sc = SeaCreatures.get(sbName)
-            if (sc != null && SeaCreatureConfig.lootshareRange && RARE_SC_REGEX.matches(sc.scName) && sc.lsRangeEnabled) {
+            val sc = seaCreature
+            if (sc != null && SeaCreatureConfig.lootshareRange && sc.special && sc.lsRangeEnabled) {
                 val bColor = if ((mc.player?.distanceTo(modelEntity) ?: 0f) < 30f) {
-                    Color(85, 255, 85)
+                    LS_RANGE_IN_COLOR
                 } else {
                     Color.WHITE
                 }
 
                 Render3D.draw(context) {
-                    sphere {
+                    sphere(lsSphere) {
                         pos(entity)
                         radius = 30f
                         borderColor = bColor
-                        stacks = 32
-                        slices = 32
                         filled = SeaCreatureConfig.filledLsRange
                         if (SeaCreatureConfig.filledLsRange) {
-                            color = Color(255, 255, 255, 50)
+                            color = LS_RANGE_FILL_COLOR
                         }
                     }
                 }
@@ -395,6 +409,9 @@ class SkyblockEntity(
     )
 
     companion object {
+        private val lsSphere = SphereMesh(stacks = 32, slices = 32)
+        private val LS_RANGE_IN_COLOR = Color(85, 255, 85)
+        private val LS_RANGE_FILL_COLOR = Color(255, 255, 255, 50)
         private val entityRegex = """(?:﴾ )?\[Lv\d+] [^\sA-Za-z0-9_']+ (.+?)(?: (\d+[\.,]?\d*[kMB]?)/(\d+[\.,]?\d*[kMB]?)❤)?(?: ﴿)?( [✯\uE01A])?""".toRegex(RegexOption.IGNORE_CASE)
         private val corruptedRegex = """^aCorrupted (.+?)a$""".toRegex()
 

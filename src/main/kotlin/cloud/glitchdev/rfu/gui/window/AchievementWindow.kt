@@ -58,16 +58,22 @@ object AchievementWindow : BaseWindow() {
             }
         }
 
-        scope.registerAchievementUnlockedEvent { _ ->
-            needsRefresh = true
+        scope.registerAchievementUnlockedEvent { achievement ->
+            if (RiccioFishingUtils.mc.gui.screen() === this && achievement.category == selectedCategory) {
+                needsRefresh = true
+            }
         }
 
-        scope.registerAchievementStageUnlockedEvent { _ ->
-            needsRefresh = true
+        scope.registerAchievementStageUnlockedEvent { achievement ->
+            if (RiccioFishingUtils.mc.gui.screen() === this && achievement.category == selectedCategory) {
+                needsRefresh = true
+            }
         }
 
-        scope.registerAchievementUpdatedEvent { _ ->
-            needsRefresh = true
+        scope.registerAchievementUpdatedEvent { achievement ->
+            if (RiccioFishingUtils.mc.gui.screen() === this && achievement.category == selectedCategory) {
+                needsRefresh = true
+            }
         }
     }
 
@@ -123,6 +129,7 @@ object AchievementWindow : BaseWindow() {
                 AchievementCategory.HOT_SPOT -> "/assets/rfu/ui/location.png"
                 AchievementCategory.INK -> "/assets/rfu/ui/squid.png"
                 AchievementCategory.TROPHY_FISHING -> "/assets/rfu/ui/trophy.png"
+                AchievementCategory.TREASURE_FISHING -> "/assets/rfu/ui/treasure.png"
                 AchievementCategory.SPECIAL -> "/assets/rfu/ui/looting_5.png"
                 AchievementCategory.LEGACY -> "/assets/resourcefulconfig/textures/gui/sprites/icons/clipboard_list.png"
             }
@@ -234,8 +241,16 @@ object AchievementWindow : BaseWindow() {
                 val existingCard = existingCards[achievement.id]
                 val wasHovered = existingCard?.isHovered() ?: false
                 val savedViewingStage = existingCard?.viewingStage
+                val savedChecklistExpanded = existingCard?.isChecklistExpanded ?: false
+                val savedShowMissingOnly = existingCard?.showMissingOnly ?: false
 
-                Achievement(achievement, wasHovered, savedViewingStage).constrain {
+                Achievement(
+                    achievement,
+                    wasHovered,
+                    savedViewingStage,
+                    savedChecklistExpanded,
+                    savedShowMissingOnly
+                ).constrain {
                     x = CenterConstraint()
                     y = SiblingConstraint(5f)
                     width = 100.percent()

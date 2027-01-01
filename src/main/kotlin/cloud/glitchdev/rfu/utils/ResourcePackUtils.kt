@@ -1,6 +1,8 @@
 package cloud.glitchdev.rfu.utils
 
 import cloud.glitchdev.rfu.config.categories.OtherSettings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import net.minecraft.client.Minecraft
 import net.minecraft.network.Connection
 import net.minecraft.network.protocol.common.ServerboundResourcePackPacket
@@ -11,6 +13,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
+import java.util.HexFormat
 import java.util.UUID
 
 object ResourcePackUtils {
@@ -50,10 +53,9 @@ object ResourcePackUtils {
         urlVal: String
     ): Boolean {
         if (OtherSettings.autoAcceptResourcePacks && World.isOnHypixel) {
-            minecraft.execute {
-                if (OtherSettings.saveResourcePacks) {
-                    val resourcePacksDir = minecraft.gameDirectory.toPath().resolve("resourcepacks")
-
+            if (OtherSettings.saveResourcePacks) {
+                val resourcePacksDir = minecraft.gameDirectory.toPath().resolve("resourcepacks")
+                Coroutines.launch(Dispatchers.IO) {
                     val pathA = resourcePacksDir.resolve(PACK_FILENAME_A)
                     val pathB = resourcePacksDir.resolve(PACK_FILENAME_B)
 
@@ -63,39 +65,56 @@ object ResourcePackUtils {
                         else -> null
                     }
 
-                    if (matchingFilename != null) {
-                        val packNameInOptions = "file/$matchingFilename"
-                        val isSelected = minecraft.options.resourcePacks.contains(packNameInOptions)
+                    minecraft.execute {
+                        if (!connection.isConnected) return@execute
+                        if (matchingFilename != null) {
+                            val packNameInOptions = "file/$matchingFilename"
+                            val isSelected = minecraft.options.resourcePacks.contains(packNameInOptions)
 
-                        if (!isSelected && OtherSettings.autoLoadResourcePacks) {
-                            cleanUpOldVersions(minecraft, matchingFilename)
-                            minecraft.resourcePackRepository.reload()
-                            if (!minecraft.options.resourcePacks.contains(packNameInOptions)) {
-                                minecraft.options.resourcePacks.addFirst(packNameInOptions)
+                            if (!isSelected && OtherSettings.autoLoadResourcePacks) {
+                                cleanUpOldVersions(minecraft, matchingFilename)
+                                minecraft.resourcePackRepository.reload()
+                                if (!minecraft.options.resourcePacks.contains(packNameInOptions)) {
+                                    minecraft.options.resourcePacks.addFirst(packNameInOptions)
+                                }
+                                minecraft.options.loadSelectedResourcePacks(minecraft.resourcePackRepository)
+                                minecraft.options.save()
+                                minecraft.reloadResourcePacks()
                             }
-                            minecraft.options.loadSelectedResourcePacks(minecraft.resourcePackRepository)
-                            minecraft.options.save()
-                            minecraft.reloadResourcePacks()
+
+                            connection.send(ServerboundResourcePackPacket(packId, ServerboundResourcePackPacket.Action.ACCEPTED))
+                            connection.send(ServerboundResourcePackPacket(packId, ServerboundResourcePackPacket.Action.DOWNLOADED))
+                            connection.send(ServerboundResourcePackPacket(packId, ServerboundResourcePackPacket.Action.SUCCESSFULLY_LOADED))
+                            return@execute
                         }
 
-                        connection.send(ServerboundResourcePackPacket(packId, ServerboundResourcePackPacket.Action.ACCEPTED))
-                        connection.send(ServerboundResourcePackPacket(packId, ServerboundResourcePackPacket.Action.DOWNLOADED))
-                        connection.send(ServerboundResourcePackPacket(packId, ServerboundResourcePackPacket.Action.SUCCESSFULLY_LOADED))
-                        return@execute
+                        pushServerPack(minecraft, connection, packId, hash, urlVal)
                     }
                 }
-
-                val url = parseResourcePackUrl(urlVal)
-                if (url == null) {
-                    connection.send(ServerboundResourcePackPacket(packId, ServerboundResourcePackPacket.Action.INVALID_URL))
-                } else {
-                    minecraft.downloadedPackSource.allowServerPacks()
-                    minecraft.downloadedPackSource.pushPack(packId, url, hash)
+            } else {
+                minecraft.execute {
+                    pushServerPack(minecraft, connection, packId, hash, urlVal)
                 }
             }
             return true
         }
         return false
+    }
+
+    private fun pushServerPack(
+        minecraft: Minecraft,
+        connection: Connection,
+        packId: UUID,
+        hash: String,
+        urlVal: String
+    ) {
+        val url = parseResourcePackUrl(urlVal)
+        if (url == null) {
+            connection.send(ServerboundResourcePackPacket(packId, ServerboundResourcePackPacket.Action.INVALID_URL))
+        } else {
+            minecraft.downloadedPackSource.allowServerPacks()
+            minecraft.downloadedPackSource.pushPack(packId, url, hash)
+        }
     }
 
     @JvmStatic
@@ -107,28 +126,32 @@ object ResourcePackUtils {
             OtherSettings.saveResourcePacks &&
             World.isOnHypixel
         ) {
+            if (packsToLoad.isEmpty()) return true
             try {
                 val resourcePacksDir = minecraft.gameDirectory.toPath().resolve("resourcepacks")
                 if (!Files.exists(resourcePacksDir)) {
                     Files.createDirectories(resourcePacksDir)
                 }
 
+                val newOptionNames = mutableListOf<String>()
                 for (pack in packsToLoad) {
                     val targetFilename = getNextPackFilename(minecraft)
                     val destPack = resourcePacksDir.resolve(targetFilename)
 
                     Files.copy(pack.path(), destPack, StandardCopyOption.REPLACE_EXISTING)
                     cleanUpOldVersions(minecraft, targetFilename)
+                    newOptionNames.add("file/$targetFilename")
+                }
 
-                    if (OtherSettings.autoLoadResourcePacks) {
-                        val packNameInOptions = "file/$targetFilename"
-                        minecraft.resourcePackRepository.reload()
+                if (OtherSettings.autoLoadResourcePacks && newOptionNames.isNotEmpty()) {
+                    minecraft.resourcePackRepository.reload()
+                    for (packNameInOptions in newOptionNames) {
                         if (!minecraft.options.resourcePacks.contains(packNameInOptions)) {
                             minecraft.options.resourcePacks.addFirst(packNameInOptions)
                         }
-                        minecraft.options.loadSelectedResourcePacks(minecraft.resourcePackRepository)
-                        minecraft.options.save()
                     }
+                    minecraft.options.loadSelectedResourcePacks(minecraft.resourcePackRepository)
+                    minecraft.options.save()
                 }
             } catch (e: IOException) {
                 RFULogger.error("Failed to copy server resource pack to local resourcepacks folder", e, "[RFU]")
@@ -147,49 +170,39 @@ object ResourcePackUtils {
         }
 
         if (OtherSettings.deleteOldResourcePacks) {
-            try {
-                val resourcePacksDir = minecraft.gameDirectory.toPath().resolve("resourcepacks")
-                if (Files.exists(resourcePacksDir)) {
+            val resourcePacksDir = minecraft.gameDirectory.toPath().resolve("resourcepacks")
+            Coroutines.launch(Dispatchers.IO) {
+                try {
+                    if (!Files.exists(resourcePacksDir)) return@launch
                     val toDelete = mutableListOf<Path>()
                     Files.list(resourcePacksDir).use { stream ->
                         stream.forEach { path ->
                             val name = path.fileName.toString()
-                            if (name != currentFilename) {
-                                if ((name.startsWith("Hypixel Server Pack") && name.endsWith(".zip")) ||
-                                    (name.startsWith(BASE_PACK_NAME) && name.endsWith(".zip"))
-                                ) {
-                                    toDelete.add(path)
-                                }
+                            if (name != currentFilename &&
+                                ((name.startsWith("Hypixel Server Pack") && name.endsWith(".zip")) ||
+                                    (name.startsWith(BASE_PACK_NAME) && name.endsWith(".zip")))
+                            ) {
+                                toDelete.add(path)
                             }
                         }
                     }
 
-                    if (toDelete.isNotEmpty()) {
-                        Thread {
-                            repeat(10) {
-                                try {
-                                    Thread.sleep(2000)
-                                } catch (e: InterruptedException) {
-                                    Thread.currentThread().interrupt()
-                                    return@Thread
-                                }
-                                var allDeleted = true
-                                for (path in toDelete) {
-                                    try {
-                                        Files.deleteIfExists(path)
-                                    } catch (e: IOException) {
-                                        allDeleted = false
-                                    }
-                                }
-                                if (allDeleted) {
-                                    return@Thread
-                                }
+                    if (toDelete.isEmpty()) return@launch
+                    repeat(10) {
+                        delay(2000)
+                        var allDeleted = true
+                        for (path in toDelete) {
+                            try {
+                                Files.deleteIfExists(path)
+                            } catch (_: IOException) {
+                                allDeleted = false
                             }
-                        }.start()
+                        }
+                        if (allDeleted) return@launch
                     }
+                } catch (e: Exception) {
+                    RFULogger.error("Failed to clean up old resource pack versions", e)
                 }
-            } catch (e: Exception) {
-                RFULogger.error("Failed to clean up old resource pack versions", e)
             }
         }
     }
@@ -205,12 +218,7 @@ object ResourcePackUtils {
                     digest.update(buffer, 0, read)
                 }
             }
-            val hashBytes = digest.digest()
-            val sb = StringBuilder()
-            for (b in hashBytes) {
-                sb.append(String.format("%02x", b))
-            }
-            return sb.toString()
+            return HexFormat.of().formatHex(digest.digest())
         } catch (e: Exception) {
             RFULogger.error("Failed to read server resource pack file hash", e, "[RFU]")
             return ""

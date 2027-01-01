@@ -17,7 +17,7 @@ object PartyMessageBuffer : RegisteredEvent {
     private val buffers = mutableMapOf<String, MutableMap<Int, String>>()
 
     override fun register(scope: EventScope) {
-        scope.registerAllowGameEvent(CHUNK_REGEX, priority = 10) { _, _, matches ->
+        scope.registerAllowGameEvent(CHUNK_REGEX, priority = 10) { _, _, _, matches ->
             val matchGroups = matches?.groupValues ?: return@registerAllowGameEvent true
             val sender = matchGroups[1].removeRankTag()
             val current = matchGroups[2].toInt()

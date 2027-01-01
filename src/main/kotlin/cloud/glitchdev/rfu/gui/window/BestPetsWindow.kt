@@ -1,6 +1,7 @@
 package cloud.glitchdev.rfu.gui.window
 
 import cloud.glitchdev.rfu.RiccioFishingUtils.mc
+import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.gui.UIScheme
 import cloud.glitchdev.rfu.gui.components.UIButton
 import cloud.glitchdev.rfu.gui.components.colors
@@ -185,9 +186,14 @@ object BestPetsWindow : BaseWindow(false) {
             unique = filterContainer.getUnique(),
             maxLevel = filterContainer.getMaxLevel()
         ) { fetchedPets ->
-            pets = fetchedPets
-            reloading = false
-            mc.execute { updatePetsList() }
+            mc.execute {
+                val unchanged = fetchedPets == pets && scrollArea.children.isNotEmpty()
+                pets = fetchedPets
+                reloading = false
+                if (!unchanged) {
+                    updatePetsList()
+                }
+            }
         }
     }
 
@@ -198,6 +204,7 @@ object BestPetsWindow : BaseWindow(false) {
         GroupManager.clearGroup("PetCardInnerBg")
         GroupManager.clearGroup("PetCardInner")
         GroupManager.clearGroup("PetCardRight")
+        GroupManager.clearGroup("PetCardHeader")
         
         pets.forEach { pet ->
             UIPetCard(pet, 5f).constrain {
@@ -232,7 +239,21 @@ object BestPetsWindow : BaseWindow(false) {
         }
     }
 
+    override fun initializeWindow(scope: EventScope) {
+        scope.onClose {
+            if (::filterContainer.isInitialized) {
+                filterContainer.releaseRenderResources()
+            }
+        }
+    }
+
     override fun onOpenWindow() {
         fetchData()
+    }
+
+    override fun onWindowClose() {
+        if (::filterContainer.isInitialized) {
+            filterContainer.cancelPendingSearch()
+        }
     }
 }

@@ -1,12 +1,13 @@
 package cloud.glitchdev.rfu.achievement.achievements.hotspot
 
 import cloud.glitchdev.rfu.achievement.*
+import cloud.glitchdev.rfu.achievement.interfaces.IChecklistAchievement
 import cloud.glitchdev.rfu.achievement.types.NumericAchievement
 import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.events.managers.fishing.registerSeaCreatureCatchEvent
 
 @Achievement
-object BuffCollectorAchievement : NumericAchievement() {
+object BuffCollectorAchievement : NumericAchievement(), IChecklistAchievement {
     override val id: String = "buff_collector"
     override val name: String = "Buff Collector"
     override val description: String = "Catch a sea creature in hotspots featuring each of the 5 unique buffs."
@@ -23,6 +24,11 @@ object BuffCollectorAchievement : NumericAchievement() {
         "Double Hook Chance",
         "Trophy Chance"
     )
+
+    override fun getChecklistItems(): List<ChecklistItem> =
+        requiredBuffs.map { buff ->
+            ChecklistItem(buff, isCompleted || buff in collectedBuffs)
+        }
 
     override fun setupListeners(scope: EventScope) {
         scope.registerSeaCreatureCatchEvent { _, _, hotspot, _, _ ->

@@ -32,13 +32,24 @@ public abstract class SuggestionsListMixin {
                 Suggestion suggestion = this.suggestionList.get(this.current);
                 if (suggestion instanceof EmojiSuggestion) {
                     this.useSuggestion();
-                    this$0.hide();
-                    CommandSuggestionsAccessor accessor = (CommandSuggestionsAccessor) this$0;
-                    accessor.rfu$getInput().setSuggestion(null);
-                    accessor.rfu$setPendingSuggestions(Suggestions.empty());
+                    this.rfu$closeSuggestions();
                     cir.setReturnValue(true);
                 }
             }
+        }
+    }
+
+    @WrapOperation(
+        method = "mouseClicked",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/CommandSuggestions$SuggestionsList;useSuggestion()V")
+    )
+    private void rfu$closeOnEmojiClick(CommandSuggestions.SuggestionsList instance, Operation<Void> original) {
+        Suggestion selected = this.current >= 0 && this.current < this.suggestionList.size()
+            ? this.suggestionList.get(this.current)
+            : null;
+        original.call(instance);
+        if (selected instanceof EmojiSuggestion) {
+            this.rfu$closeSuggestions();
         }
     }
 
@@ -51,5 +62,12 @@ public abstract class SuggestionsListMixin {
             return emojiSuggestion.getDisplayText();
         }
         return original.call(suggestion);
+    }
+
+    private void rfu$closeSuggestions() {
+        this$0.hide();
+        CommandSuggestionsAccessor accessor = (CommandSuggestionsAccessor) this$0;
+        accessor.rfu$getInput().setSuggestion(null);
+        accessor.rfu$setPendingSuggestions(Suggestions.empty());
     }
 }

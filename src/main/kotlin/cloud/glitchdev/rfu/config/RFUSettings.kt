@@ -41,6 +41,9 @@ object RFUSettings : ConfigKt("rfu/settings") {
         ResourcefulConfigLink.create(
             "https://www.patreon.com/cw/Ricciow", "rfu:emoji/patreon", Literal("Patreon")
         ),
+        ResourcefulConfigLink.create(
+            "https://ko-fi.com/ricciow", "rfu:emoji/kofi", Literal("Ko-fi")
+        ),
     )
 
     init {
@@ -66,6 +69,10 @@ object RFUSettings : ConfigKt("rfu/settings") {
 
         element(EmojiConfigButton({ Emoji.icon("patreon") }, "Patreon", "\nHelp me maintain the servers, not really a must but thanks if you do <3", "Open") {
             PlatformUtils.openUri("https://www.patreon.com/cw/Ricciow")
+        })
+
+        element(EmojiConfigButton({ Emoji.icon("kofi") }, "Ko-fi", "\nSupport RFU with a one-time donation!", "Open") {
+            PlatformUtils.openUri("https://ko-fi.com/ricciow")
         })
 
         button {

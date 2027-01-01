@@ -1,6 +1,7 @@
 package cloud.glitchdev.rfu.data.drops
 
 import cloud.glitchdev.rfu.constants.skyblock.Dyes
+import cloud.glitchdev.rfu.constants.fishing.DropSource
 import cloud.glitchdev.rfu.constants.fishing.RareDrops
 import cloud.glitchdev.rfu.constants.fishing.SeaCreatures
 import cloud.glitchdev.rfu.data.drops.migration.DropMigration
@@ -32,8 +33,7 @@ class DropHistory {
 
     fun registerDrop(drop : RareDrops, magicFind: Int? = null, mobName: String? = null, date: Instant = Clock.System.now()) {
         val dropEntry = getOrAdd(drop)
-
-        val count = if (drop.relatedScs.isEmpty()) null else dropEntry.currentCount
+        val count = if (drop.tracksCount) dropEntry.currentCount else null
 
         dropEntry.addDrop(count, magicFind, date, mobName)
     }
@@ -62,7 +62,7 @@ class DropHistory {
         if (dyeDrops == null) dyeDrops = mutableListOf()
         val dropEntry = getOrAdd(drop)
 
-        val count = if (drop.relatedScs.isEmpty()) null else dropEntry.currentCount
+        val count = if (drop.tracksCount) dropEntry.currentCount else null
 
         dropEntry.addDrop(count, magicFind, date, mobName)
     }
@@ -75,6 +75,15 @@ class DropHistory {
         Dyes.entries.filter { sc in it.relatedScs }.forEach {
             val entry = getOrAdd(it)
             entry.currentCount += amount
+        }
+    }
+
+    fun registerTreasureCatch(amount: Int = 1) {
+        RareDrops.entries.filter { it.source == DropSource.TREASURE }.forEach {
+            getOrAdd(it).currentCount += amount
+        }
+        Dyes.entries.filter { it.source == DropSource.TREASURE }.forEach {
+            getOrAdd(it).currentCount += amount
         }
     }
 

@@ -21,7 +21,7 @@ object SupportingTheCauseAchievement : BaseAchievement() {
     private val VOTE_MARINA_REGEX = """You cast \d+ votes for Marina in the Year \d+ Elections!""".toExactRegex()
 
     override fun setupListeners(scope: EventScope) {
-        scope.registerGameEvent(VOTE_MARINA_REGEX) { _, _, _ ->
+        scope.registerGameEvent(VOTE_MARINA_REGEX) { _, _, _, _ ->
             complete()
         }
     }

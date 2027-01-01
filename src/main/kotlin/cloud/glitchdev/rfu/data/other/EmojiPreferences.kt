@@ -6,12 +6,20 @@ import cloud.glitchdev.rfu.feature.Feature
 import cloud.glitchdev.rfu.feature.RFUFeature
 import cloud.glitchdev.rfu.utils.JsonFile
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.exp
+import kotlin.math.ln
 
 @RFUFeature
 object EmojiPreferences : Feature {
+    private const val MILLIS_PER_DAY = 86_400_000.0
+    private const val FRECENCY_DECAY_DAYS = 14.0
+    private const val MAX_TRACKED_USAGE = 200
+    private const val PRUNED_TRACKED_USAGE = 150
+
     @Volatile
     private var file: JsonFile<Data>? = null
     private val version = AtomicLong(0L)
+    private val usageLock = Any()
 
     val disabledVersion: Long
         get() = version.get()
@@ -52,10 +60,63 @@ object EmojiPreferences : Feature {
         preferences.save()
     }
 
+    fun recordUsage(emoji: EmojiData, nowMillis: Long = System.currentTimeMillis()) {
+        recordUsage(listOf(emoji), nowMillis)
+    }
+
+    fun recordUsage(emojis: Collection<EmojiData>, nowMillis: Long = System.currentTimeMillis()) {
+        val preferences = file ?: return
+        if (emojis.isEmpty()) return
+
+        val keys = emojis.mapTo(LinkedHashSet()) { usageKey(it) }
+        synchronized(usageLock) {
+            val current = preferences.data.usage.orEmpty()
+            val updated = LinkedHashMap(current)
+            for (key in keys) {
+                val previous = updated[key]
+                updated[key] = UsageStats(
+                    count = (previous?.count ?: 0) + 1,
+                    lastUsed = maxOf(previous?.lastUsed ?: 0L, nowMillis),
+                )
+            }
+            preferences.data.usage = if (updated.size > MAX_TRACKED_USAGE) {
+                updated.entries
+                    .sortedByDescending { (_, stats) -> computeFrecency(stats, nowMillis) }
+                    .take(PRUNED_TRACKED_USAGE)
+                    .associateTo(LinkedHashMap(PRUNED_TRACKED_USAGE)) { it.key to it.value }
+            } else {
+                updated
+            }
+        }
+        preferences.save()
+    }
+
+    fun frecencyScore(emoji: EmojiData, nowMillis: Long = System.currentTimeMillis()): Double {
+        val stats = file?.data?.usage?.get(usageKey(emoji)) ?: return 0.0
+        return computeFrecency(stats, nowMillis)
+    }
+
+    private fun computeFrecency(stats: UsageStats, nowMillis: Long): Double {
+        if (stats.count <= 0) return 0.0
+        val ageDays = (nowMillis - stats.lastUsed).coerceAtLeast(0L).toDouble() / MILLIS_PER_DAY
+        val decay = 0.25 + 1.75 * exp(-ageDays / FRECENCY_DECAY_DAYS)
+        return ln(1.0 + stats.count.toDouble()) * decay
+    }
+
+    private fun usageKey(emoji: EmojiData): String =
+        emoji.id.ifBlank { emoji.primaryAlias }.lowercase()
+
+    data class UsageStats(
+        val count: Int = 0,
+        val lastUsed: Long = 0L,
+    )
+
     private class Data {
         @Volatile
         var disabled: Set<String> = emptySet()
         @Volatile
         var disabledMessageReplacements: Set<String> = emptySet()
+        @Volatile
+        var usage: Map<String, UsageStats>? = emptyMap()
     }
 }

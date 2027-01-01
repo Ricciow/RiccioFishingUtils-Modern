@@ -9,7 +9,6 @@ import cloud.glitchdev.rfu.events.registration.ScopedRegistration
 import cloud.glitchdev.rfu.utils.Chat
 import cloud.glitchdev.rfu.utils.RFULogger
 import gg.essential.universal.utils.toFormattedString
-import gg.essential.universal.utils.toUnformattedString
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents
 import net.minecraft.network.chat.Component
@@ -96,11 +95,11 @@ object ChatEvents : RegisteredEvent {
     internal fun registerAnyChatEvent(
         filter: Regex? = null,
         priority: Int = DEFAULT_EVENT_PRIORITY,
-        callback: (text: Component, matches: MatchResult?) -> Unit
+        callback: (text: Component, plainText: String, matches: MatchResult?) -> Unit
     ): Pair<ChatEventManager.ChatEvent, GameEventManager.GameEvent> {
         val chatEvent = registerChatEvent(filter, priority, callback)
-        val gameEvent = registerGameEvent(filter, priority, false) { text, _, matches ->
-            callback(text, matches)
+        val gameEvent = registerGameEvent(filter, priority, false) { text, plainText, _, matches ->
+            callback(text, plainText, matches)
         }
         return Pair(chatEvent, gameEvent)
     }
@@ -110,10 +109,10 @@ object ChatEvents : RegisteredEvent {
     internal fun registerChatEvent(
         filter: Regex? = null,
         priority: Int = DEFAULT_EVENT_PRIORITY,
-        callback: (text: Component, matches: MatchResult?) -> Unit
+        callback: (text: Component, plainText: String, matches: MatchResult?) -> Unit
     ): ChatEventManager.ChatEvent {
-        return registerAllowChatEvent(filter, priority) { text, matches ->
-            callback(text, matches)
+        return registerAllowChatEvent(filter, priority) { text, plainText, matches ->
+            callback(text, plainText, matches)
             true
         }
     }
@@ -124,12 +123,10 @@ object ChatEvents : RegisteredEvent {
         filter: Regex? = null,
         priority: Int = DEFAULT_EVENT_PRIORITY,
         isOverlay: Boolean = false,
-        callback: (text: Component, overlay: Boolean, matches: MatchResult?) -> Unit
+        callback: (text: Component, plainText: String, overlay: Boolean, matches: MatchResult?) -> Unit
     ): GameEventManager.GameEvent {
-        return registerAllowGameEvent(filter, priority) { text, overlay, matches ->
-            if (isOverlay != overlay) return@registerAllowGameEvent true
-
-            callback(text, overlay, matches)
+        return registerAllowGameEvent(filter, priority, isOverlay) { text, plainText, overlay, matches ->
+            callback(text, plainText, overlay, matches)
             true
         }
     }
@@ -139,32 +136,34 @@ object ChatEvents : RegisteredEvent {
     internal fun registerAllowChatEvent(
         filter: Regex? = null,
         priority: Int = DEFAULT_EVENT_PRIORITY,
-        callback: (text: Component, matches: MatchResult?) -> Boolean
+        callback: (text: Component, plainText: String, matches: MatchResult?) -> Boolean
     ): ChatEventManager.ChatEvent {
-        return ChatEventManager.ChatEvent(priority) { text ->
+        return ChatEventManager.ChatEvent(priority) { text, plainText ->
             if (filter != null) {
-                val match = filter.find(text.toUnformattedString()) ?: return@ChatEvent true
-                return@ChatEvent callback(text, match)
+                val match = filter.find(plainText) ?: return@ChatEvent true
+                return@ChatEvent callback(text, plainText, match)
             }
 
-            callback(text, null)
+            callback(text, plainText, null)
         }.register()
     }
 
     @ScopedRegistration
-    @Defaults("filter = null")
+    @Defaults("filter = null", "isOverlay = false")
     internal fun registerAllowGameEvent(
         filter: Regex? = null,
         priority: Int = DEFAULT_EVENT_PRIORITY,
-        callback: (text: Component, overlay: Boolean, matches: MatchResult?) -> Boolean
+        isOverlay: Boolean = false,
+        callback: (text: Component, plainText: String, overlay: Boolean, matches: MatchResult?) -> Boolean
     ): GameEventManager.GameEvent {
-        return GameEventManager.GameEvent(priority) { text, overlay ->
+        return GameEventManager.GameEvent(priority) { text, plainText, overlay ->
+            if (isOverlay != overlay) return@GameEvent true
             if (filter != null) {
-                val match = filter.find(text.toUnformattedString()) ?: return@GameEvent true
-                return@GameEvent callback(text, overlay, match)
+                val match = filter.find(plainText) ?: return@GameEvent true
+                return@GameEvent callback(text, plainText, overlay, match)
             }
 
-            callback(text, overlay, null)
+            callback(text, plainText, overlay, null)
         }.register()
     }
 }

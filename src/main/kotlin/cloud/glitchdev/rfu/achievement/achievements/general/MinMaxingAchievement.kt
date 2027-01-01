@@ -10,7 +10,7 @@ import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.events.managers.inventory.ArmorChangeEventManager
 import cloud.glitchdev.rfu.events.managers.inventory.registerArmorChangeEvent
 import cloud.glitchdev.rfu.events.managers.lifecycle.registerTickEvent
-import gg.essential.universal.utils.toUnformattedString
+import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.contents.PlainTextContents
 

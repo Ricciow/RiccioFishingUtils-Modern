@@ -6,6 +6,7 @@ enum class AchievementCategory(val displayName: String) {
     HOT_SPOT("Hot Spot"),
     INK("Ink"),
     TROPHY_FISHING("Trophy Fishing"),
+    TREASURE_FISHING("Treasure Fishing"),
     SPECIAL("Special"),
     LEGACY("Legacy");
 }

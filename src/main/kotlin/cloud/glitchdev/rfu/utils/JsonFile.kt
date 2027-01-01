@@ -10,6 +10,9 @@ import cloud.glitchdev.rfu.RiccioFishingUtils.MOD_ID
 import com.google.gson.*
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Future
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Instant
 
 /**
@@ -40,12 +43,17 @@ class JsonFile<T : Any>(
 
     private val file: File = CONFIG_DIR.resolve(MOD_ID).resolve(directory).resolve(filename).toFile()
     private val backupFileName: String = if (directory.isBlank()) "$filename.gz" else "$directory/$filename.gz"
+    private val pendingJson = AtomicReference<String?>(null)
+    private val saveScheduled = AtomicBoolean(false)
+    @Volatile
+    private var pendingSave: Future<*>? = null
 
     var data: T = defaultFactory()
         private set
 
     init {
         instances.add(this)
+        val staggerSeconds = (instances.size - 1) * 5L
         BackupManager.registerSource(file, backupFileName, ::parse)
         load(triggerOnReload = false)
 
@@ -62,13 +70,14 @@ class JsonFile<T : Any>(
                 save()
             }
 
-            scope.registerTickEvent(interval = 30 * 60 * 20L) {
+            scope.registerTickEvent(interval = (30 * 60 + staggerSeconds) * 20L) {
                 save()
             }
         }
     }
 
     fun load(triggerOnReload: Boolean = true) {
+        pendingSave?.get()
         val hadFile = file.exists()
         val loadedData = BackupManager.loadOrRestore(file, backupFileName, ::parseForLoad)
         if (loadedData != null) {
@@ -104,10 +113,37 @@ class JsonFile<T : Any>(
             }
             if (triggerOnSave) onSave()
             val jsonString = gson.toJson(data)
-            BackupManager.savePrimary(file, jsonString)
-            RFULogger.dev("Saved to ${file.absolutePath}")
+            pendingJson.set(jsonString)
+            scheduleDrain()
         } catch (e: Exception) {
             RFULogger.warn("[$filename] Failed to save json file.", e)
+        }
+    }
+
+    private fun scheduleDrain() {
+        if (!saveScheduled.compareAndSet(false, true)) return
+        val task = Runnable {
+            try {
+                while (true) {
+                    val toWrite = pendingJson.getAndSet(null) ?: break
+                    try {
+                        BackupManager.savePrimary(file, toWrite)
+                        RFULogger.dev("Saved to ${file.absolutePath}")
+                    } catch (e: Exception) {
+                        RFULogger.warn("[$filename] Failed to save json file.", e)
+                    }
+                }
+            } finally {
+                saveScheduled.set(false)
+                if (pendingJson.get() != null) {
+                    scheduleDrain()
+                }
+            }
+        }
+        if (BackupManager.ioWriter.isShutdown) {
+            task.run()
+        } else {
+            pendingSave = BackupManager.ioWriter.submit(task)
         }
     }
 

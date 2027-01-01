@@ -11,7 +11,7 @@ import cloud.glitchdev.rfu.events.AutoRegister
 import cloud.glitchdev.rfu.events.RegisteredEvent
 import cloud.glitchdev.rfu.events.managers.progress.SkillEvents
 import cloud.glitchdev.rfu.utils.dsl.toSkillLevel
-import gg.essential.universal.utils.toUnformattedString
+import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import net.minecraft.core.component.DataComponents
 
 @AutoRegister
@@ -30,7 +30,7 @@ object SkillTracker : RegisteredEvent {
     private val LORE_TOTAL_XP_REGEX = """^[\s-]*([0-9][0-9,]*(?:\.[0-9]+)?)\s*$""".toRegex()
 
     override fun register(scope: EventScope) {
-        scope.registerGameEvent(ACTION_BAR_REGEX, isOverlay = true) { msg, _, matches ->
+        scope.registerGameEvent(ACTION_BAR_REGEX, isOverlay = true) { msg, _, _, matches ->
             if (matches == null) return@registerGameEvent
             val gainedXpStr = matches.groupValues[1]
             val skillName = matches.groupValues[2]
@@ -124,7 +124,6 @@ object SkillTracker : RegisteredEvent {
         val oldXp = getSkillXp(skill)
         if (xp == oldXp) return
         jsonFile.data.skillXpMap[skill.name.lowercase()] = xp
-        jsonFile.save()
         SkillEvents.runTasks(skill, xp)
     }
 

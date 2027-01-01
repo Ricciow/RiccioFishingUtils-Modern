@@ -11,6 +11,8 @@ enum class HotspotType(val displayName: String, val buffMatch: String?, val colo
     TREASURE("Treasure Chance", "Treasure Chance", Color(255, 255, 85, 100)),
     SHARD("Shard Chance", "Shard", Color(255, 183, 197, 100));
 
+    val darkerColor: Color = color.darker()
+
     override fun toString(): String = displayName
 
     companion object {

@@ -50,7 +50,7 @@ object VanessaFanAchievement: NumericStageAchievement() {
     }
 
     override fun setupListeners(scope: EventScope) {
-        scope.registerGameEvent(RAIN_REGEX, isOverlay=false) { _, _, _ ->
+        scope.registerGameEvent(RAIN_REGEX, isOverlay=false) { _, _, _, _ ->
             currentCount += 1
         }
     }

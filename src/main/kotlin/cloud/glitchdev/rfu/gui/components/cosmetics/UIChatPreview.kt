@@ -242,7 +242,7 @@ class UIChatPreview : UIRoundedRectangle(4f) {
 
     private fun appendEmoji(row: UIContainer, emoji: EmojiData) {
         if (emoji.font != null) {
-            UIEmoji(emoji, CHAT_SCALE).constrain {
+            UIEmoji(emoji, CHAT_SCALE, includeSpacing = true).constrain {
                 x = if (row.children.isEmpty()) 0.pixels() else SiblingConstraint()
                 y = CenterConstraint()
                 color = Color.WHITE.toConstraint()

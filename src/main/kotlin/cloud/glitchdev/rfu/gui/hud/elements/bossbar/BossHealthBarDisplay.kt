@@ -155,6 +155,7 @@ object BossHealthBarDisplay : AbstractHudElement("bossHealthBar") {
     }
 
     fun updateEntities(entities : Set<SkyblockEntity>) {
+        if (this.entities == entities) return
         this.entities.clear()
         this.entities.addAll(entities)
         updateState()

@@ -49,18 +49,18 @@ object MobyDuckFeature : Feature {
             serverCountdownTask?.let { entry.remainingTicks = it.remainingTicks }
         }
 
-        scope.registerAnyChatEvent(mobyDuckRegex) { _, match ->
+        scope.registerAnyChatEvent(mobyDuckRegex) { _, _, match ->
             val isCollectors = match?.groupValues?.getOrNull(1)?.isNotEmpty() == true
             val wisdom = match?.groupValues?.getOrNull(2) ?: "1"
             startTimer(scope, isCollectors, wisdom)
         }
 
-        scope.registerAnyChatEvent(expirationWarningRegex) { _, match ->
+        scope.registerAnyChatEvent(expirationWarningRegex) { _, _, match ->
             val seconds = match?.groupValues?.getOrNull(1)?.toLongOrNull() ?: return@registerAnyChatEvent
             resyncTimer(scope, seconds * 20L)
         }
 
-        scope.registerAnyChatEvent(expiredRegex) { _, _ ->
+        scope.registerAnyChatEvent(expiredRegex) { _, _, _ ->
             stopTimers()
         }
 

@@ -2,9 +2,11 @@ package cloud.glitchdev.rfu.gui.hud.elements
 
 import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.config.categories.DropsSettings
+import cloud.glitchdev.rfu.constants.fishing.DropSource
 import cloud.glitchdev.rfu.constants.fishing.IRareDrop
 import cloud.glitchdev.rfu.constants.fishing.RareDropDisplayDataType
 import cloud.glitchdev.rfu.constants.fishing.RareDrops
+import cloud.glitchdev.rfu.constants.fishing.SeaCreatures
 import cloud.glitchdev.rfu.constants.skyblock.Dyes
 import cloud.glitchdev.rfu.constants.text.TextColor.GRAY
 import cloud.glitchdev.rfu.constants.text.TextColor.WHITE
@@ -18,13 +20,16 @@ import cloud.glitchdev.rfu.events.managers.loot.registerDyeDropEvent
 import cloud.glitchdev.rfu.events.managers.loot.registerRareDropEvent
 import cloud.glitchdev.rfu.events.managers.connection.registerLocationEvent
 import cloud.glitchdev.rfu.events.managers.fishing.registerSeaCreatureCatchEvent
+import cloud.glitchdev.rfu.events.managers.fishing.registerTreasureCatchEvent
 import cloud.glitchdev.rfu.events.managers.lifecycle.registerTickEvent
+import cloud.glitchdev.rfu.events.managers.player.registerPetUpdateEvent
 import cloud.glitchdev.rfu.feature.fishing.FishingSession
 import cloud.glitchdev.rfu.gui.components.elementa.MultilineHudText
 import cloud.glitchdev.rfu.gui.hud.AbstractFishingHudElement
 import cloud.glitchdev.rfu.gui.hud.HudElement
 import cloud.glitchdev.rfu.utils.dsl.toReadableString
 import cloud.glitchdev.rfu.utils.fishing.SeaCreatureAvailability
+import cloud.glitchdev.rfu.utils.gui.isHidden
 import java.awt.Color
 import net.minecraft.world.phys.Vec3
 import kotlin.math.ceil
@@ -35,7 +40,6 @@ import kotlin.time.Duration.Companion.minutes
 object RareDropsDisplay : AbstractFishingHudElement("rareDropsDisplay") {
     override val displaysWhilePaused: Boolean = true
     override val hideWhileTrophyFishing: Boolean = true
-    override val hideWhileTreasureFishing: Boolean = true
     override val requiresFishing: Boolean
         get() = DropsSettings.rareDropsOnlyWhenFishing
 
@@ -60,6 +64,14 @@ object RareDropsDisplay : AbstractFishingHudElement("rareDropsDisplay") {
             updateState()
         }
 
+        scope.registerTreasureCatchEvent { _, _, tier ->
+            if (tier != null) updateState()
+        }
+
+        scope.registerPetUpdateEvent { _, _, _ ->
+            updateState()
+        }
+
         scope.registerRareDropEvent { _, _, _ ->
             updateState()
         }
@@ -69,6 +81,7 @@ object RareDropsDisplay : AbstractFishingHudElement("rareDropsDisplay") {
         }
 
         scope.registerTickEvent(interval = 20) {
+            if (!requirement || (!enabled && isHidden())) return@registerTickEvent
             updateState()
         }
     }
@@ -145,24 +158,25 @@ object RareDropsDisplay : AbstractFishingHudElement("rareDropsDisplay") {
             return
         }
 
-        val availableCreatures = if (context != null) {
+        val availableCreatures = if (context != null && FishingSession.fishingType != FishingSession.FishingType.TREASURE) {
             SeaCreatureAvailability.getAvailableCreatures(context = context).toSet()
         } else {
             emptySet()
         }
 
         val dataOrder = DropsSettings.rareDropsDisplayDataOrder
+        val isTreasureFishing = FishingSession.isTreasureFishing
 
         val availableDyes = if (DropsSettings.rareDropsDisplayDyes) {
             DropsSettings.dyeDrops
-                .filter { dye -> dye.relatedScs.any { it in availableCreatures } }
+                .filter { isDropAvailable(it, availableCreatures, isTreasureFishing) }
                 .sortedWith(compareByDescending<Dyes> { it.rarity }.thenBy { it.displayName })
         } else {
             emptyList()
         }
 
         val availableDrops = DropsSettings.displayedRareDrops
-            .filter { drop -> drop.relatedScs.any { it in availableCreatures } }
+            .filter { isDropAvailable(it, availableCreatures, isTreasureFishing) }
             .sortedWith(compareByDescending<RareDrops> { it.rarity }.thenBy { it.displayName })
 
         val dropsToDisplay: List<IRareDrop> = availableDyes + availableDrops
@@ -203,5 +217,15 @@ object RareDropsDisplay : AbstractFishingHudElement("rareDropsDisplay") {
         } else {
             text.setLines(lines)
         }
+    }
+
+    private fun isDropAvailable(
+        drop: IRareDrop,
+        availableCreatures: Set<SeaCreatures>,
+        isTreasureFishing: Boolean
+    ): Boolean = when (drop.source) {
+        DropSource.SEA_CREATURE -> drop.relatedScs.any { it in availableCreatures }
+        DropSource.TREASURE -> isTreasureFishing
+        DropSource.OTHER -> false
     }
 }

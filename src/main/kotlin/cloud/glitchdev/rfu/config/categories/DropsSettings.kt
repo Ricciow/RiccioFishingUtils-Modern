@@ -55,13 +55,13 @@ object DropsSettings : Category("Drops") {
         ) { customRareDropMessage }
     }
 
-    var rareDropPartyChat by boolean(true) {
+    var rareDropPartyChat by bool(true) {
         name = Literal("Send in party chat")
         description = Literal("Sends the drop message in party chat, uses the same message as above but removes the colors")
         condition = { customRareDropMessage }
     }
 
-    var lootshareMessage by boolean(true) {
+    var lootshareMessage by bool(true) {
         name = Literal("Lootshare Message")
         description = Literal("Sends a message when lootshare gives you an item.")
     }
@@ -99,13 +99,13 @@ object DropsSettings : Category("Drops") {
         description = Literal("Enables the Rare Drops display")
     }
 
-    var rareDropsOnlyWhenFishing by boolean(true) {
+    var rareDropsOnlyWhenFishing by bool(true) {
         name = Literal("Only display when fishing")
         description = Literal("Only show the rare drops when fishing")
         condition = { rareDropsDisplay }
     }
 
-    var rareDropsDisplayDyes by boolean(true) {
+    var rareDropsDisplayDyes by bool(true) {
         name = Literal("Include Dyes")
         description = Literal("Include Dyes in the display")
         condition = { rareDropsDisplay }

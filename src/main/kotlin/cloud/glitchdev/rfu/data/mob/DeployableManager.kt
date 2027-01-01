@@ -9,6 +9,7 @@ import cloud.glitchdev.rfu.data.mob.strategies.FluxStrategy
 import cloud.glitchdev.rfu.data.mob.strategies.UmberellaStrategy
 import cloud.glitchdev.rfu.events.AutoRegister
 import cloud.glitchdev.rfu.events.RegisteredEvent
+import cloud.glitchdev.rfu.utils.World
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.world.phys.Vec3
 import kotlin.math.round
@@ -47,6 +48,10 @@ object DeployableManager : RegisteredEvent {
 
     override fun register(scope: EventScope) {
         scope.registerTickEvent(0, 10) { client ->
+            if (!World.isInSkyblock) {
+                if (activeDeployables.isNotEmpty()) clearAll()
+                return@registerTickEvent
+            }
             val world = client.level ?: return@registerTickEvent
             update(world)
         }
@@ -61,15 +66,17 @@ object DeployableManager : RegisteredEvent {
     fun getActiveDeployables(): Map<DeployableType, Deployable> = activeDeployables.toMap()
 
     fun update(world: ClientLevel) {
-        strategies.forEach { it.startTick() }
+        for (strategy in strategies) {
+            strategy.startTick()
+        }
 
-        world.entitiesForRendering().forEach { entity ->
-            strategies.forEach { strategy ->
+        for (entity in world.entitiesForRendering()) {
+            for (strategy in strategies) {
                 strategy.processEntity(entity)
             }
         }
 
-        strategies.forEach { strategy ->
+        for (strategy in strategies) {
             val result = strategy.getResult()
             if (result != null) {
                 activeDeployables[strategy.type] = result

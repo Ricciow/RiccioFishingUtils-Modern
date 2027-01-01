@@ -22,7 +22,7 @@ object VanquisherPartyMessage : Feature {
             }
         }
 
-        scope.registerGameEvent(Regex("A Vanquisher is spawning nearby!")) { _, _, _ ->
+        scope.registerGameEvent(Regex("A Vanquisher is spawning nearby!")) { _, _, _, _ ->
             if (!LavaFishing.vanquisherPartyMessages) return@registerGameEvent
 
             val pos = mc.player?.blockPosition()

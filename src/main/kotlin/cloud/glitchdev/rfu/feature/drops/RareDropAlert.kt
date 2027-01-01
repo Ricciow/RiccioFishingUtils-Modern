@@ -17,14 +17,14 @@ import cloud.glitchdev.rfu.utils.Chat.sendPartyMessage
 import cloud.glitchdev.rfu.utils.Coroutines
 import cloud.glitchdev.rfu.utils.dsl.formatTemplate
 import cloud.glitchdev.rfu.utils.dsl.toReadableString
-import gg.essential.universal.utils.toUnformattedString
+import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import kotlinx.coroutines.delay
 import net.minecraft.network.chat.Component
 
 @RFUFeature
 object RareDropAlert : Feature {
     override fun onInitialize(scope: EventScope) {
-        scope.registerAllowGameEvent(DropEvents.RARE_DROP_REGEX) { _, _, matches ->
+        scope.registerAllowGameEvent(DropEvents.RARE_DROP_REGEX) { _, _, _, matches ->
             val dropName = matches?.groupValues?.getOrNull(1) ?: return@registerAllowGameEvent true
             val rareDrop = RareDrops.getRelatedDrop(dropName) ?: return@registerAllowGameEvent true
             !(DropsSettings.customRareDropMessage && rareDrop in DropsSettings.rareDrops)

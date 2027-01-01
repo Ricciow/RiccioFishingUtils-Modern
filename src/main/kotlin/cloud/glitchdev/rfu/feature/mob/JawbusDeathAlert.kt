@@ -17,7 +17,7 @@ object JawbusDeathAlert : Feature {
     private var lastAlert : Instant = Instant.DISTANT_PAST
 
     override fun onInitialize(scope: EventScope) {
-        scope.registerGameEvent(JAWBUS_DEATH_REGEX) { _, _, matches ->
+        scope.registerGameEvent(JAWBUS_DEATH_REGEX) { _, _, _, matches ->
             if(!LavaFishing.jawbusDeath.enabled) return@registerGameEvent
             val now = Clock.System.now()
             if(now - lastAlert > 30.seconds) {

@@ -52,15 +52,17 @@ object VersionHttp : RegisteredEvent{
         }
     }
 
-    fun getLatestVersion(callback : (ModVersion?) -> Unit) {
-        Network.getRequest("$API_URL/version") { response ->
-            var result : ModVersion? = null
+    fun getLatestVersion(callback: (ModVersion?) -> Unit) {
+        val url = "$API_URL/version"
+        Network.getRequest(url, cache = CachePolicy.Persistent()) { response ->
+            var result: ModVersion? = null
 
-            if(response.isSuccessful()) {
+            if (response.isSuccessful() && response.body != null) {
                 try {
                     result = gson.fromJson(response.body, ModVersion::class.java)
                 } catch (e: Exception) {
                     RFULogger.error("Failed to decode latest version", e)
+                    Network.clearCache(url)
                 }
             }
 

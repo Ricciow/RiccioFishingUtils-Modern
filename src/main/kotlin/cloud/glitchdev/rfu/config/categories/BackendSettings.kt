@@ -29,16 +29,16 @@ object BackendSettings : Category("Backend Settings") {
         }
     }
 
-    var decisionMade by boolean(false) {
+    var decisionMade by bool(false) {
         name = Literal("Decision Made")
         description = Literal("Internal value to track if the user has made a decision.")
         condition = { false }
     }
 
-    var loadScConfigFromBackend by observable(boolean(true) {
+    var loadScConfigFromBackend by bool(true) {
         name = Literal("Sync SC Config")
         description = Literal("Automatically downloads the public Sea Creature config from RFU.")
-    }) { _, newValue ->
+    }.onChange { _, newValue ->
         if (newValue) {
             SeaCreatureSettingsManager.updateFromBackend()
         }
@@ -51,7 +51,7 @@ object BackendSettings : Category("Backend Settings") {
         }
     }
 
-    var shareDyeData by boolean(true) {
+    var shareDyeData by bool(true) {
         name = Literal("Share Vicent Data")
         description = Literal("Sends the current dyes in rotation to the RFU back-end when the vincent menu is opened so everyone can know them!")
         condition = { backendAccepted }

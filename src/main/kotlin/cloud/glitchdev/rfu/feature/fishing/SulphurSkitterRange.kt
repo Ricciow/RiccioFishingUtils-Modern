@@ -29,8 +29,12 @@ object SulphurSkitterRange : Feature {
     }
 
     private const val SEARCH_RADIUS = 30
+    private const val RESCAN_DISTANCE_SQR = 16.0
+    private const val RESCAN_INTERVAL_MS = 5000L
     private val automaticSponges = mutableSetOf<BlockPos>()
     private val selectedSponges = mutableSetOf<BlockPos>()
+    private var lastScanPos: BlockPos? = null
+    private var lastScanMs: Long = 0L
     private val faceColor = Color(255, 255, 0, 20)
     private val outlineColor = Color(255, 255, 0, 200)
 
@@ -55,15 +59,28 @@ object SulphurSkitterRange : Feature {
             }
             val world = mc.level ?: return@registerTickEvent
             selectedSponges.removeAll { !world.chunkSource.hasChunk(it.x shr 4, it.z shr 4) || !world.getBlockState(it).`is`(Blocks.SPONGE) }
-            automaticSponges.clear()
-            if (TrophyFishing.sulphurSkitterMode != SulphurSkitterMode.AUTO) return@registerTickEvent
+            if (TrophyFishing.sulphurSkitterMode != SulphurSkitterMode.AUTO) {
+                if (automaticSponges.isNotEmpty()) {
+                    automaticSponges.clear()
+                    lastScanPos = null
+                }
+                return@registerTickEvent
+            }
             val player = mc.player ?: return@registerTickEvent
             val center = player.blockPosition()
+            val now = System.currentTimeMillis()
+            val prevPos = lastScanPos
+            if (prevPos != null && prevPos.distSqr(center) < RESCAN_DISTANCE_SQR && now - lastScanMs < RESCAN_INTERVAL_MS) {
+                return@registerTickEvent
+            }
+            lastScanPos = center.immutable()
+            lastScanMs = now
+            automaticSponges.clear()
             val playerPos = player.position()
             for (cx in ((center.x - SEARCH_RADIUS) shr 4)..((center.x + SEARCH_RADIUS) shr 4)) {
                 for (cz in ((center.z - SEARCH_RADIUS) shr 4)..((center.z + SEARCH_RADIUS) shr 4)) {
                     val chunk = world.chunkSource.getChunk(cx, cz, ChunkStatus.FULL, false) ?: continue
-                    for ((index, section) in chunk.sections.withIndex()) {
+                    for ([index, section] in chunk.sections.withIndex()) {
                         val baseY = chunk.getSectionYFromSectionIndex(index) shl 4
                         if (baseY + 15 < center.y - SEARCH_RADIUS || baseY > center.y + SEARCH_RADIUS) continue
                         if (!section.maybeHas { it.`is`(Blocks.SPONGE) }) continue
@@ -104,5 +121,7 @@ object SulphurSkitterRange : Feature {
     private fun clear() {
         automaticSponges.clear()
         selectedSponges.clear()
+        lastScanPos = null
+        lastScanMs = 0L
     }
 }

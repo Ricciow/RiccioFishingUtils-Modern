@@ -71,28 +71,40 @@ object PartyWebSocket : RegisteredEvent {
     private var lastJoinTime: Instant? = null
     private var pendingJoinJob: Job? = null
     private var pendingJoinHasError = false
+    private var pendingRequeue = false
 
     override fun register(scope: EventScope) {
         RFULogger.dev("Registering PartyWebSocket")
 
         scope.registerConnectionStatusChangedEvent { connected ->
-            if (!connected && myParty != null) {
-                PartyRequeueAlert.sendPartyDequeuedMessage("Connection lost")
-                myParty = null
+            if (!connected) {
+                pendingRequeue = false
+                if (myParty != null) {
+                    PartyRequeueAlert.sendPartyDequeuedMessage("Connection lost")
+                    myParty = null
+                }
             }
         }
 
-        scope.registerErrorMessageEvent { _, origin ->
+        scope.registerErrorMessageEvent { message, origin ->
             if (origin == "/app/party/join" || origin.endsWith("/party/join")) {
                 pendingJoinHasError = true
                 pendingJoinJob?.cancel()
                 lastJoinTarget = null
                 lastJoinTime = null
                 Party.requestedUser = null
+            } else if ((origin == "/app/party/publish" || origin.endsWith("/party/publish")) && pendingRequeue) {
+                pendingRequeue = false
+                Chat.sendMessage(
+                    TextUtils.rfupfLiteral(
+                        PartyRequirementsManager.formatServerErrorMessage(message),
+                        TextColor.LIGHT_RED
+                    )
+                )
             }
         }
 
-        scope.registerAllowGameEvent("""-----------------------------------------------------\n($PLAYER_REGEX) has invited you to join their party!\nYou have 60 seconds to accept\. Click here to join!\n-----------------------------------------------------""".toExactRegex()) { _, _, matches ->
+        scope.registerAllowGameEvent("""-----------------------------------------------------\n($PLAYER_REGEX) has invited you to join their party!\nYou have 60 seconds to accept\. Click here to join!\n-----------------------------------------------------""".toExactRegex()) { _, _, _, matches ->
             val inviter = matches?.groupValues?.getOrNull(1)?.removeRankTag() ?: return@registerAllowGameEvent true
             if (inviter.isIgnored()) return@registerAllowGameEvent false
             val now = Clock.System.now()
@@ -136,6 +148,10 @@ object PartyWebSocket : RegisteredEvent {
                             updatedParty.normalizeListing()
                             if (updatedParty.user == User.getUsername()) {
                                 myParty = updatedParty
+                                if (event.type == WebSocketEventType.CREATED && pendingRequeue) {
+                                    pendingRequeue = false
+                                    Chat.sendMessage(TextUtils.rfupfLiteral("Party requeued!", TextColor.LIGHT_GREEN))
+                                }
                             }
                             if (event.type == WebSocketEventType.CREATED) {
                                 PartyFinderManager.handleCreated(updatedParty)
@@ -238,14 +254,16 @@ object PartyWebSocket : RegisteredEvent {
     }
 
     fun requestRules(callback: (String?) -> Unit) {
-        Network.getRequest("$API_URL/party/rules") { response ->
+        val url = "$API_URL/party/rules"
+        Network.getRequest(url, cache = CachePolicy.Persistent()) { response ->
             val rules = try {
-                if (response.isSuccessful()) {
+                if (response.isSuccessful() && response.body != null) {
                     gson.fromJson(response.body, JsonObject::class.java)?.get("rules")
                         ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
                 } else null
             } catch (e: Exception) {
                 RFULogger.error("Error parsing Party Finder rules: ", e)
+                Network.clearCache(url)
                 null
             }
             mc.execute { callback(rules) }
@@ -277,11 +295,18 @@ object PartyWebSocket : RegisteredEvent {
         WebSocketClient.send("/app/party/edit", party.copy(level = party.level.coerceAtMost(50), overflow = party.requiredOverflow()))
     }
 
-    fun submitParty(party: FishingParty, onError: (String) -> Unit, onSubmitted: () -> Unit = {}) {
+    fun submitParty(
+        party: FishingParty,
+        onError: (String) -> Unit,
+        isRequeue: Boolean = false,
+        onSubmitted: () -> Unit = {}
+    ) {
         val submitListing = {
             if (Party.inParty && !Party.isLeader) {
+                pendingRequeue = false
                 onError("You must be the party leader to do this!")
             } else {
+                pendingRequeue = isRequeue
                 party.players.current = if (Party.inParty) maxOf(Party.effectiveMemberCount, 1) else 1
                 if (myParty == null) {
                     publishParty(party)
@@ -346,7 +371,7 @@ object PartyWebSocket : RegisteredEvent {
         party.user = User.getUsername()
 
         val validation = PartyRequirementsManager.canCreateParty(party)
-        if (!validation.isSuccess) {
+        if (!validation.isSuccess && !PartyRequirementsManager.shouldDeferValidationToServer(validation)) {
             Chat.sendMessage(TextUtils.rfupfLiteral(validation.getErrorMessage(), TextColor.LIGHT_RED))
             return
         }
@@ -361,9 +386,8 @@ object PartyWebSocket : RegisteredEvent {
 
         submitParty(party, onError = { message ->
             Chat.sendMessage(TextUtils.rfupfLiteral(message, TextColor.LIGHT_RED))
-        }) {
+        }, isRequeue = true) {
             lastSubmitTime = System.currentTimeMillis()
-            Chat.sendMessage(TextUtils.rfupfLiteral("Party requeued!", TextColor.LIGHT_GREEN))
         }
     }
 

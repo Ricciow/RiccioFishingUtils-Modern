@@ -29,10 +29,8 @@ import cloud.glitchdev.rfu.constants.text.TextColor.*
 import cloud.glitchdev.rfu.constants.text.TextEffects.*
 import cloud.glitchdev.rfu.utils.Chat
 import cloud.glitchdev.rfu.utils.command.AbstractCommand
-import cloud.glitchdev.rfu.utils.command.SimpleCommand
 import com.google.gson.JsonParser
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
-import com.mojang.brigadier.context.CommandContext
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource
 import java.io.ByteArrayInputStream
 import java.net.URI
@@ -43,8 +41,11 @@ import java.time.Instant
 import java.util.Base64
 import java.util.UUID
 import java.util.zip.GZIPInputStream
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
@@ -52,22 +53,38 @@ import kotlin.time.TimeSource
 
 @AutoRegister
 object Network : RegisteredEvent {
-    class Response(val statusCode: Int?, val body: String?) {
-        constructor(response: HttpResponse<String>?) : this(response?.statusCode(), response?.body())
+    class Response(
+        val statusCode: Int?,
+        val body: String?,
+        val etag: String? = null,
+        val fromCache: Boolean = false
+    ) {
+        constructor(response: HttpResponse<String>?) : this(
+            response?.statusCode(),
+            response?.body(),
+            response?.headers()?.firstValue("ETag")?.orElse(null)?.takeIf { it.isNotBlank() }
+        )
 
         fun isSuccessful(): Boolean {
-            return statusCode != null && statusCode in 200..299
+            return (statusCode != null && statusCode in 200..299) || (isNotModified() && fromCache)
+        }
+
+        fun isNotModified(): Boolean {
+            return statusCode == 304
         }
     }
 
-    private var token: String? = null
+    @Volatile
+    internal var token: String? = null
+        private set
     private var expiresAt : Long? = null
     private val client = HttpClient.newHttpClient()
     private val USER_AGENT = "Java-http-client/${System.getProperty("java.version")} rfu:${RFU_VERSION.friendlyString}"
     private var disconnectJob: Job? = null
     private var reconnectFeedbackJob: Job? = null
-    @Volatile
-    private var isAuthenticating = false
+    private val authenticating = AtomicBoolean(false)
+    private val isAuthenticating: Boolean
+        get() = authenticating.get()
     @Volatile
     var authenticationStatus: String? = null
         private set
@@ -144,7 +161,7 @@ object Network : RegisteredEvent {
     private fun scheduleDisconnect() {
         if (disconnectJob != null) return
         disconnectJob = Coroutines.launch {
-            delay(30_000)
+            delay(30_000.milliseconds)
             mc.execute {
                 if (!World.isOnHypixel) {
                     WebSocketClient.disconnect()
@@ -164,8 +181,54 @@ object Network : RegisteredEvent {
         }
     }
 
-    fun getRequest(url : String, useToken : Boolean = false, callback: (Response) -> Unit) {
+    fun clearCache(url: String) {
+        HttpEtagCache.clearPersistent(url)
+    }
+
+    private fun readCachedEntry(url: String, cache: CachePolicy): HttpEtagCache.Entry? = when (cache) {
+        CachePolicy.None -> null
+        is CachePolicy.Memory -> HttpEtagCache.getMemory(url)
+            ?.takeIf { !cache.storeBody || it.body != null }
+        is CachePolicy.Persistent -> HttpEtagCache.readPersistent(url, variant = cache.variant)
+            ?.takeIf { !cache.storeBody || it.body != null }
+    }
+
+    private fun writeCachedEntry(url: String, cache: CachePolicy, etag: String, body: String?) {
+        when (cache) {
+            CachePolicy.None -> Unit
+            is CachePolicy.Memory -> HttpEtagCache.putMemory(url, etag, if (cache.storeBody) body else null)
+            is CachePolicy.Persistent -> HttpEtagCache.writePersistent(
+                url = url,
+                etag = etag,
+                body = if (cache.storeBody) body else null,
+                variant = cache.variant
+            )
+        }
+    }
+
+    fun getRequest(
+        url: String,
+        useToken: Boolean = false,
+        cache: CachePolicy = CachePolicy.None,
+        callback: (Response) -> Unit
+    ) {
+        if (cache is CachePolicy.Persistent && !HttpEtagCache.isPersistentLoaded()) {
+            Coroutines.launch(Dispatchers.IO) {
+                executeGetRequest(url, useToken, cache, callback)
+            }
+            return
+        }
+        executeGetRequest(url, useToken, cache, callback)
+    }
+
+    private fun executeGetRequest(
+        url: String,
+        useToken: Boolean,
+        cache: CachePolicy,
+        callback: (Response) -> Unit
+    ) {
         try {
+            val cached = readCachedEntry(url, cache)
             val requestBuilder = HttpRequest.newBuilder()
                 .uri(URI.create(url))
                 .header("User-Agent", USER_AGENT)
@@ -176,6 +239,10 @@ object Network : RegisteredEvent {
                 requestBuilder.header("Authorization", "Bearer $token")
             }
 
+            if (cached != null) {
+                requestBuilder.header("If-None-Match", cached.etag)
+            }
+
             val request = requestBuilder.build()
 
             client.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray())
@@ -183,8 +250,24 @@ object Network : RegisteredEvent {
                     if (ex != null || res == null) {
                         callback(Response(null, null))
                     } else {
-                        val decoded = runCatching { decodeResponseBody(res) }.getOrNull()
-                        callback(Response(res.statusCode(), decoded))
+                        val responseEtag = res.headers().firstValue("ETag").orElse(null)?.takeIf { it.isNotBlank() }
+                        if (res.statusCode() == 304) {
+                            if (cached != null) {
+                                val effectiveEtag = responseEtag ?: cached.etag
+                                if (effectiveEtag != cached.etag) {
+                                    writeCachedEntry(url, cache, effectiveEtag, cached.body)
+                                }
+                                callback(Response(304, cached.body, effectiveEtag, fromCache = true))
+                            } else {
+                                callback(Response(304, null, responseEtag, fromCache = false))
+                            }
+                        } else {
+                            val decoded = runCatching { decodeResponseBody(res) }.getOrNull()
+                            if (res.statusCode() in 200..299 && responseEtag != null && decoded != null) {
+                                writeCachedEntry(url, cache, responseEtag, decoded)
+                            }
+                            callback(Response(res.statusCode(), decoded, responseEtag, fromCache = false))
+                        }
                     }
                 }
         }
@@ -314,7 +397,7 @@ object Network : RegisteredEvent {
      * Authenticates through mojang's session server
      * and rfu back-end if the token has expired or is invalid
      */
-    fun authenticateUser() {
+    fun authenticateUser(onFailure: (() -> Unit)? = null) {
         RFULogger.dev("Authenticating user...")
 
         if (!BackendSettings.decisionMade) return
@@ -325,50 +408,56 @@ object Network : RegisteredEvent {
         }
 
         if (!World.isOnHypixel) return
+        if (!authenticating.compareAndSet(false, true)) return
 
         authenticationStatus = "${YELLOW}Authenticating with the RFU back-end..."
-        isAuthenticating = true
-        if(isTokenExpired()) {
+        if (isTokenExpired()) {
             val session = mc.user
+            val profileId = session.profileId
+            val accessToken = session.accessToken
+            val username = User.getUsername()
             val serverId = UUID.randomUUID().toString().replace("-", "")
             val sessionService = mc.services().sessionService
 
-            try {
-                sessionService.joinServer(
-                    session.profileId,
-                    session.accessToken,
-                    serverId
-                )
+            Coroutines.launch(Dispatchers.IO) {
+                try {
+                    sessionService.joinServer(
+                        profileId,
+                        accessToken,
+                        serverId
+                    )
 
-                postRequest("${API_URL}/auth/login?user=${User.getUsername()}&server=$serverId") { response ->
-                    if(response.isSuccessful()) {
-                        authenticationStatus = null
-                        isAuthenticating = false
-                        token = response.body
-                        if (World.isOnHypixel) {
-                            WebSocketClient.connect(token!!)
-                            RFULogger.dev("Token Renewed")
-                        }
-                    }
-                    else {
-                        authenticationStatus = if (response.statusCode == null) {
-                            "${LIGHT_RED}Could not reach the RFU auth server. Try /rfubackend reconnect."
+                    postRequest("${API_URL}/auth/login?user=$username&server=$serverId") { response ->
+                        if (response.isSuccessful()) {
+                            authenticationStatus = null
+                            token = response.body
+                            expiresAt = null
+                            authenticating.set(false)
+                            if (World.isOnHypixel) {
+                                WebSocketClient.connect(token!!)
+                                RFULogger.dev("Token Renewed")
+                            }
                         } else {
-                            "${LIGHT_RED}RFU auth failed (HTTP ${response.statusCode}). Try /rfubackend reconnect."
+                            authenticationStatus = if (response.statusCode == null) {
+                                "${LIGHT_RED}Could not reach the RFU auth server. Try /rfubackend reconnect."
+                            } else {
+                                "${LIGHT_RED}RFU auth failed (HTTP ${response.statusCode}). Try /rfubackend reconnect."
+                            }
+                            authenticating.set(false)
+                            RFULogger.warn("Failed to log into RFU Back-end\n${response.body}")
+                            if (World.isOnHypixel) onFailure?.invoke()
                         }
-                        isAuthenticating = false
-                        RFULogger.warn("Failed to log into RFU Back-end\n${response.body}")
                     }
+                } catch (e: Exception) {
+                    authenticationStatus = "${LIGHT_RED}Failed to login onto RFU Back-end. Try restarting Minecraft."
+                    authenticating.set(false)
+                    RFULogger.error("Verification failed: ${e.message}")
+                    if (World.isOnHypixel) onFailure?.invoke()
                 }
-
-            } catch (e: Exception) {
-                authenticationStatus = "${LIGHT_RED}Failed to login onto RFU Back-end. Try restarting Minecraft."
-                isAuthenticating = false
-                RFULogger.error("Verification failed: ${e.message}")
             }
         } else {
             authenticationStatus = null
-            isAuthenticating = false
+            authenticating.set(false)
             if (World.isOnHypixel) {
                 RFULogger.dev("Renewing Token")
                 WebSocketClient.connect(token!!)
@@ -405,7 +494,7 @@ object Network : RegisteredEvent {
                     Chat.sendMessage(TextUtils.rfuLiteral(result.first, TextStyle(result.second)))
                     return@launch
                 }
-                delay(250)
+                delay(250.milliseconds)
             }
             Chat.sendMessage(TextUtils.rfuLiteral(
                 "RFU is still disconnected after 30 seconds. ${WebSocketClient.connectionStatus}\nCheck latest.log for details.",
@@ -483,24 +572,6 @@ object Network : RegisteredEvent {
                     it.source.sendFeedback(TextUtils.rfuLiteral("RFU online features are off. You can enable them in /rfu → Backend Settings.", TextStyle(GRAY)))
                     return@executes 1
                 })
-        }
-    }
-
-    @Command
-    object TokenCommand : SimpleCommand("rfubackendtoken") {
-        override val description: String = "Copies your RFU Back-end token to your clipboard."
-
-        override fun execute(context: CommandContext<FabricClientCommandSource>): Int {
-            if(token != null) {
-                mc.keyboardHandler.clipboard = token ?: "ERROR Blank Token"
-                context.source.sendFeedback(TextUtils.rfuLiteral("Your rfu back-end token has been copied to your clipboard!",
-                    TextStyle(LIGHT_GREEN)))
-            }
-            else {
-                context.source.sendFeedback(TextUtils.rfuLiteral("You don't have a RFU back-end token!",
-                    TextStyle(LIGHT_RED)))
-            }
-            return 1
         }
     }
 }

@@ -13,7 +13,7 @@ import java.util.zip.ZipInputStream
 internal object EmojiPack {
     private const val DEFAULT_EMOJI_PATH = "/assets/rfu/defaults/emojis"
     private val PNG_SIGNATURE = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
-    private val REQUIRED_SPRITES = setOf("discord", "github", "patreon", "fire")
+    private val REQUIRED_SPRITES = setOf("discord", "github", "patreon", "kofi", "fire")
     private val BUNDLED_BADGES = setOf("rfunitro")
     private val formattingCode = Regex("&([0-9a-fk-or])", RegexOption.IGNORE_CASE)
     private val logger = LoggerFactory.getLogger("rfu")
@@ -42,7 +42,9 @@ internal object EmojiPack {
     val version: String get() = bundle.version
 
     private fun loadActiveBundle(): Bundle {
-        val updated = awaitStartupUpdate() ?: EmojiUpdater.loadCachedBundle()
+        val updated = getCompletedStartupUpdate()
+            ?: EmojiUpdater.loadCachedBundle()
+            ?: awaitStartupUpdate(5L)
         if (updated != null) {
             val resolved = ensureRequiredSprites(updated)
             logger.info("[RFU] Loaded emoji pack {} ({} entries).", resolved.version, resolved.entries.size)
@@ -54,10 +56,16 @@ internal object EmojiPack {
         return bundled
     }
 
-    private fun awaitStartupUpdate(): Bundle? {
+    private fun getCompletedStartupUpdate(): Bundle? {
+        val future = startupUpdateFuture ?: return null
+        if (!future.isDone) return null
+        return runCatching { future.getNow(null) }.getOrNull()
+    }
+
+    private fun awaitStartupUpdate(timeoutSeconds: Long): Bundle? {
         val future = startupUpdateFuture ?: return null
         return try {
-            future.get(20L, TimeUnit.SECONDS)
+            future.get(timeoutSeconds, TimeUnit.SECONDS)
         } catch (e: Exception) {
             logger.warn("[RFU] Timed out or failed waiting for startup emoji update: {}", e.message ?: e.javaClass.simpleName)
             null
@@ -150,12 +158,17 @@ internal object EmojiPack {
             val aliases = metadata.aliases.orEmpty().filter { it.isNotBlank() }
             val resolvedAliases = if (metadata.useIdAsAlias) listOf(id) + aliases else aliases
             val customTriggers = metadata.customTriggers.orEmpty().filter { it.isNotBlank() }
+            val keywords = metadata.keywords.orEmpty()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .distinctBy { it.lowercase() }
             val category = metadata.category?.takeIf { it.isNotBlank() } ?: "general"
             Entry(
                 emoji = EmojiData(
                     sprite = spriteId,
                     aliases = resolvedAliases,
                     customTriggers = customTriggers,
+                    keywords = keywords,
                     textReplacement = metadata.textReplacement?.let { text ->
                         formattingCode.replace(text) { "§${it.groupValues[1]}" }
                     },
@@ -203,6 +216,7 @@ internal object EmojiPack {
         val spriteId: String? = null,
         val aliases: List<String>? = emptyList(),
         val customTriggers: List<String>? = emptyList(),
+        val keywords: List<String>? = emptyList(),
         val textReplacement: String? = null,
         val messageReplacement: String? = null,
         val height: Int = 8,

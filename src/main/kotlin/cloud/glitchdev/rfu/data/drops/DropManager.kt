@@ -3,6 +3,7 @@ package cloud.glitchdev.rfu.data.drops
 import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.events.managers.fishing.registerCocoonEvent
 import cloud.glitchdev.rfu.events.managers.fishing.registerSeaCreatureCatchEvent
+import cloud.glitchdev.rfu.events.managers.fishing.registerTreasureCatchEvent
 import cloud.glitchdev.rfu.events.managers.loot.registerDyeDropEvent
 import cloud.glitchdev.rfu.events.managers.loot.registerRareDropEvent
 import cloud.glitchdev.rfu.constants.fishing.RareDrops
@@ -94,6 +95,12 @@ object DropManager : RegisteredEvent {
         }
         scope.registerCocoonEvent(0) { sc ->
             dropHistory.registerCatch(sc)
+        }
+
+        scope.registerTreasureCatchEvent(0) { _, _, tier ->
+            if (tier != null) {
+                dropHistory.registerTreasureCatch()
+            }
         }
 
         scope.registerRareDropEvent(0) { rareDrop, magicFind, mobName ->

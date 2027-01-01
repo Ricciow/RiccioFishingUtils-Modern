@@ -6,21 +6,15 @@ import cloud.glitchdev.rfu.events.managers.lifecycle.registerTickEvent
 import cloud.glitchdev.rfu.feature.Feature
 import cloud.glitchdev.rfu.feature.RFUFeature
 import cloud.glitchdev.rfu.utils.Sounds
-import gg.essential.universal.utils.toUnformattedString
 
 @RFUFeature
 object RodTimerSound : Feature {
     private var lastRodTime = -1f
 
     override fun onInitialize(scope: EventScope) {
-        scope.registerTickEvent(0, 2) { _ ->
-            val text = RodTimer.timer?.takeUnless { it.isRemoved }?.name?.toUnformattedString()
-
-            val currentRodTime = if (text == "!!!") {
-                0f
-            } else {
-                text?.toFloatOrNull() ?: -1f
-            }
+        lastRodTime = -1f
+        scope.registerTickEvent(1, 2) { _ ->
+            val currentRodTime = RodTimer.currentRodTime
 
             if (currentRodTime >= 0f && currentRodTime != lastRodTime) {
                 if (currentRodTime == 0f && GeneralFishing.muteNonRfuSounds) {

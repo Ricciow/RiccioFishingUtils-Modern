@@ -2,7 +2,7 @@ package cloud.glitchdev.rfu.data.mob.strategies
 
 import cloud.glitchdev.rfu.data.mob.DeployableManager.Deployable
 import cloud.glitchdev.rfu.data.mob.DeployableType
-import gg.essential.universal.utils.toUnformattedString
+import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.decoration.ArmorStand
 

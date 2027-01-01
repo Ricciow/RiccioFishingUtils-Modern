@@ -1,7 +1,7 @@
 package cloud.glitchdev.rfu.feature.other
 
 import cloud.glitchdev.rfu.RiccioFishingUtils.mc
-import cloud.glitchdev.rfu.config.categories.OtherSettings
+import cloud.glitchdev.rfu.config.categories.PartySettings
 import cloud.glitchdev.rfu.constants.text.TextColor
 import cloud.glitchdev.rfu.constants.text.TextEffects
 import cloud.glitchdev.rfu.events.EventScope
@@ -11,6 +11,7 @@ import cloud.glitchdev.rfu.feature.RFUFeature
 import cloud.glitchdev.rfu.utils.Chat
 import cloud.glitchdev.rfu.utils.Coroutines
 import cloud.glitchdev.rfu.utils.TextUtils
+import cloud.glitchdev.rfu.utils.dsl.isIgnored
 import cloud.glitchdev.rfu.utils.dsl.isUser
 import cloud.glitchdev.rfu.utils.dsl.toExactRegex
 import kotlinx.coroutines.delay
@@ -18,6 +19,7 @@ import net.minecraft.network.chat.ClickEvent
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.HoverEvent
 import net.minecraft.network.chat.Style
+import kotlin.time.Duration.Companion.milliseconds
 
 @RFUFeature
 object PartyInviteMsg : Feature {
@@ -29,8 +31,8 @@ object PartyInviteMsg : Feature {
     private val ME_ONLY_REGEX = """^(me+(\sme+)*)[?.!]?$""".toRegex(RegexOption.IGNORE_CASE)
 
     override fun onInitialize(scope: EventScope) {
-        scope.registerGameEvent(CHAT_REGEX) { _, _, matches ->
-            if (!OtherSettings.partyInviteMsgs) return@registerGameEvent
+        scope.registerGameEvent(CHAT_REGEX) { _, _, _, matches ->
+            if (!PartySettings.partyInviteMsgs) return@registerGameEvent
 
             val groups = matches?.groupValues ?: return@registerGameEvent
             if (groups.size < 2) return@registerGameEvent
@@ -40,7 +42,7 @@ object PartyInviteMsg : Feature {
             val chatType = if (groups.size >= 3) groups[groups.size - 3] else ""
 
             if (!INVITE_REGEX.matches(messageText)) return@registerGameEvent
-            if (playerName.isUser()) return@registerGameEvent
+            if (playerName.isUser() || playerName.isIgnored()) return@registerGameEvent
 
             val isMeMessage = ME_ONLY_REGEX.matches(messageText)
             val isPrivateChat = chatType.isNotEmpty()
@@ -50,10 +52,10 @@ object PartyInviteMsg : Feature {
             sendInviteMessage(scope, playerName)
         }
 
-        scope.registerGameEvent(BOOP_REGEX) { _, _, matches ->
-            if (!OtherSettings.partyInviteMsgs) return@registerGameEvent
+        scope.registerGameEvent(BOOP_REGEX) { _, _, _, matches ->
+            if (!PartySettings.partyInviteMsgs) return@registerGameEvent
             val player = matches?.groupValues?.getOrNull(1) ?: return@registerGameEvent
-            if (player.isUser()) return@registerGameEvent
+            if (player.isUser() || player.isIgnored()) return@registerGameEvent
             sendInviteMessage(scope, player)
         }
     }
@@ -67,7 +69,7 @@ object PartyInviteMsg : Feature {
             )
 
         Coroutines.launch(scope) {
-            delay(10)
+            delay(10.milliseconds)
             mc.execute {
                 Chat.sendMessage(message)
             }

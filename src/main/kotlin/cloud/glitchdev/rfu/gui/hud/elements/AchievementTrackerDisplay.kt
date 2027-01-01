@@ -47,14 +47,20 @@ object AchievementTrackerDisplay : AbstractHudElement("achievementTrackerDisplay
 
     override fun onInitialize(scope: EventScope) {
         super.onInitialize(scope)
-        scope.registerAchievementUpdatedEvent { _ ->
-            updateState()
+        scope.registerAchievementUpdatedEvent { achievement ->
+            if (requirement && AchievementHandler.isTracked(achievement.id)) {
+                updateState()
+            }
         }
-        scope.registerAchievementUnlockedEvent { _ ->
-            updateState()
+        scope.registerAchievementUnlockedEvent { achievement ->
+            if (requirement && AchievementHandler.isTracked(achievement.id)) {
+                updateState()
+            }
         }
-        scope.registerAchievementStageUnlockedEvent { _ ->
-            updateState()
+        scope.registerAchievementStageUnlockedEvent { achievement ->
+            if (requirement && AchievementHandler.isTracked(achievement.id)) {
+                updateState()
+            }
         }
     }
 

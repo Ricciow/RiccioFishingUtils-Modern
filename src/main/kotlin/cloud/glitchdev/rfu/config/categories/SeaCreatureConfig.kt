@@ -4,11 +4,9 @@ import cloud.glitchdev.rfu.RiccioFishingUtils.mc
 import cloud.glitchdev.rfu.config.Category
 import cloud.glitchdev.rfu.config.SoundTitleSettings
 import cloud.glitchdev.rfu.constants.fishing.RareScDisplayDataType
-import cloud.glitchdev.rfu.constants.fishing.SeaCreatures
 import cloud.glitchdev.rfu.feature.fishing.CatchMessageReplacer
 import cloud.glitchdev.rfu.feature.fishing.RareScPartyMessage
 import cloud.glitchdev.rfu.gui.window.SeaCreatureEditWindow
-import cloud.glitchdev.rfu.utils.dsl.toExactRegex
 import com.teamresourceful.resourcefulconfig.api.types.options.TranslatableValue
 import com.teamresourceful.resourcefulconfig.client.ConfigScreen
 
@@ -34,10 +32,7 @@ object SeaCreatureConfig : Category("Sea Creatures") {
         )
     }
 
-    val RARE_SC_REGEX
-        get() = SeaCreatures.entries.filter { it.special }.joinToString("|") { it.scName }.toExactRegex()
-
-    var rareScGlow by boolean(false) {
+    var rareScGlow by bool(false) {
         name = Literal("Rare SC Glow")
         description = Literal("Makes rare sea creatures glow.\n§cUse at your own risk!")
     }
@@ -54,17 +49,17 @@ object SeaCreatureConfig : Category("Sea Creatures") {
         }
     }
 
-    var timeToKill by boolean(true) {
+    var timeToKill by bool(true) {
         name = Literal("Time To Kill")
         description = Literal("Shows how long it took to kill a rare sea creature.")
     }
 
-    var killTimePersonalBest by boolean(true) {
+    var killTimePersonalBest by bool(true) {
         name = Literal("Kill Time PB")
         description = Literal("Announces new personal bests.")
     }
 
-    var bobbinTimeDeathMessage by boolean(true) {
+    var bobbinTimeDeathMessage by bool(true) {
         name = Literal("Bobbin' Time")
         description = Literal("Shows the Magic Find bonus at death while wearing Bobbin' Time armor.")
     }
@@ -129,12 +124,12 @@ object SeaCreatureConfig : Category("Sea Creatures") {
         }
     }
 
-    var lootshareRange by boolean(true) {
+    var lootshareRange by bool(true) {
         name = Literal("Lootshare Range")
         description = Literal("Shows a sphere around rare sea creatures to display their lootshare range")
     }
 
-    var filledLsRange by boolean(true) {
+    var filledLsRange by bool(true) {
         name = Literal("Filled lootshare range")
         description = Literal("Renders the lootshare range as a filled sphere")
     }
@@ -221,10 +216,7 @@ object SeaCreatureConfig : Category("Sea Creatures") {
         description = Literal("Enable health bars that appear when there's a rare mob in sight")
     }
 
-    val HEALTH_BAR_REGEX
-        get() = SeaCreatures.entries.filter { it.special && it.bossbar }.joinToString("|") { it.scName }.toExactRegex()
-
-    var coloredShurikenBar by boolean(true) {
+    var coloredShurikenBar by bool(true) {
         name = Literal("Blue bar on shuriken")
         description = Literal("Makes the health bar blue whenever the mob is shurikened.")
         condition = { bossHealthBars }
@@ -242,7 +234,7 @@ object SeaCreatureConfig : Category("Sea Creatures") {
         description = Literal("Enables the Rare SC display")
     }
 
-    var rareScOnlyWhenFishing by boolean(true) {
+    var rareScOnlyWhenFishing by bool(true) {
         name = Literal("Only display when fishing")
         description = Literal("Only show the display when you're fishing")
         condition = { rareScDisplay }

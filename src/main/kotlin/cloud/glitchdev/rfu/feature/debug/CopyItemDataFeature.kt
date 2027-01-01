@@ -12,9 +12,10 @@ import cloud.glitchdev.rfu.feature.RFUFeature
 import cloud.glitchdev.rfu.mixin.AbstractContainerScreenAccessor
 import cloud.glitchdev.rfu.utils.Chat
 import cloud.glitchdev.rfu.utils.TextUtils
+import cloud.glitchdev.rfu.utils.dsl.skyblockId
 import com.google.gson.GsonBuilder
 import gg.essential.universal.utils.toFormattedString
-import gg.essential.universal.utils.toUnformattedString
+import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.BuiltInRegistries
@@ -118,11 +119,8 @@ object CopyItemDataFeature : Feature {
     }
 
     private fun extractItemData(itemStack: ItemStack, dataMap: MutableMap<String, Any?>) {
-        val customData = itemStack[DataComponents.CUSTOM_DATA]
-        val tag = customData?.copyTag()
-        val extraAttributes = tag?.getCompound("ExtraAttributes")?.orElse(null)
-        val skyblockId = extraAttributes?.getString("id")?.orElse(null)?.takeIf { it.isNotEmpty() }
-            ?: tag?.getString("id")?.orElse(null)?.takeIf { it.isNotEmpty() }
+        val tag = itemStack[DataComponents.CUSTOM_DATA]?.copyTag()
+        val skyblockId = itemStack.skyblockId()
 
         skyblockId?.let { dataMap["skyblockId"] = it }
         dataMap["name"] = itemStack.hoverName.toUnformattedString()

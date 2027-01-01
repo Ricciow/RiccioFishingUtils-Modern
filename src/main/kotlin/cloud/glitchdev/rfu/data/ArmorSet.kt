@@ -1,11 +1,11 @@
 package cloud.glitchdev.rfu.data
 
+import cloud.glitchdev.rfu.utils.dsl.bobbinTimeLevel
 import cloud.glitchdev.rfu.utils.dsl.hasDescriptionText
-import gg.essential.universal.utils.toUnformattedString
+import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import net.minecraft.core.component.DataComponents
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.contents.PlainTextContents
-import net.minecraft.util.StringDecomposer
 import net.minecraft.world.entity.EquipmentSlot
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
@@ -49,7 +49,7 @@ data class ArmorSet(
 
     val hasBobbinTimeArmor: Boolean by lazy { bobbinTimeRate > 0.0 }
 
-    private val bobbinTimeLevels: List<Int> by lazy { items.map(::getBobbinTimeLevel) }
+    private val bobbinTimeLevels: List<Int> by lazy { items.map(ItemStack::bobbinTimeLevel) }
 
     val bobbinTimeRate: Double by lazy {
         bobbinTimeLevels.sumOf { level ->
@@ -169,7 +169,6 @@ data class ArmorSet(
             "Sea Creature Chance"
         )
 
-        private val bobbinRegex = Regex("""\bBobbin['’]\s*Time\s+(III|IV|V|3|4|5)\b""", RegexOption.IGNORE_CASE)
         private const val STAR_COLOR = 0xFF55FF
         private const val STAR_STRING = "✪✪✪✪✪"
 
@@ -181,27 +180,6 @@ data class ArmorSet(
                 legs = player.getItemBySlot(EquipmentSlot.LEGS).copy(),
                 feet = player.getItemBySlot(EquipmentSlot.FEET).copy()
             )
-        }
-
-        private fun getBobbinTimeLevel(itemStack: ItemStack): Int {
-            if (itemStack.isEmpty) return 0
-
-            val tag = itemStack[DataComponents.CUSTOM_DATA]?.copyTag()
-            val attributes = tag?.getCompound("ExtraAttributes")?.orElse(tag)
-            val enchantments = attributes?.getCompound("enchantments")?.orElse(null)
-            val dataLevel = enchantments?.getInt("ultimate_bobbin_time")?.orElse(null)
-            if (dataLevel != null && dataLevel in 3..5) return dataLevel
-
-            val lore = itemStack[DataComponents.LORE] ?: return 0
-            for (line in lore.lines) {
-                val match = bobbinRegex.find(StringDecomposer.getPlainText(line)) ?: continue
-                return when (match.groupValues[1].uppercase()) {
-                    "III", "3" -> 3
-                    "IV", "4" -> 4
-                    else -> 5
-                }
-            }
-            return 0
         }
 
         private fun is10Starred(component: Component): Boolean {

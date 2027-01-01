@@ -13,7 +13,7 @@ import kotlin.io.path.readText
 import kotlin.math.roundToInt
 
 object ConfigMigration {
-    const val CURRENT_VERSION = 14
+    const val CURRENT_VERSION = 15
     const val VERSION_KEY = "rfuConfigVersion"
 
     private val logger = LoggerFactory.getLogger(ConfigMigration::class.java)
@@ -60,6 +60,7 @@ object ConfigMigration {
                 11 -> migrateV11toV12(json)
                 12 -> migrateV12toV13(json)
                 13 -> migrateV13toV14(json)
+                14 -> migrateV14toV15(json)
             }
         }
     }
@@ -333,6 +334,29 @@ object ConfigMigration {
     private fun migrateV13toV14(json: JsonObject) {
         val cat = getOrCreateCategory(json, "Party")
         cat.addProperty("warpOnMutedMessage", true)
+    }
+
+    private fun migrateV14toV15(json: JsonObject) {
+        val partyCat = getOrCreateCategory(json, "Party")
+
+        val movedKeys = listOf(
+            "partyInviteMsgs",
+            "partyFinderGuiScale",
+            "partyFinderAlert",
+            "partyRequeueAlert",
+            "peekPartyFinderKeybind"
+        )
+        movedKeys.forEach { key ->
+            val value = deleteKey(json, "Other", key)
+            if (value != null && !partyCat.has(key)) {
+                partyCat.add(key, value)
+            }
+        }
+
+        val autoAccept = deleteKey(json, "Other", "autoAcceptPlayers")?.asBoolean
+        if (autoAccept != null && !partyCat.has("joinRequestMode")) {
+            partyCat.addProperty("joinRequestMode", if (autoAccept) "AUTO_ACCEPT" else "MANUAL")
+        }
     }
 
     private fun deleteKey(json: JsonObject, category: String, key: String): JsonElement? {

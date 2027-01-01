@@ -29,7 +29,7 @@ object BuyVanessaRainChallenge : BaseChallenge() {
     }
 
     override fun setupListeners(scope: EventScope) {
-        scope.registerGameEvent(RAIN_REGEX, isOverlay = false) { _, _, matches ->
+        scope.registerGameEvent(RAIN_REGEX, isOverlay = false) { _, _, _, matches ->
             val minutes = matches?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 1
             addProgress(minutes)
         }

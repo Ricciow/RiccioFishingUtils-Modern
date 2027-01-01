@@ -22,18 +22,20 @@ import gg.essential.elementa.constraints.SiblingConstraint
 import gg.essential.elementa.constraints.TextAspectConstraint
 import gg.essential.elementa.dsl.childOf
 import gg.essential.elementa.dsl.constrain
+import gg.essential.elementa.dsl.effect
 import gg.essential.elementa.dsl.max
 import gg.essential.elementa.dsl.minus
 import gg.essential.elementa.dsl.percent
 import gg.essential.elementa.dsl.pixels
 import gg.essential.elementa.dsl.plus
 import gg.essential.elementa.dsl.toConstraint
+import gg.essential.elementa.effects.ScissorEffect
 import gg.essential.elementa.renderer.ElementaExtractor
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.Style
 import java.awt.Color
 
-class UINamePreview : UIRoundedRectangle(5f) {
+class UINamePreview(private val showPlayerModel: Boolean = true) : UIRoundedRectangle(5f) {
     companion object {
         private const val PREVIEW_SCALE = 1.05f
     }
@@ -70,7 +72,6 @@ class UINamePreview : UIRoundedRectangle(5f) {
     private val suffixEmblemChars = mutableListOf<StyledPreviewChar>()
 
     private lateinit var nameRow: UIContainer
-    private lateinit var playerViewport: UIEntityModel
     private lateinit var subtitleText: UIText
 
     init {
@@ -134,7 +135,7 @@ class UINamePreview : UIRoundedRectangle(5f) {
         applyColors(System.currentTimeMillis())
     }
 
-    fun setStyle(style: NameStyle?, caption: String) {
+    fun setStyle(style: NameStyle?, caption: String = "") {
         val nextFlags = style?.flags ?: 0
         val nextPrefixEmojiId = style?.prefixEmojiId
         val nextSuffixEmojiId = style?.suffixEmojiId
@@ -171,10 +172,11 @@ class UINamePreview : UIRoundedRectangle(5f) {
             height = 100.percent() - 2.pixels()
             color = UIScheme.cosmeticsPreviewBg.toConstraint()
         } childOf this
+        if (!showPlayerModel) inner effect ScissorEffect()
 
         val tagPill = UIRoundedRectangle(2f).constrain {
-            x = CenterConstraint()
-            y = 6.pixels()
+            x = if (showPlayerModel) CenterConstraint() else 2.pixels()
+            y = if (showPlayerModel) 6.pixels() else CenterConstraint()
             width = ChildBasedSizeConstraint() + 10.pixels()
             height = ChildBasedMaxSizeConstraint() + 6.pixels()
             color = UIScheme.darkBackground.toConstraint()
@@ -187,7 +189,9 @@ class UINamePreview : UIRoundedRectangle(5f) {
             height = ChildBasedMaxSizeConstraint()
         } childOf tagPill
 
-        playerViewport = UIEntityModel({ mc.player }).constrain {
+        if (!showPlayerModel) return
+
+        UIEntityModel({ mc.player }).constrain {
             x = 4.pixels()
             y = SiblingConstraint(2f)
             width = 100.percent() - 8.pixels()
@@ -263,7 +267,7 @@ class UINamePreview : UIRoundedRectangle(5f) {
 
     private fun appendEmoji(row: UIContainer, emoji: EmojiData) {
         if (emoji.font != null) {
-            UIEmoji(emoji, PREVIEW_SCALE).constrain {
+            UIEmoji(emoji, PREVIEW_SCALE, includeSpacing = true).constrain {
                 x = if (row.children.isEmpty()) 0.pixels() else SiblingConstraint()
                 y = CenterConstraint()
                 color = Color.WHITE.toConstraint()

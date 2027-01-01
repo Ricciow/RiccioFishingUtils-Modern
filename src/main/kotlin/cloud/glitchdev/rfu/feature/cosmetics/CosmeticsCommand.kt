@@ -10,7 +10,6 @@ import cloud.glitchdev.rfu.utils.TextUtils
 import cloud.glitchdev.rfu.utils.World
 import cloud.glitchdev.rfu.utils.command.Command
 import cloud.glitchdev.rfu.utils.command.SimpleCommand
-import cloud.glitchdev.rfu.utils.network.CosmeticsWebSocket
 import cloud.glitchdev.rfu.utils.network.WebSocketClient
 import com.mojang.brigadier.context.CommandContext
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource
@@ -52,9 +51,6 @@ object CosmeticsCommand : SimpleCommand("rfucosmetics") {
                 )
             )
             return false
-        }
-        if (WebSocketClient.isConnected && !CosmeticsManager.hasSyncedPersonalState) {
-            CosmeticsWebSocket.requestPersonalState()
         }
         CosmeticsWindow.open(parentScreen)
         return true

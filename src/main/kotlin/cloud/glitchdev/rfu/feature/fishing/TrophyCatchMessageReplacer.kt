@@ -20,11 +20,11 @@ import net.minecraft.network.chat.Component
 @RFUFeature
 object TrophyCatchMessageReplacer : Feature {
     override fun onInitialize(scope: EventScope) {
-        scope.registerAllowGameEvent(TrophyCatchEvents.TROPHY_FISH_REGEX, priority = 10) { _, overlay, matches ->
+        scope.registerAllowGameEvent(TrophyCatchEvents.TROPHY_FISH_REGEX, priority = 10) { _, _, overlay, matches ->
             handleTrophyCatchMessage(overlay, matches, isFrog = false)
         }
 
-        scope.registerAllowGameEvent(TrophyCatchEvents.TROPHY_FROG_REGEX, priority = 10) { _, overlay, matches ->
+        scope.registerAllowGameEvent(TrophyCatchEvents.TROPHY_FROG_REGEX, priority = 10) { _, _, overlay, matches ->
             handleTrophyCatchMessage(overlay, matches, isFrog = true)
         }
     }

@@ -1,4 +1,4 @@
-﻿package cloud.glitchdev.rfu.data.collections
+package cloud.glitchdev.rfu.data.collections
 
 import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.events.managers.chat.registerGameEvent
@@ -8,7 +8,7 @@ import cloud.glitchdev.rfu.events.managers.progress.registerSkillXpUpdateEvent
 import cloud.glitchdev.rfu.events.AutoRegister
 import cloud.glitchdev.rfu.events.RegisteredEvent
 import cloud.glitchdev.rfu.constants.skyblock.SkillType
-import gg.essential.universal.utils.toUnformattedString
+import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.HoverEvent
 
@@ -60,7 +60,7 @@ object CollectionGainTracker : RegisteredEvent {
         }
 
         // Track sack additions
-        scope.registerGameEvent(SACKS_MESSAGE_REGEX, isOverlay = false) { text, _, _ ->
+        scope.registerGameEvent(SACKS_MESSAGE_REGEX, isOverlay = false) { text, _, _, _ ->
             val hoverText = text.siblings.firstNotNullOfOrNull { component ->
                 val hover = component.style.hoverEvent
                 if (hover is HoverEvent.ShowText) {

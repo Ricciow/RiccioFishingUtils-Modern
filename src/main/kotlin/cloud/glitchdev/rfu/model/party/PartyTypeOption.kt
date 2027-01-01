@@ -5,12 +5,17 @@ import cloud.glitchdev.rfu.constants.fishing.FishingIslands
 import cloud.glitchdev.rfu.constants.fishing.LiquidTypes
 import cloud.glitchdev.rfu.constants.fishing.SeaCreatureCategory
 
-enum class PartyTypeOption(val label: String, val fishingType: PartyTypes) {
-    LAVA("Lava", PartyTypes.REGULAR),
-    WATER("Water", PartyTypes.REGULAR),
-    HOTSPOT("Hotspot", PartyTypes.HOTSPOT),
-    TREASURE("Treasure", PartyTypes.TREASURE),
-    TROPHY("Trophy", PartyTypes.TROPHY);
+enum class PartyTypeOption(
+    val label: String,
+    val fishingType: PartyTypes,
+    val creationLabel: String = label,
+    val description: String
+) {
+    LAVA("Lava", PartyTypes.REGULAR, "Normal Lava", "Regular lava fishing"),
+    WATER("Water", PartyTypes.REGULAR, "Normal Water", "Regular water fishing"),
+    HOTSPOT("Hotspot", PartyTypes.HOTSPOT, "Hotspot", "Hotspot fishing (lava or water)"),
+    TREASURE("Treasure", PartyTypes.TREASURE, "Treasure", "Treasure fishing"),
+    TROPHY("Trophy", PartyTypes.TROPHY, "Trophy", "Trophy fishing");
 
     fun liquidFor(island: FishingIslands): LiquidTypes? = when (this) {
         LAVA -> LiquidTypes.LAVA.takeIf { it in island.availableLiquids }

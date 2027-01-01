@@ -8,7 +8,7 @@ import cloud.glitchdev.rfu.events.EventManager
 import cloud.glitchdev.rfu.events.RegisteredEvent
 import cloud.glitchdev.rfu.utils.Coroutines
 import gg.essential.universal.utils.toFormattedString
-import gg.essential.universal.utils.toUnformattedString
+import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import kotlin.math.abs
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -29,7 +29,7 @@ object LootshareEvents : AbstractEventManager<(contributors: List<String>, items
     private var processingJob: Job? = null
 
     override fun register(scope: EventScope) {
-        scope.registerGameEvent(LOOTSHARE_REGEX) { message, _, _ ->
+        scope.registerGameEvent(LOOTSHARE_REGEX) { message, _, _, _ ->
             val playerName = message.toFormattedString().substringAfter("§r§e§lLOOT SHARE §r§fYou received loot for assisting ")
             val nowMs = System.currentTimeMillis()
 

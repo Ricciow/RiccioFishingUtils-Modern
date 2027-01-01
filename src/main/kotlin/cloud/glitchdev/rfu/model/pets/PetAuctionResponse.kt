@@ -11,5 +11,6 @@ data class PetAuctionResponse(
     val coinsPerExp: Double,
     val xpNeeded: Double,
     val profit: Double,
-    val lvl100Cost: Long
+    val lvl100Cost: Long,
+    val skinTexture: String? = null
 )

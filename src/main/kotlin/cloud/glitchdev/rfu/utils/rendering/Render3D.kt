@@ -1,21 +1,19 @@
 package cloud.glitchdev.rfu.utils.rendering
 
 import cloud.glitchdev.rfu.RiccioFishingUtils.mc
-import net.minecraft.client.Camera
-import net.minecraft.client.renderer.rendertype.RenderTypes
+import cloud.glitchdev.rfu.events.managers.render.LevelRenderContext
+import cloud.glitchdev.rfu.utils.rendering.meshes.Text3DLayout
 import com.mojang.blaze3d.vertex.VertexConsumer
+import net.minecraft.client.Camera
+import net.minecraft.client.gui.Font
+import net.minecraft.client.renderer.blockentity.BeaconRenderer
+import net.minecraft.client.renderer.rendertype.RenderTypes
+import net.minecraft.resources.Identifier
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import org.joml.Matrix4f
 import java.awt.Color
-import kotlin.math.cos
-import kotlin.math.sin
 import kotlin.math.sqrt
-import cloud.glitchdev.rfu.events.managers.render.LevelRenderContext
-import net.minecraft.client.gui.Font
-import net.minecraft.client.renderer.blockentity.BeaconRenderer
-import net.minecraft.network.chat.Component
-import net.minecraft.resources.Identifier
 
 object Render3D {
     val camera : Camera
@@ -52,207 +50,6 @@ object Render3D {
         }
     }
 
-    internal fun renderSphere(
-        location: Vec3,
-        radius: Float,
-        color: Color,
-        context: LevelRenderContext,
-        stacks: Int = 16,
-        slices: Int = 16,
-        lineWidth: Float = 2.0f,
-        filled: Boolean = false,
-        borderColor: Color? = null,
-        scaleWithDistance: Boolean = false
-    ) {
-        if (!isVisible(buildSphereBounds(location, radius))) {
-            return
-        }
-
-        val matrixStack = context.poseStack()
-
-        val camPos = camera.position()
-        val vecToSphere = location.subtract(camPos)
-
-        matrixStack.pushPose()
-        matrixStack.translate(
-            vecToSphere.x,
-            vecToSphere.y,
-            vecToSphere.z
-        )
-
-        val matrix = Matrix4f(matrixStack.last().pose())
-
-        if (filled) {
-            context.submitNodeCollector().submitCustomGeometry(matrixStack, RenderTypes.debugQuads()) { _, buffer ->
-
-            for (i in 0 until stacks) {
-                val lat0 = Math.PI * (-0.5 + i.toDouble() / stacks)
-                val z0 = sin(lat0) * radius
-                val zr0 = cos(lat0) * radius
-
-                val lat1 = Math.PI * (-0.5 + (i + 1).toDouble() / stacks)
-                val z1 = sin(lat1) * radius
-                val zr1 = cos(lat1) * radius
-
-                for (j in 0 until slices) {
-                    val lng0 = 2 * Math.PI * j.toDouble() / slices
-                    val x0 = cos(lng0) * zr0
-                    val y0 = sin(lng0) * zr0
-
-                    val lng1 = 2 * Math.PI * (j + 1).toDouble() / slices
-                    val x1 = cos(lng1) * zr0
-                    val y1 = sin(lng1) * zr0
-
-                    val x2 = cos(lng1) * zr1
-                    val y2 = sin(lng1) * zr1
-
-                    val x3 = cos(lng0) * zr1
-                    val y3 = sin(lng0) * zr1
-
-                    drawVertexSolid(buffer, matrix, x0.toFloat(), z0.toFloat(), y0.toFloat(), color, x0.toFloat() / radius, z0.toFloat() / radius, y0.toFloat() / radius)
-                    drawVertexSolid(buffer, matrix, x1.toFloat(), z0.toFloat(), y1.toFloat(), color, x1.toFloat() / radius, z0.toFloat() / radius, y1.toFloat() / radius)
-                    drawVertexSolid(buffer, matrix, x2.toFloat(), z1.toFloat(), y2.toFloat(), color, x2.toFloat() / radius, z1.toFloat() / radius, y2.toFloat() / radius)
-                    drawVertexSolid(buffer, matrix, x3.toFloat(), z1.toFloat(), y3.toFloat(), color, x3.toFloat() / radius, z1.toFloat() / radius, y3.toFloat() / radius)
-                }
-            }
-            }
-        }
-
-        if (borderColor != null) {
-            val distance = vecToSphere.length()
-            val finalLineWidth = if (scaleWithDistance) {
-                lineWidth * maxOf(1f, 10f / maxOf(1f, distance.toFloat()))
-            } else {
-                lineWidth
-            }
-
-            context.submitNodeCollector().submitCustomGeometry(matrixStack, RenderTypes.LINES) { _, buffer ->
-
-            for (i in 0 until stacks) {
-                val lat0 = Math.PI * (-0.5 + (i.toDouble() - 1) / stacks)
-                val z0 = sin(lat0) * radius
-                val zr0 = cos(lat0) * radius
-
-                val lat1 = Math.PI * (-0.5 + i.toDouble() / stacks)
-                val z1 = sin(lat1) * radius
-                val zr1 = cos(lat1) * radius
-
-                for (j in 0 until slices) {
-                    val lng0 = 2 * Math.PI * (j - 1).toDouble() / slices
-                    val x0 = cos(lng0)
-                    val y0 = sin(lng0)
-
-                    val lng1 = 2 * Math.PI * j.toDouble() / slices
-                    val x1 = cos(lng1)
-                    val y1 = sin(lng1)
-
-                    drawLine(buffer, matrix, (x0 * zr0).toFloat(), z0.toFloat(), (y0 * zr0).toFloat(), (x0 * zr1).toFloat(), z1.toFloat(), (y0 * zr1).toFloat(), borderColor, finalLineWidth)
-                    drawLine(buffer, matrix, (x0 * zr1).toFloat(), z1.toFloat(), (y0 * zr1).toFloat(), (x1 * zr1).toFloat(), z1.toFloat(), (y1 * zr1).toFloat(), borderColor, finalLineWidth)
-                }
-            }
-            }
-        }
-
-        matrixStack.popPose()
-    }
-
-    internal fun renderCylinder(
-        location: Vec3,
-        radius: Float,
-        height: Float,
-        color: Color,
-        context: LevelRenderContext,
-        slices: Int = 32,
-        borderColor: Color? = null,
-        lineWidth: Float = 2.0f,
-        scaleWithDistance: Boolean = false,
-        topBorder: Boolean = true,
-        bottomBorder: Boolean = true
-    ) {
-        if (!isVisible(buildCylinderBounds(location, radius, height))) {
-            return
-        }
-
-        val matrixStack = context.poseStack()
-
-        val camPos = camera.position()
-        val vecToCylinder = location.subtract(camPos)
-
-        matrixStack.pushPose()
-
-        try {
-            matrixStack.translate(
-                vecToCylinder.x,
-                vecToCylinder.y,
-                vecToCylinder.z
-            )
-            val matrix = Matrix4f(matrixStack.last().pose())
-
-            context.submitNodeCollector().submitCustomGeometry(matrixStack, RenderTypes.debugQuads()) { _, solidBuffer ->
-
-            for (i in 0 until slices) {
-                val angle0 = 2 * Math.PI * i.toDouble() / slices
-                val angle1 = 2 * Math.PI * (i + 1).toDouble() / slices
-
-                val x0 = (cos(angle0) * radius).toFloat()
-                val z0 = (sin(angle0) * radius).toFloat()
-                val x1 = (cos(angle1) * radius).toFloat()
-                val z1 = (sin(angle1) * radius).toFloat()
-
-                drawVertexSolid(solidBuffer, matrix, 0f, height, 0f, color)
-                drawVertexSolid(solidBuffer, matrix, x0, height, z0, color)
-                drawVertexSolid(solidBuffer, matrix, x1, height, z1, color)
-                drawVertexSolid(solidBuffer, matrix, 0f, height, 0f, color)
-
-                drawVertexSolid(solidBuffer, matrix, 0f, 0f, 0f, color)
-                drawVertexSolid(solidBuffer, matrix, x1, 0f, z1, color)
-                drawVertexSolid(solidBuffer, matrix, x0, 0f, z0, color)
-                drawVertexSolid(solidBuffer, matrix, 0f, 0f, 0f, color)
-
-                drawVertexSolid(solidBuffer, matrix, x0, 0f, z0, color)
-                drawVertexSolid(solidBuffer, matrix, x1, 0f, z1, color)
-                drawVertexSolid(solidBuffer, matrix, x1, height, z1, color)
-                drawVertexSolid(solidBuffer, matrix, x0, height, z0, color)
-            }
-            }
-
-            if (borderColor != null && (topBorder || bottomBorder)) {
-                val distance = vecToCylinder.length()
-                val finalLineWidth = if (scaleWithDistance) {
-                    lineWidth * maxOf(1f, 10f / maxOf(1f, distance.toFloat()))
-                } else {
-                    lineWidth
-                }
-
-                context.submitNodeCollector().submitCustomGeometry(matrixStack, RenderTypes.LINES) { _, lineBuffer ->
-
-                val topY = maxOf(0f, height)
-                val bottomY = minOf(0f, height)
-
-                for (i in 0 until slices) {
-                    val angle0 = 2 * Math.PI * i.toDouble() / slices
-                    val angle1 = 2 * Math.PI * (i + 1).toDouble() / slices
-
-                    val x0 = (cos(angle0) * radius).toFloat()
-                    val z0 = (sin(angle0) * radius).toFloat()
-                    val x1 = (cos(angle1) * radius).toFloat()
-                    val z1 = (sin(angle1) * radius).toFloat()
-
-                    if (topBorder) {
-                        drawLine(lineBuffer, matrix, x0, topY, z0, x1, topY, z1, borderColor, finalLineWidth)
-                    }
-                    if (bottomBorder) {
-                        drawLine(lineBuffer, matrix, x0, bottomY, z0, x1, bottomY, z1, borderColor, finalLineWidth)
-                    }
-                }
-                }
-            }
-
-        } finally {
-            matrixStack.popPose()
-        }
-    }
-
     internal fun renderCube(
         location: Vec3,
         size: Float,
@@ -268,72 +65,112 @@ object Render3D {
         if (!isVisible(AABB(location, location).inflate(halfSize.toDouble()))) return
 
         val matrixStack = context.poseStack()
-
         val vecToCube = location.subtract(camera.position())
         matrixStack.pushPose()
         try {
             matrixStack.translate(vecToCube.x, vecToCube.y, vecToCube.z)
-            val matrix = Matrix4f(matrixStack.last().pose())
             val min = -halfSize
-            val max = halfSize
 
             if (filled) {
-                context.submitNodeCollector().submitCustomGeometry(matrixStack, RenderTypes.debugQuads()) { _, buffer ->
+                val fillArgb = color.rgb
+                context.submitNodeCollector().submitCustomGeometry(matrixStack, RenderTypes.debugQuads()) { pose, buffer ->
+                    val matrix = pose.pose()
 
-                // Bottom and top.
-                drawVertexSolid(buffer, matrix, min, min, min, color, 0f, -1f, 0f)
-                drawVertexSolid(buffer, matrix, max, min, min, color, 0f, -1f, 0f)
-                drawVertexSolid(buffer, matrix, max, min, max, color, 0f, -1f, 0f)
-                drawVertexSolid(buffer, matrix, min, min, max, color, 0f, -1f, 0f)
-                drawVertexSolid(buffer, matrix, min, max, min, color)
-                drawVertexSolid(buffer, matrix, min, max, max, color)
-                drawVertexSolid(buffer, matrix, max, max, max, color)
-                drawVertexSolid(buffer, matrix, max, max, min, color)
+                    // Bottom and top.
+                    drawVertexSolid(buffer, matrix, min, min, min, fillArgb, 0f, -1f, 0f)
+                    drawVertexSolid(buffer, matrix, halfSize, min, min, fillArgb, 0f, -1f, 0f)
+                    drawVertexSolid(buffer, matrix, halfSize, min, halfSize, fillArgb, 0f, -1f, 0f)
+                    drawVertexSolid(buffer, matrix, min, min, halfSize, fillArgb, 0f, -1f, 0f)
+                    drawVertexSolid(buffer, matrix, min, halfSize, min, fillArgb, 0f, 1f, 0f)
+                    drawVertexSolid(buffer, matrix, min, halfSize, halfSize, fillArgb, 0f, 1f, 0f)
+                    drawVertexSolid(buffer, matrix, halfSize, halfSize, halfSize, fillArgb, 0f, 1f, 0f)
+                    drawVertexSolid(buffer, matrix, halfSize, halfSize, min, fillArgb, 0f, 1f, 0f)
 
-                // North and south.
-                drawVertexSolid(buffer, matrix, min, min, min, color, 0f, 0f, -1f)
-                drawVertexSolid(buffer, matrix, min, max, min, color, 0f, 0f, -1f)
-                drawVertexSolid(buffer, matrix, max, max, min, color, 0f, 0f, -1f)
-                drawVertexSolid(buffer, matrix, max, min, min, color, 0f, 0f, -1f)
-                drawVertexSolid(buffer, matrix, min, min, max, color, 0f, 0f, 1f)
-                drawVertexSolid(buffer, matrix, max, min, max, color, 0f, 0f, 1f)
-                drawVertexSolid(buffer, matrix, max, max, max, color, 0f, 0f, 1f)
-                drawVertexSolid(buffer, matrix, min, max, max, color, 0f, 0f, 1f)
+                    // North and south.
+                    drawVertexSolid(buffer, matrix, min, min, min, fillArgb, 0f, 0f, -1f)
+                    drawVertexSolid(buffer, matrix, min, halfSize, min, fillArgb, 0f, 0f, -1f)
+                    drawVertexSolid(buffer, matrix, halfSize, halfSize, min, fillArgb, 0f, 0f, -1f)
+                    drawVertexSolid(buffer, matrix, halfSize, min, min, fillArgb, 0f, 0f, -1f)
+                    drawVertexSolid(buffer, matrix, min, min, halfSize, fillArgb, 0f, 0f, 1f)
+                    drawVertexSolid(buffer, matrix, halfSize, min, halfSize, fillArgb, 0f, 0f, 1f)
+                    drawVertexSolid(buffer, matrix, halfSize, halfSize, halfSize, fillArgb, 0f, 0f, 1f)
+                    drawVertexSolid(buffer, matrix, min, halfSize, halfSize, fillArgb, 0f, 0f, 1f)
 
-                // West and east.
-                drawVertexSolid(buffer, matrix, min, min, min, color, -1f, 0f, 0f)
-                drawVertexSolid(buffer, matrix, min, min, max, color, -1f, 0f, 0f)
-                drawVertexSolid(buffer, matrix, min, max, max, color, -1f, 0f, 0f)
-                drawVertexSolid(buffer, matrix, min, max, min, color, -1f, 0f, 0f)
-                drawVertexSolid(buffer, matrix, max, min, min, color, 1f, 0f, 0f)
-                drawVertexSolid(buffer, matrix, max, max, min, color, 1f, 0f, 0f)
-                drawVertexSolid(buffer, matrix, max, max, max, color, 1f, 0f, 0f)
-                drawVertexSolid(buffer, matrix, max, min, max, color, 1f, 0f, 0f)
+                    // West and east.
+                    drawVertexSolid(buffer, matrix, min, min, min, fillArgb, -1f, 0f, 0f)
+                    drawVertexSolid(buffer, matrix, min, min, halfSize, fillArgb, -1f, 0f, 0f)
+                    drawVertexSolid(buffer, matrix, min, halfSize, halfSize, fillArgb, -1f, 0f, 0f)
+                    drawVertexSolid(buffer, matrix, min, halfSize, min, fillArgb, -1f, 0f, 0f)
+                    drawVertexSolid(buffer, matrix, halfSize, min, min, fillArgb, 1f, 0f, 0f)
+                    drawVertexSolid(buffer, matrix, halfSize, halfSize, min, fillArgb, 1f, 0f, 0f)
+                    drawVertexSolid(buffer, matrix, halfSize, halfSize, halfSize, fillArgb, 1f, 0f, 0f)
+                    drawVertexSolid(buffer, matrix, halfSize, min, halfSize, fillArgb, 1f, 0f, 0f)
                 }
             }
 
             val outlineColor = borderColor ?: if (!filled) color else null
             if (outlineColor != null) {
-                val distance = vecToCube.length().toFloat()
                 val finalLineWidth = if (scaleWithDistance) {
-                    lineWidth * maxOf(1f, 10f / maxOf(1f, distance))
+                    lineWidth * maxOf(1f, 10f / maxOf(1f, vecToCube.length().toFloat()))
                 } else {
                     lineWidth
                 }
+                val outlineArgb = outlineColor.rgb
 
-                context.submitNodeCollector().submitCustomGeometry(matrixStack, RenderTypes.LINES) { _, buffer ->
+                context.submitNodeCollector().submitCustomGeometry(matrixStack, RenderTypes.LINES) { pose, buffer ->
+                    val matrix = pose.pose()
 
-                for (y in floatArrayOf(min, max)) {
-                    drawLine(buffer, matrix, min, y, min, max, y, min, outlineColor, finalLineWidth)
-                    drawLine(buffer, matrix, max, y, min, max, y, max, outlineColor, finalLineWidth)
-                    drawLine(buffer, matrix, max, y, max, min, y, max, outlineColor, finalLineWidth)
-                    drawLine(buffer, matrix, min, y, max, min, y, min, outlineColor, finalLineWidth)
-                }
-                for (x in floatArrayOf(min, max)) {
-                    for (z in floatArrayOf(min, max)) {
-                        drawLine(buffer, matrix, x, min, z, x, max, z, outlineColor, finalLineWidth)
-                    }
-                }
+                    // Bottom ring
+                    drawAxisLine(buffer, matrix, min, min, min,
+                        halfSize, min, min, outlineArgb, finalLineWidth, 1f, 0f, 0f)
+                    drawAxisLine(buffer, matrix,
+                        halfSize, min, min,
+                        halfSize, min,
+                        halfSize, outlineArgb, finalLineWidth, 0f, 0f, 1f)
+                    drawAxisLine(buffer, matrix,
+                        halfSize, min,
+                        halfSize, min, min,
+                        halfSize, outlineArgb, finalLineWidth, -1f, 0f, 0f)
+                    drawAxisLine(buffer, matrix, min, min,
+                        halfSize, min, min, min, outlineArgb, finalLineWidth, 0f, 0f, -1f)
+                    // Top ring
+                    drawAxisLine(buffer, matrix, min,
+                        halfSize, min,
+                        halfSize,
+                        halfSize, min, outlineArgb, finalLineWidth, 1f, 0f, 0f)
+                    drawAxisLine(buffer, matrix,
+                        halfSize,
+                        halfSize, min,
+                        halfSize,
+                        halfSize,
+                        halfSize, outlineArgb, finalLineWidth, 0f, 0f, 1f)
+                    drawAxisLine(buffer, matrix,
+                        halfSize,
+                        halfSize,
+                        halfSize, min,
+                        halfSize,
+                        halfSize, outlineArgb, finalLineWidth, -1f, 0f, 0f)
+                    drawAxisLine(buffer, matrix, min,
+                        halfSize,
+                        halfSize, min,
+                        halfSize, min, outlineArgb, finalLineWidth, 0f, 0f, -1f)
+                    // Vertical edges
+                    drawAxisLine(buffer, matrix, min, min, min, min,
+                        halfSize, min, outlineArgb, finalLineWidth, 0f, 1f, 0f)
+                    drawAxisLine(buffer, matrix, min, min,
+                        halfSize, min,
+                        halfSize,
+                        halfSize, outlineArgb, finalLineWidth, 0f, 1f, 0f)
+                    drawAxisLine(buffer, matrix,
+                        halfSize, min, min,
+                        halfSize,
+                        halfSize, min, outlineArgb, finalLineWidth, 0f, 1f, 0f)
+                    drawAxisLine(buffer, matrix,
+                        halfSize, min,
+                        halfSize,
+                        halfSize,
+                        halfSize,
+                        halfSize, outlineArgb, finalLineWidth, 0f, 1f, 0f)
                 }
             }
         } finally {
@@ -350,27 +187,46 @@ object Render3D {
         scaleWithDistance: Boolean = false
     ) {
         val matrixStack = context.poseStack()
-
         val camPos = camera.position()
         val relStart = start.subtract(camPos)
         val relEnd = end.subtract(camPos)
-        val mid = relStart.add(relEnd).scale(0.5)
-        val distance = mid.length()
 
         val finalLineWidth = if (scaleWithDistance) {
-            lineWidth * maxOf(1f, 10f / maxOf(1f, distance.toFloat()))
+            val mid = relStart.add(relEnd).scale(0.5)
+            lineWidth * maxOf(1f, 10f / maxOf(1f, mid.length().toFloat()))
         } else {
             lineWidth
         }
+        val argb = color.rgb
 
         matrixStack.pushPose()
-        val matrix = Matrix4f(matrixStack.last().pose())
-        
-        context.submitNodeCollector().submitCustomGeometry(matrixStack, RenderTypes.LINES) { _, buffer ->
-            drawLine(buffer, matrix, relStart.x.toFloat(), relStart.y.toFloat(), relStart.z.toFloat(), relEnd.x.toFloat(), relEnd.y.toFloat(), relEnd.z.toFloat(), color, finalLineWidth)
+        try {
+            context.submitNodeCollector().submitCustomGeometry(matrixStack, RenderTypes.LINES) { pose, buffer ->
+                drawLine(
+                    buffer,
+                    pose.pose(),
+                    relStart.x.toFloat(), relStart.y.toFloat(), relStart.z.toFloat(),
+                    relEnd.x.toFloat(), relEnd.y.toFloat(), relEnd.z.toFloat(),
+                    argb,
+                    finalLineWidth
+                )
+            }
+        } finally {
+            matrixStack.popPose()
         }
+    }
 
-        matrixStack.popPose()
+    private fun drawAxisLine(
+        buffer: VertexConsumer,
+        matrix: Matrix4f,
+        x0: Float, y0: Float, z0: Float,
+        x1: Float, y1: Float, z1: Float,
+        argb: Int,
+        lineWidth: Float,
+        nx: Float, ny: Float, nz: Float
+    ) {
+        buffer.addVertex(matrix, x0, y0, z0).setColor(argb).setNormal(nx, ny, nz).setLineWidth(lineWidth)
+        buffer.addVertex(matrix, x1, y1, z1).setColor(argb).setNormal(nx, ny, nz).setLineWidth(lineWidth)
     }
 
     private fun drawLine(
@@ -378,7 +234,7 @@ object Render3D {
         matrix: Matrix4f,
         x0: Float, y0: Float, z0: Float,
         x1: Float, y1: Float, z1: Float,
-        color: Color,
+        argb: Int,
         lineWidth: Float
     ) {
         val dx = x1 - x0
@@ -389,67 +245,22 @@ object Render3D {
         val ny = if (len != 0f) dy / len else 0f
         val nz = if (len != 0f) dz / len else 0f
 
-        drawVertex(buffer, matrix, x0, y0, z0, color, lineWidth, nx, ny, nz)
-        drawVertex(buffer, matrix, x1, y1, z1, color, lineWidth, nx, ny, nz)
+        drawAxisLine(buffer, matrix, x0, y0, z0, x1, y1, z1, argb, lineWidth, nx, ny, nz)
     }
 
-    private fun drawVertex(
-        buffer: VertexConsumer,
-        matrix: Matrix4f,
-        x: Float, y: Float, z: Float,
-        color: Color,
-        @Suppress("unused")
-        lineWidth: Float,
-        nx: Float = 1f, ny: Float = 0f, nz: Float = 0f
-    ) {
-        buffer.addVertex(matrix, x, y, z)
-            .setColor(color.red, color.green, color.blue, color.alpha)
-            .setNormal(nx, ny, nz)
-            .setLineWidth(lineWidth)
-    }
-
-    private fun isVisible(bounds: AABB): Boolean {
+    internal fun isVisible(bounds: AABB): Boolean {
         return mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState.cullFrustum.isVisible(bounds)
-    }
-
-    private fun buildSphereBounds(location: Vec3, radius: Float): AABB {
-        val radiusDouble = radius.toDouble()
-        return AABB(
-            location.x - radiusDouble,
-            location.y - radiusDouble,
-            location.z - radiusDouble,
-            location.x + radiusDouble,
-            location.y + radiusDouble,
-            location.z + radiusDouble
-        )
-    }
-
-    private fun buildCylinderBounds(location: Vec3, radius: Float, height: Float): AABB {
-        val radiusDouble = radius.toDouble()
-        val heightDouble = height.toDouble()
-
-        val minY = minOf(location.y, location.y + heightDouble)
-        val maxY = maxOf(location.y, location.y + heightDouble)
-
-        return AABB(
-            location.x - radiusDouble,
-            minY,
-            location.z - radiusDouble,
-            location.x + radiusDouble,
-            maxY,
-            location.z + radiusDouble
-        )
     }
 
     private fun drawVertexSolid(
         buffer: VertexConsumer,
         matrix: Matrix4f,
         x: Float, y: Float, z: Float,
-        color: Color,
-        nx: Float = 0f, ny: Float = 1f, nz: Float = 0f
+        argb: Int,
+        nx: Float, ny: Float, nz: Float
     ) {
         buffer.addVertex(matrix, x, y, z)
-            .setColor(color.red, color.green, color.blue, color.alpha)
+            .setColor(argb)
             .setNormal(nx, ny, nz)
     }
 
@@ -468,58 +279,51 @@ object Render3D {
 
         val matrixStack = context.poseStack()
         val collector = context.submitNodeCollector()
-
-        val camPos = camera.position()
-        val vecToText = location.subtract(camPos)
-        val distance = vecToText.length()
+        val vecToText = location.subtract(camera.position())
 
         val finalScale = if (scaleWithDistance) {
-            scale * maxOf(1f, distance.toFloat() / 10f)
+            scale * maxOf(1f, vecToText.length().toFloat() / 10f)
         } else {
             scale
         }
 
-        matrixStack.pushPose()
-        matrixStack.translate(
-            vecToText.x,
-            vecToText.y,
-            vecToText.z
-        )
-        //~ if >=26.3 'mulPose' -> 'rotate' {
-        matrixStack.rotate(camera.rotation())
-        //~}
-        matrixStack.scale(finalScale, -finalScale, finalScale)
-
         val font = mc.font
-        val lines = text.lines()
+        val layout = Text3DLayout.get(text, font)
+        val lines = layout.lines
+        val xOffsets = layout.xOffsets
         val backgroundAlpha = (backgroundOpacity * 255).toInt().coerceIn(0, 255)
-        val backgroundColorInt = (backgroundAlpha shl 24) or 0x000000
+        val backgroundColorInt = backgroundAlpha shl 24
         // Vanilla backgrounds span y - 1 through y + 9, one pixel more than the font's line height.
         val lineSpacing = font.lineHeight + if (backgroundAlpha > 0) 1 else 0
         val startY = -((lines.size - 1) * lineSpacing) / 2f
+        val displayMode = if (seeThrough) Font.DisplayMode.SEE_THROUGH else Font.DisplayMode.NORMAL
+        val textRgb = color.rgb
 
-        for ((index, line) in lines.withIndex()) {
-            val lineComp = Component.literal(line)
-            val charSequence = lineComp.getVisualOrderText()
-            val x = -font.width(lineComp) / 2f
-            val y = startY + index * lineSpacing
+        matrixStack.pushPose()
+        try {
+            matrixStack.translate(vecToText.x, vecToText.y, vecToText.z)
+            //~ if >=26.3 'mulPose' -> 'rotate' {
+            matrixStack.rotate(camera.rotation())
+            //~}
+            matrixStack.scale(finalScale, -finalScale, finalScale)
 
-            val displayMode = if (seeThrough) Font.DisplayMode.SEE_THROUGH else Font.DisplayMode.NORMAL
-            collector.submitText(
-                matrixStack,
-                x,
-                y,
-                charSequence,
-                dropShadow,
-                displayMode,
-                0xF000F0,
-                color.rgb,
-                backgroundColorInt,
-                0
-            )
+            for (index in lines.indices) {
+                collector.submitText(
+                    matrixStack,
+                    xOffsets[index],
+                    startY + index * lineSpacing,
+                    lines[index],
+                    dropShadow,
+                    displayMode,
+                    0xF000F0,
+                    textRgb,
+                    backgroundColorInt,
+                    0
+                )
+            }
+        } finally {
+            matrixStack.popPose()
         }
-
-        matrixStack.popPose()
     }
 
     fun renderPlayerHead(

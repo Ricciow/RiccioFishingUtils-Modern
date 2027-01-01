@@ -12,7 +12,9 @@ import org.spongepowered.asm.mixin.injection.At;
 public class EntityRendererMixin {
     @WrapOperation(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;displayFireAnimation()Z"))
     private boolean rfu$entityFire(Entity entity, Operation<Boolean> original) {
-        EntityFireRenderEvents.EntityFireContext context = new EntityFireRenderEvents.EntityFireContext(entity, original.call(entity));
+        boolean visible = original.call(entity);
+        if (!visible || !EntityFireRenderEvents.INSTANCE.hasTasks()) return visible;
+        EntityFireRenderEvents.EntityFireContext context = new EntityFireRenderEvents.EntityFireContext(entity, true);
         EntityFireRenderEvents.INSTANCE.getRunTasks().invoke(context);
         return context.getVisible();
     }

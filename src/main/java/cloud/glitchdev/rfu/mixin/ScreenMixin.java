@@ -30,7 +30,7 @@ public abstract class ScreenMixin {
     //?} else {
     /*private void rfu$renderHudOnInventory(GuiGraphicsExtractor instance, int mouseX, int mouseY, float a, Operation<Void> original) {
     *///?}
-        if ((Screen) (Object) this instanceof AbstractContainerScreen) {
+        if ((Screen) (Object) this instanceof AbstractContainerScreen && HudWindow.INSTANCE.shouldRenderOnInventory()) {
             instance.nextStratum();
             HudWindow.INSTANCE.renderOnInventory(instance, mouseX, mouseY, a);
             instance.nextStratum();

@@ -344,10 +344,19 @@ abstract class AbstractHudElement(val id: String) : UIBlock() {
     }
 
     private var isRegistered = false
+    private var lastStateInitialized = false
+    private var lastHidden = false
+    private var lastFloating = false
+    private var lastColorState = -1
+    private var lastConstrainedX = Float.NaN
+    private var lastConstrainedY = Float.NaN
+    private var lastScale = Float.NaN
+    private var lastScaleTextEnabled = false
 
     internal fun initialize(scope: EventScope) {
         scope.onClose {
             isRegistered = false
+            lastStateInitialized = false
             try {
                 if (isEditing) closeEdit()
             } finally {
@@ -371,12 +380,35 @@ abstract class AbstractHudElement(val id: String) : UIBlock() {
 
     private fun currentColor() : ColorConstraint = if (isEditing) if(isDragging) holdColor else selectionColor else transparent
 
+    protected open val marksDirtyOnUpdate: Boolean = true
+
     fun updateState() {
-        if (isRegistered && hasParent) {
-            this.isFloating = isEditing || (isOnInventory && renderOnInventory)
+        if (!isRegistered || !hasParent) return
 
-            scaleText.setHidden(!scaleTextEnabled)
+        val isHidden = if (HudWindow.isEditingOpen) {
+            !forcePreview && (!isEditing || !requirement)
+        } else {
+            (!enabled || skyblockOnly && !World.isInSkyblock) && !forcePreview
+        }
 
+        if (isHidden && !isEditing) {
+            if (lastStateInitialized && lastHidden) return
+            this.setHidden(true)
+            lastHidden = true
+            lastStateInitialized = true
+            HudWindow.markHudDirty()
+            return
+        }
+
+        val floating = isEditing || (isOnInventory && renderOnInventory)
+        if (!lastStateInitialized || lastFloating != floating) {
+            this.isFloating = floating
+        }
+
+        if (scaleTextEnabled) {
+            if (!lastStateInitialized || !lastScaleTextEnabled) {
+                scaleText.setHidden(false)
+            }
             val gap = 5f
             scaleText.constrain {
                 y = when {
@@ -384,9 +416,19 @@ abstract class AbstractHudElement(val id: String) : UIBlock() {
                     else -> (-gap - 9).pixels()
                 }
             }
-
             scaleText.setText("Scale: %.3fx".format(scale))
+        } else if (!lastStateInitialized || lastScaleTextEnabled) {
+            scaleText.setHidden(true)
+        }
 
+        val colorState = if (isEditing) (if (isDragging) 2 else 1) else 0
+        val needsConstrain = !lastStateInitialized ||
+            lastColorState != colorState ||
+            lastConstrainedX != currentX ||
+            lastConstrainedY != currentY ||
+            lastScaleTextEnabled != scaleTextEnabled
+
+        if (needsConstrain) {
             this.constrain {
                 color = currentColor()
                 x = currentX.pixels()
@@ -394,16 +436,30 @@ abstract class AbstractHudElement(val id: String) : UIBlock() {
                 width = if (scaleTextEnabled) ChildBasedSizeConstraint() - scaleText.getWidth().pixels() else ChildBasedSizeConstraint()
                 height = if (scaleTextEnabled) ChildBasedSizeConstraint() - scaleText.getHeight().pixels() else ChildBasedSizeConstraint()
             }
+        }
 
-            val isHidden = if (HudWindow.isEditingOpen) {
-                !forcePreview && (!isEditing || !requirement)
-            } else {
-                (!enabled || skyblockOnly && !World.isInSkyblock) && !forcePreview
-            }
-
+        val visibilityChanged = !lastStateInitialized || lastHidden != isHidden
+        if (visibilityChanged) {
             this.setHidden(isHidden)
+        }
 
-            onUpdateState()
+        val layoutChanged = visibilityChanged ||
+            lastFloating != floating ||
+            needsConstrain ||
+            scaleTextEnabled ||
+            lastScale != scale
+
+        lastHidden = isHidden
+        lastFloating = floating
+        lastColorState = colorState
+        lastConstrainedX = currentX
+        lastConstrainedY = currentY
+        lastScale = scale
+        lastScaleTextEnabled = scaleTextEnabled
+        lastStateInitialized = true
+
+        onUpdateState()
+        if (layoutChanged || marksDirtyOnUpdate) {
             HudWindow.markHudDirty()
         }
     }

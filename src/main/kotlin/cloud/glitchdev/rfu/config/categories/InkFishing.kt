@@ -28,7 +28,7 @@ object InkFishing : Category("Ink Fishing") {
         condition = { inkTrackingDisplay }
     }
 
-    var fishTrackingOnlyWhenFishing by boolean(true) {
+    var fishTrackingOnlyWhenFishing by bool(true) {
         name = Literal("Only display when fishing")
         description = Literal("Only show the display when you're ink fishing")
         condition = { inkTrackingDisplay }

@@ -17,22 +17,20 @@ import cloud.glitchdev.rfu.constants.text.TextColor
 import cloud.glitchdev.rfu.constants.text.TextEffects
 import cloud.glitchdev.rfu.data.fishing.Hotspot
 import cloud.glitchdev.rfu.data.fishing.HotspotCache
-import cloud.glitchdev.rfu.data.other.OtherManager
-import cloud.glitchdev.rfu.data.other.data.StringSetEntry
 import cloud.glitchdev.rfu.events.AutoRegister
 import cloud.glitchdev.rfu.events.RegisteredEvent
 import cloud.glitchdev.rfu.feature.fishing.FishingSession
 import cloud.glitchdev.rfu.utils.Chat
 import cloud.glitchdev.rfu.utils.TextUtils
 import cloud.glitchdev.rfu.utils.World
+import cloud.glitchdev.rfu.utils.dsl.isIgnored
 import cloud.glitchdev.rfu.utils.dsl.isUser
 import cloud.glitchdev.rfu.utils.dsl.toExactRegex
-import gg.essential.universal.utils.toUnformattedString
+import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
-import kotlin.math.pow
 import kotlin.math.sqrt
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents
@@ -63,7 +61,7 @@ object HotSpotEvents : RegisteredEvent {
     override fun register(scope: EventScope) {
         HotspotCache.getCachedEntries(null)
 
-        scope.registerGameEvent("""Party > (?:\[[A-Z]+\+*] )?([0-9a-zA-Z_]{3,16}): (.*?) Hotspot (?:\||-) (-?\d+), (-?\d+), (-?\d+)""".toExactRegex()) { _, _, matches ->
+        scope.registerGameEvent("""Party > (?:\[[A-Z]+\+*] )?([0-9a-zA-Z_]{3,16}): (.*?) Hotspot (?:\||-) (-?\d+), (-?\d+), (-?\d+)""".toExactRegex()) { _, _, _, matches ->
             val groups = matches?.groupValues ?: return@registerGameEvent
             handleHotspotMessage(
                 sender = groups[1],
@@ -74,7 +72,7 @@ object HotSpotEvents : RegisteredEvent {
             )
         }
 
-        scope.registerGameEvent("""(?:Party > )?(?:\[[A-Z]+\+*] )?([0-9a-zA-Z_]{3,16}): x: (-?\d+), y: (-?\d+), z: (-?\d+) \| (?:(.*?) )?Hotspot(?: at [^|]+)?(?: \| @\w+)?""".toRegex()) { _, _, matches ->
+        scope.registerGameEvent("""(?:Party > )?(?:\[[A-Z]+\+*] )?([0-9a-zA-Z_]{3,16}): x: (-?\d+), y: (-?\d+), z: (-?\d+) \| (?:(.*?) )?Hotspot(?: at [^|]+)?(?: \| @\w+)?""".toRegex()) { _, _, _, matches ->
             val groups = matches?.groupValues ?: return@registerGameEvent
             val stat = groups[5].trim().ifBlank { "Unknown" }
             handleHotspotMessage(
@@ -86,7 +84,7 @@ object HotSpotEvents : RegisteredEvent {
             )
         }
 
-        scope.registerGameEvent("""(?:Party > )?(?:\[[A-Z]+\+*] )?([0-9a-zA-Z_]{3,16}): x: (-?\d+), y: (-?\d+), z: (-?\d+) \| ([^|]+) \| [a-zA-Z0-9_-]+""".toRegex()) { _, _, matches ->
+        scope.registerGameEvent("""(?:Party > )?(?:\[[A-Z]+\+*] )?([0-9a-zA-Z_]{3,16}): x: (-?\d+), y: (-?\d+), z: (-?\d+) \| ([^|]+) \| [a-zA-Z0-9_-]+""".toRegex()) { _, _, _, matches ->
             val groups = matches?.groupValues ?: return@registerGameEvent
             handleHotspotMessage(
                 sender = groups[1],
@@ -118,17 +116,31 @@ object HotSpotEvents : RegisteredEvent {
 
             if (closestHotspot == null || !isParticleNearHotspot(pos, closestHotspot)) {
                 val playerPos = RiccioFishingUtils.mc.player?.position() ?: return@registerParticleEvent
-                val cachedEntry = HotspotCache.getCachedEntries(World.island).find { (blockPos, data) ->
-                    val center = Vec3(blockPos.x + 0.5, blockPos.y.toDouble(), blockPos.z + 0.5)
+                val rangeDisposeSq = HotSpotConstants.RANGE_DISPOSE_DISTANCE * HotSpotConstants.RANGE_DISPOSE_DISTANCE
+                val maxHorizSq = HotSpotConstants.PARTICLE_MAX_HORIZONTAL_DISTANCE * HotSpotConstants.PARTICLE_MAX_HORIZONTAL_DISTANCE
+                val expectedLiquid = if (particle.isSmoke) LiquidTypes.LAVA else LiquidTypes.WATER
 
-                    if (playerPos.distanceTo(center) < HotSpotConstants.RANGE_DISPOSE_DISTANCE) return@find false
-
-                    val liquidMatches = if (particle.isSmoke) data.liquid == LiquidTypes.LAVA else data.liquid == LiquidTypes.WATER
-                    liquidMatches && abs(pos.y - center.y) <= HotSpotConstants.PARTICLE_MAX_VERTICAL_DISTANCE && pos.horizontalDistance(center) <= HotSpotConstants.PARTICLE_MAX_HORIZONTAL_DISTANCE
+                var cachedEntry: Pair<BlockPos, cloud.glitchdev.rfu.data.fishing.HotspotData>? = null
+                for (entry in HotspotCache.getCachedEntries(World.island)) {
+                    val [blockPos, data] = entry
+                    if (data.liquid != expectedLiquid) continue
+                    val cx = blockPos.x + 0.5
+                    val cy = blockPos.y.toDouble()
+                    val cz = blockPos.z + 0.5
+                    if (abs(pos.y - cy) > HotSpotConstants.PARTICLE_MAX_VERTICAL_DISTANCE) continue
+                    val hdx = pos.x - cx
+                    val hdz = pos.z - cz
+                    if (hdx * hdx + hdz * hdz > maxHorizSq) continue
+                    val pdx = playerPos.x - cx
+                    val pdy = playerPos.y - cy
+                    val pdz = playerPos.z - cz
+                    if (pdx * pdx + pdy * pdy + pdz * pdz < rangeDisposeSq) continue
+                    cachedEntry = entry
+                    break
                 }
 
                 if (cachedEntry != null) {
-                    val (blockPos, data) = cachedEntry
+                    val [blockPos, data] = cachedEntry
                     val center = Vec3(blockPos.x + 0.5, blockPos.y.toDouble(), blockPos.z + 0.5)
                     val uuid = UUID.nameUUIDFromBytes("virtual_${blockPos}".toByteArray())
 
@@ -336,8 +348,10 @@ object HotSpotEvents : RegisteredEvent {
         virtualUuids.remove(virtualUuid)
 
         val liquid = getLiquidType(pos, world)
-        val hotspot = Hotspot(uuid, pos, buff.orEmpty(), liquid = liquid, entityId = label.id)
-        hotspot.isNotified = true
+        val hotspot = Hotspot(uuid, pos, buff.orEmpty(), liquid = liquid, entityId = label.id).apply {
+            surfaceY = findSurfaceY(blockPos, pos.y, world, liquid)
+            isNotified = true
+        }
         hotspots[uuid] = hotspot
         activeLabels.put(label.id, hotspot)
         if (buff != null) {
@@ -375,17 +389,56 @@ object HotSpotEvents : RegisteredEvent {
     }
 
     private fun findClosestHotspot(particle: HotspotParticle): Hotspot? {
-        return hotspots.values
-            .filter { hotspot ->
-                if (particle.isSmoke) hotspot.liquid == LiquidTypes.LAVA
-                else hotspot.liquid == LiquidTypes.WATER
+        val expectedLiquid = if (particle.isSmoke) LiquidTypes.LAVA else LiquidTypes.WATER
+        val pos = particle.pos
+        var best: Hotspot? = null
+        var bestDistSq = Double.MAX_VALUE
+        for (hotspot in hotspots.values) {
+            if (hotspot.liquid != expectedLiquid) continue
+            val distSq = hotspot.center.distanceToSqr(pos)
+            if (distSq < bestDistSq) {
+                bestDistSq = distSq
+                best = hotspot
             }
-            .minByOrNull { it.center.distanceTo(particle.pos) }
+        }
+        return best
     }
 
     private fun isParticleNearHotspot(pos: Vec3, hotspot: Hotspot): Boolean {
-        return abs(pos.y - hotspot.center.y) <= HotSpotConstants.PARTICLE_MAX_VERTICAL_DISTANCE &&
-            pos.horizontalDistance(hotspot.center) < HotSpotConstants.PARTICLE_MAX_HORIZONTAL_DISTANCE
+        if (abs(pos.y - hotspot.center.y) > HotSpotConstants.PARTICLE_MAX_VERTICAL_DISTANCE) return false
+        val dx = pos.x - hotspot.center.x
+        val dz = pos.z - hotspot.center.z
+        val maxHoriz = HotSpotConstants.PARTICLE_MAX_HORIZONTAL_DISTANCE
+        return dx * dx + dz * dz < maxHoriz * maxHoriz
+    }
+
+    fun getSurfaceY(hotspot: Hotspot, world: ClientLevel): Double {
+        hotspot.surfaceY?.let { return it }
+        if (!world.isLoaded(hotspot.blockPos)) return hotspot.center.y
+        return findSurfaceY(hotspot.blockPos, hotspot.center.y, world, hotspot.liquid).also {
+            hotspot.surfaceY = it
+        }
+    }
+
+    private fun findSurfaceY(centerPos: BlockPos, fallbackY: Double, world: ClientLevel, liquid: LiquidTypes): Double {
+        val fluidKey = liquid.fluidKey
+        val mutable = BlockPos.MutableBlockPos()
+        val x = centerPos.x
+        val z = centerPos.z
+
+        for (dy in 5 downTo -10) {
+            val y = centerPos.y + dy
+            mutable.set(x, y, z)
+            val fluidState = world.getFluidState(mutable)
+            if (fluidState.`is`(fluidKey)) {
+                mutable.set(x, y + 1, z)
+                if (!world.getFluidState(mutable).`is`(fluidKey)) {
+                    mutable.set(x, y, z)
+                    return y + fluidState.getHeight(world, mutable).toDouble()
+                }
+            }
+        }
+        return fallbackY
     }
 
     private fun getLiquidType(pos: Vec3, world: ClientLevel): LiquidTypes {
@@ -402,7 +455,9 @@ object HotSpotEvents : RegisteredEvent {
     }
 
     private fun Vec3.horizontalDistance(pos: Vec3): Double {
-        return sqrt((this.x - pos.x).pow(2.0) + (this.z - pos.z).pow(2.0))
+        val dx = this.x - pos.x
+        val dz = this.z - pos.z
+        return sqrt(dx * dx + dz * dz)
     }
 
     fun reloadHotspotsForIsland() {
@@ -425,10 +480,7 @@ object HotSpotEvents : RegisteredEvent {
     }
 
     private fun handleHotspotMessage(sender: String, stat: String, x: Double, y: Double, z: Double) {
-        if (sender.isUser()) return
-
-        val ignoredEntry = OtherManager.getField("ignored_users") { StringSetEntry() } as StringSetEntry
-        if (ignoredEntry.contains(sender)) return
+        if (sender.isUser() || sender.isIgnored()) return
 
         val pos = Vec3(x, y, z)
         val type = HotspotType.fromBuff(stat)

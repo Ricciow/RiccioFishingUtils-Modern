@@ -6,7 +6,6 @@ import cloud.glitchdev.rfu.access.ConfigScreenInvoker
 import cloud.glitchdev.rfu.utils.Title
 import cloud.glitchdev.rfu.utils.dsl.formatTemplate
 import com.teamresourceful.resourcefulconfigkt.api.ObjectKt
-import com.teamresourceful.resourcefulconfigkt.api.ObservableEntry
 import com.teamresourceful.resourcefulconfigkt.api.builders.TypeBuilder
 import kotlin.math.roundToInt
 
@@ -77,7 +76,7 @@ open class TitleSettings(
     }
 
     protected fun reloadableBoolean(value: Boolean, builder: TypeBuilder.() -> Unit) =
-        ObservableEntry(boolean(value, builder)) { _, _ -> reloadScreen() }
+        CachedBoolean(boolean(value, builder)) { _, _ -> reloadScreen() }
 
     protected open fun reloadScreen() {
         val screen = mc.gui.screen() as? ConfigScreenInvoker ?: return

@@ -54,6 +54,8 @@
     "screen.AbstractSignEditScreenMixin",
     "screen.PackSelectionScreenMixin",
     "ItemModelResolverMixin",
+    "ItemLoreMixin",
+    "CustomDataAccessor",
     "CommandSuggestionsMixin",
     "CommandSuggestionsAccessor",
     "SuggestionsListMixin",

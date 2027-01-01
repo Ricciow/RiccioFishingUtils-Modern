@@ -1,5 +1,6 @@
 package cloud.glitchdev.rfu.feature.other
 
+import cloud.glitchdev.rfu.RiccioFishingUtils.mc
 import cloud.glitchdev.rfu.config.categories.OtherSettings
 import cloud.glitchdev.rfu.constants.text.Emoji
 import cloud.glitchdev.rfu.constants.text.EmojiData
@@ -23,10 +24,40 @@ import java.util.function.Supplier
 
 @RFUFeature
 object EmojiFeature : Feature {
-    private class VersionedMatcher(val version: Long, val matcher: EmojiMatcher)
+    private const val CACHE_SIZE = 512
+    private const val CACHE_MASK = CACHE_SIZE - 1
+    private const val MAX_CACHED_TEXT_LENGTH = 256
+
+    private class VersionedMatcher(val version: Long, val matcher: EmojiMatcher) {
+        private val cacheKeys = arrayOfNulls<String>(CACHE_SIZE)
+        private val cacheValues = arrayOfNulls<List<EmojiMatch>>(CACHE_SIZE)
+
+        fun findMatchesCached(text: String): List<EmojiMatch> {
+            if (!mc.isSameThread || text.length > MAX_CACHED_TEXT_LENGTH) {
+                return matcher.findMatches(text)
+            }
+            val slot = text.hashCode() and CACHE_MASK
+            if (cacheKeys[slot] == text) {
+                return cacheValues[slot]!!
+            }
+            val result = matcher.findMatches(text)
+            cacheKeys[slot] = text
+            cacheValues[slot] = result
+            return result
+        }
+
+        fun hasMatchesCached(text: String): Boolean {
+            if (!mc.isSameThread || text.length > MAX_CACHED_TEXT_LENGTH) {
+                return matcher.hasMatches(text)
+            }
+            return findMatchesCached(text).isNotEmpty()
+        }
+    }
 
     private val rawMeasurementActive = AtomicInteger(0)
     private val rawMeasurementDepth = ThreadLocal.withInitial { 0 }
+    private val chatEmojiTaggingActive = AtomicInteger(0)
+    private val chatEmojiTaggingDepth = ThreadLocal.withInitial { 0 }
     private val colonTriggers = Emoji.COLON_TRIGGERS.mapKeys { it.key.lowercase() }
     private val otherTriggers = Emoji.CUSTOM_TRIGGERS.mapKeys { it.key.lowercase() }
     @Volatile
@@ -55,6 +86,7 @@ object EmojiFeature : Feature {
     override fun onInitialize(scope: EventScope) {
         scope.registerModifyChatEvent { message ->
             if (!OtherSettings.emojis) return@registerModifyChatEvent message
+            recordOutgoingUsage(message)
             val expanded = expandOutgoing(message)
             if (isValidOutgoingMessage(expanded)) expanded else message
         }
@@ -62,9 +94,17 @@ object EmojiFeature : Feature {
         scope.registerModifyCommandEvent { command ->
             if (!OtherSettings.emojis) return@registerModifyCommandEvent command
             val messageStart = chatCommandMessageStart(command) ?: return@registerModifyCommandEvent command
-            val expanded = command.substring(0, messageStart) + expandOutgoing(command.substring(messageStart))
+            val messagePart = command.substring(messageStart)
+            recordOutgoingUsage(messagePart)
+            val expanded = command.substring(0, messageStart) + expandOutgoing(messagePart)
             if (isValidOutgoingMessage(expanded)) expanded else command
         }
+    }
+
+    private fun recordOutgoingUsage(text: String) {
+        val matches = findEmojiMatches(text)
+        if (matches.isEmpty()) return
+        EmojiPreferences.recordUsage(matches.map { it.emoji })
     }
 
     private fun isValidOutgoingMessage(message: String): Boolean =
@@ -83,6 +123,22 @@ object EmojiFeature : Feature {
         } finally {
             if (depth == 0) rawMeasurementDepth.remove() else rawMeasurementDepth.set(depth)
             rawMeasurementActive.decrementAndGet()
+        }
+    }
+
+    @JvmStatic
+    fun isTaggingChatEmojis(): Boolean = chatEmojiTaggingActive.get() > 0 && chatEmojiTaggingDepth.get() > 0
+
+    @JvmStatic
+    fun <T> withChatEmojiTagging(block: Supplier<T>): T {
+        chatEmojiTaggingActive.incrementAndGet()
+        val depth = chatEmojiTaggingDepth.get()
+        chatEmojiTaggingDepth.set(depth + 1)
+        return try {
+            block.get()
+        } finally {
+            if (depth == 0) chatEmojiTaggingDepth.remove() else chatEmojiTaggingDepth.set(depth)
+            chatEmojiTaggingActive.decrementAndGet()
         }
     }
 
@@ -120,18 +176,21 @@ object EmojiFeature : Feature {
         return null
     }
 
-    private fun currentMatcher(): EmojiMatcher {
+    private fun currentVersionedMatcher(): VersionedMatcher {
         val version = EmojiPreferences.disabledVersion
         val current = matcherSnapshot
-        if (current != null && current.version == version) return current.matcher
+        if (current != null && current.version == version) return current
         return synchronized(matcherLock) {
             val latestVersion = EmojiPreferences.disabledVersion
             val latest = matcherSnapshot
             if (latest != null && latest.version == latestVersion) {
-                latest.matcher
+                latest
             } else {
-                val rebuilt = EmojiMatcher.build(colonTriggers, otherTriggers, EmojiPreferences::isEnabled)
-                matcherSnapshot = VersionedMatcher(latestVersion, rebuilt)
+                val rebuilt = VersionedMatcher(
+                    latestVersion,
+                    EmojiMatcher.build(colonTriggers, otherTriggers, EmojiPreferences::isEnabled),
+                )
+                matcherSnapshot = rebuilt
                 rebuilt
             }
         }
@@ -140,14 +199,14 @@ object EmojiFeature : Feature {
     @JvmStatic
     fun hasEmojis(text: String): Boolean {
         if (!OtherSettings.emojis || isMeasuringRawText()) return false
-        return currentMatcher().hasMatches(text)
+        return currentVersionedMatcher().hasMatchesCached(text)
     }
 
     data class EmojiMatch(val start: Int, val end: Int, val emoji: EmojiData)
 
     fun findEmojiMatches(text: String): List<EmojiMatch> {
         if (!OtherSettings.emojis || isMeasuringRawText()) return emptyList()
-        return currentMatcher().findMatches(text)
+        return currentVersionedMatcher().findMatchesCached(text)
     }
 
     internal data class StyledChar(val start: Int, val end: Int, val style: Style, val codepoint: Int)
@@ -166,18 +225,18 @@ object EmojiFeature : Feature {
     internal fun replaceChars(chars: List<StyledChar>, matches: List<EmojiMatch>): List<StyledChar> {
         val result = mutableListOf<StyledChar>()
         var index = 0
-        for (match in matches) {
-            while (index < chars.size && chars[index].start < match.start) result.add(chars[index++])
+        for ((val start, val end, val emoji) in matches) {
+            while (index < chars.size && chars[index].start < start) result.add(chars[index++])
             val style = chars[index].style
-            if (match.emoji.font != null) {
-                result.add(StyledChar(match.start, match.end, match.emoji.spriteStyle(style), 0xFFFC))
+            if (emoji.font != null) {
+                result.add(StyledChar(start, end, emoji.spriteStyle(style), 0xFFFC))
             } else {
-                StringDecomposer.iterateFormatted(match.emoji.text, style) { _, replacementStyle, codepoint ->
-                    result.add(StyledChar(match.start, match.end, replacementStyle, codepoint))
+                StringDecomposer.iterateFormatted(emoji.text, style) { _, replacementStyle, codepoint ->
+                    result.add(StyledChar(start, end, replacementStyle, codepoint))
                     true
                 }
             }
-            while (index < chars.size && chars[index].start < match.end) index++
+            while (index < chars.size && chars[index].start < end) index++
         }
         result.addAll(chars.subList(index, chars.size))
         return result
@@ -222,6 +281,7 @@ object EmojiFeature : Feature {
         style: Style,
         matches: List<EmojiMatch>,
         sink: FormattedCharSink,
+        tagChatEmojis: Boolean = false,
     ): Boolean {
         var matchIdx = 0
         var emittedMatchIdx = -1
@@ -234,12 +294,15 @@ object EmojiFeature : Feature {
                     emittedMatchIdx = matchIdx
                     val emoji = matches[matchIdx].emoji
                     if (emoji.font != null) {
-                        val accepted = sink.accept(outIndex, emoji.spriteStyle(charStyle), 0xFFFC)
+                        val spriteStyle = if (tagChatEmojis) emoji.chatSpriteStyle(charStyle) else emoji.spriteStyle(charStyle)
+                        val accepted = sink.accept(outIndex, spriteStyle, 0xFFFC)
                         outIndex += 1
                         return@iterateFormatted accepted
                     } else {
+                        val chatHover = if (tagChatEmojis && charStyle.hoverEvent == null) emoji.chatHoverEvent else null
                         return@iterateFormatted StringDecomposer.iterateFormatted(emoji.text, charStyle) { _, repStyle, cp ->
-                            val accepted = sink.accept(outIndex, repStyle, cp)
+                            val finalStyle = if (chatHover != null && repStyle.hoverEvent == null) repStyle.withHoverEvent(chatHover) else repStyle
+                            val accepted = sink.accept(outIndex, finalStyle, cp)
                             outIndex += Character.charCount(cp)
                             accepted
                         }
@@ -262,7 +325,8 @@ object EmojiFeature : Feature {
         var currentStyle: Style? = null
         val run = StringBuilder(contents.length)
         var result = Optional.empty<T>()
-        iterateReplacedFormatted(contents, style, matches) { _, charStyle, codepoint ->
+        val tagChatEmojis = isTaggingChatEmojis()
+        iterateReplacedFormatted(contents, style, matches, { _, charStyle, codepoint ->
             if (currentStyle != null && currentStyle != charStyle) {
                 result = output.accept(currentStyle!!, run.toString())
                 run.setLength(0)
@@ -271,7 +335,7 @@ object EmojiFeature : Feature {
             currentStyle = charStyle
             run.appendCodePoint(codepoint)
             true
-        }
+        }, tagChatEmojis)
         val lastStyle = currentStyle
         if (result.isEmpty && lastStyle != null && run.isNotEmpty()) {
             result = output.accept(lastStyle, run.toString())
@@ -432,11 +496,11 @@ object EmojiFeature : Feature {
                 val emoji = match.emoji
                 advance = if (emoji.font != null) {
                     val spriteStyle = emoji.spriteStyle(Style.EMPTY)
-                    font.width(FormattedCharSequence { sink -> sink.accept(0, spriteStyle, 0xFFFC) })
+                    font.width { sink -> sink.accept(0, spriteStyle, 0xFFFC) }
                 } else {
-                    font.width(FormattedCharSequence { sink ->
+                    font.width { sink ->
                         StringDecomposer.iterateFormatted(emoji.text, Style.EMPTY, sink)
-                    })
+                    }
                 }
             } else {
                 val c = displayed[pos]
@@ -453,7 +517,7 @@ object EmojiFeature : Feature {
                     charLen = 1
                 }
                 end = pos + charLen
-                advance = font.width(FormattedCharSequence { sink -> sink.accept(0, Style.EMPTY, cp) })
+                advance = font.width { sink -> sink.accept(0, Style.EMPTY, cp) }
             }
             if (positionInText < x + advance / 2f) return pos
             if (positionInText <= x + advance) return end

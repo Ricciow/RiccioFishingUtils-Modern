@@ -2,7 +2,6 @@ package cloud.glitchdev.rfu.feature.fishing
 
 import cloud.glitchdev.rfu.RiccioFishingUtils.mc
 import cloud.glitchdev.rfu.config.categories.SeaCreatureConfig
-import cloud.glitchdev.rfu.config.categories.SeaCreatureConfig.RARE_SC_REGEX
 import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.events.managers.fishing.registerSeaCreatureCatchEvent
 import cloud.glitchdev.rfu.events.managers.fishing.registerCocoonEvent
@@ -27,7 +26,7 @@ object RareScPartyMessage : Feature {
                 if (!SeaCreatureConfig.rareMessagesOutsideParty) return@registerSeaCreatureCatchEvent
             }
 
-            if(RARE_SC_REGEX.matches(seaCreature.scName)) {
+            if (seaCreature.special) {
                 val history = CatchTracker.catchHistory.getOrAdd(seaCreature)
                 val totalAfterCatch = history.total + if (isDoubleHook) 2 else 1
                 val timeSinceLast = if (history.total > 0) {
@@ -72,7 +71,7 @@ object RareScPartyMessage : Feature {
         scope.registerCocoonEvent { seaCreature ->
             if (!SeaCreatureConfig.rareCocoonPartyMessages) return@registerCocoonEvent
 
-            if (RARE_SC_REGEX.matches(seaCreature.scName)) {
+            if (seaCreature.special) {
                 val history = CatchTracker.catchHistory.getOrAdd(seaCreature)
                 val scName = seaCreature.scDisplayName
                 val article = if (scName.take(1).lowercase() in "aeiou") "n" else ""

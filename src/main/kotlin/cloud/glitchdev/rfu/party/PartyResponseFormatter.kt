@@ -13,7 +13,7 @@ object PartyResponseFormatter : RegisteredEvent {
     private val PARTY_CHAT_PREFIX_REGEX = """Party > ($PLAYER_REGEX): (.*)""".toExactRegex()
 
     override fun register(scope: EventScope) {
-        scope.registerAllowGameEvent(PARTY_CHAT_PREFIX_REGEX, priority = 25) { _, _, matches ->
+        scope.registerAllowGameEvent(PARTY_CHAT_PREFIX_REGEX, priority = 25) { _, _, _, matches ->
             val matchGroups = matches?.groupValues ?: return@registerAllowGameEvent true
             val sender = matchGroups[1].removeRankTag()
             val message = matchGroups[2]

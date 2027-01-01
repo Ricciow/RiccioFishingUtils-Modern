@@ -8,12 +8,10 @@ import cloud.glitchdev.rfu.config.TitleSettings
 import cloud.glitchdev.rfu.constants.chat.MessageTypes
 import cloud.glitchdev.rfu.constants.text.EmojiUpdater
 import cloud.glitchdev.rfu.constants.ui.TooltipGuiScale
-import cloud.glitchdev.rfu.constants.ui.PartyFinderGuiScale
 import cloud.glitchdev.rfu.constants.ui.VisiblePlayerEquipment
 import cloud.glitchdev.rfu.constants.text.TextColor.LIGHT_RED
-import cloud.glitchdev.rfu.feature.cosmetics.CosmeticsCommand
+import cloud.glitchdev.rfu.feature.other.HidePlayers
 import cloud.glitchdev.rfu.gui.window.EmojiEditWindow
-import cloud.glitchdev.rfu.utils.Chat
 
 object OtherSettings : Category("Other") {
 
@@ -23,28 +21,28 @@ object OtherSettings : Category("Other") {
         }
     }
 
-    var lobbyTracking by boolean(true) {
+    var lobbyTracking by bool(true) {
         name = Literal("Enable lobby tracking")
         description = Literal("Sends a message whenever you're in a lobby you've been in before.")
     }
 
-    var renderChatCoords by boolean(false) {
+    var renderChatCoords by bool(false) {
         name = Literal("Render Chat Coords")
         description = Literal("Renders the coordinates sent in chat for 30 seconds.")
         searchTerms = listOf("coords", "coordinates", "waypoint", "beacon")
     }
 
-    var seasonalEffects by boolean(true) {
+    var seasonalEffects by bool(true) {
         name = Literal("Seasonal Effects")
         description = Literal("Shows seasonal decorations and themes.")
     }
 
-    var showActualArrowCount by boolean(true) {
+    var showActualArrowCount by bool(true) {
         name = Literal("Show Actual Arrow Count")
         description = Literal("Replaces the selected arrow's stack size with the actual remaining arrow count.")
     }
 
-    var achievementTrackerDisplay by boolean(true) {
+    var achievementTrackerDisplay by bool(true) {
         name = Literal("Achievement Tracker Display")
         description = Literal("Shows the currently tracked achievements.")
     }
@@ -76,7 +74,7 @@ object OtherSettings : Category("Other") {
         searchTerms = listOf("littlefoot", "title", "subtitle", "duration", "sound", "volume")
     }
 
-    var zoomEtherwarp by boolean(false) {
+    var zoomEtherwarp by bool(false) {
         name = Literal("Zoom on etherwarp")
         description = Literal("Zooms when etherwarping")
     }
@@ -86,14 +84,9 @@ object OtherSettings : Category("Other") {
         description = Literal("The GUI scale for tooltips.")
     }
 
-    var removeNetherFog by boolean(false) {
+    var removeNetherFog by bool(false) {
         name = Literal("Remove Nether Fog")
         description = Literal("Removes the nether fog")
-    }
-
-    var partyInviteMsgs by boolean(true) {
-        name = Literal("Party invite messages")
-        description = Literal("Sends a prompt to invite player msg when some keywords are said by player")
     }
 
     init {
@@ -107,7 +100,7 @@ object OtherSettings : Category("Other") {
         description = Literal("Hides nearby players armors, nametags and held itens.")
     }
 
-    var hideNearbyPlayersOnlyWhenFishing by boolean(true) {
+    var hideNearbyPlayersOnlyWhenFishing by bool(true) {
         name = Literal("Only When Fishing")
         description = Literal("Only hides nearby players while fishing.")
         condition = { hideNearbyPlayers }
@@ -121,11 +114,11 @@ object OtherSettings : Category("Other") {
         condition = { hideNearbyPlayers }
     }
 
-    var visiblePlayerEquipment by enums(VisiblePlayerEquipment.BOOTS) {
+    var visiblePlayerEquipment by observable(enums(VisiblePlayerEquipment.BOOTS) {
         name = Literal("Keep Visible")
         description = Literal("Player parts and equipment to keep visible when nearby players are hidden.")
         condition = { hideNearbyPlayers }
-    }
+    }) { _, newValue -> HidePlayers.updateNearbyVisibleEquipment(newValue) }
 
     init {
         dualSeparator {
@@ -138,7 +131,7 @@ object OtherSettings : Category("Other") {
         description = Literal("Hides armors at any distance, including your own.")
     }
 
-    var globallyVisiblePlayerEquipment by enums(
+    var globallyVisiblePlayerEquipment by observable(enums(
         VisiblePlayerEquipment.NAME_TAG,
         VisiblePlayerEquipment.PLAYER_MODEL,
         VisiblePlayerEquipment.HELD_ITEMS
@@ -146,7 +139,7 @@ object OtherSettings : Category("Other") {
         name = Literal("Keep Visible")
         description = Literal("Select what to keep visible.")
         condition = { hidePlayersGlobally }
-    }
+    }) { _, newValue -> HidePlayers.updateGlobalVisibleEquipment(newValue) }
 
     init {
         dualSeparator {
@@ -159,7 +152,7 @@ object OtherSettings : Category("Other") {
         description = Literal("Replaces triggers like :dog: with the respective emoji. Use /rfuemojis to browse and manage emojis.")
     }
 
-    var autoUpdateEmojis by boolean(true) {
+    var autoUpdateEmojis by bool(true) {
         name = Literal("Auto Update Emojis")
         description = Literal("Checks for emoji pack updates when Minecraft starts.")
     }
@@ -187,7 +180,7 @@ object OtherSettings : Category("Other") {
         )
     }
 
-    var returnCompletesEmoji by boolean(true) {
+    var returnCompletesEmoji by bool(true) {
         name = Literal("Return Completes Emoji")
         description = Literal("Pressing Return completes the emoji suggestion instead of sending the message.")
         condition = { emojis }
@@ -195,8 +188,8 @@ object OtherSettings : Category("Other") {
 
     var requiredChars by int(2) {
         name = Literal("Matching Chars Requirement")
-        description = Literal("Changes the minimum amount of matching chars required to display the suggestions")
-        range = 1..3
+        description = Literal("Changes the minimum amount of matching chars required to display the suggestions (0 shows recent emojis immediately after ':')")
+        range = 0..3
         condition = { emojis }
         slider = true
     }
@@ -207,7 +200,7 @@ object OtherSettings : Category("Other") {
         }
     }
 
-    var petDisplay by boolean(true) {
+    var petDisplay by bool(true) {
         name = Literal("Pet Display")
         description = Literal("Shows the currently equipped pet.")
     }
@@ -220,7 +213,7 @@ object OtherSettings : Category("Other") {
 
     init {
         dualSeparator {
-            title = "Party & Alerts"
+            title = "Alerts"
         }
     }
 
@@ -235,42 +228,10 @@ object OtherSettings : Category("Other") {
         searchTerms = listOf("full inventory", "fullinventory", "title", "subtitle", "duration", "sound", "volume")
     }
 
-    init {
-        separator {
-            title = "Party Finder"
-            description = "${LIGHT_RED}This feature requires backend acceptance!"
-            condition = { !BackendSettings.backendAccepted }
-        }
-    }
-
-    var partyFinderGuiScale by enum(PartyFinderGuiScale.DEFAULT) {
-        name = Literal("Party Finder GUI Scale")
-        description = Literal("The GUI scale for the Party Finder screen.")
-        condition = { BackendSettings.backendAccepted }
-    }
-
-    var partyFinderAlert by boolean(false) {
-        name = Literal("Party Finder Alert")
-        description = Literal("Sends a message in chat if there are new parties in the party finder.")
-        condition = { BackendSettings.backendAccepted }
-    }
-
-    var partyRequeueAlert by boolean(true) {
-        name = Literal("Party Requeue Alert")
-        description = Literal("Sends a message with a requeue button when your party is dequeued.")
-        condition = { BackendSettings.backendAccepted }
-    }
-
-    var autoAcceptPlayers by boolean(false) {
-        name = Literal("Auto accept players")
-        description = Literal("Automatically invites players who request to join your Party Finder listing.")
-        condition = { BackendSettings.backendAccepted }
-    }
-
-    var peekPartyFinderKeybind by key(0) {
-        name = Literal("Peek Party Finder Keybind")
-        description = Literal("Keybind to peek the party finder window without opening the GUI.")
-        condition = { BackendSettings.backendAccepted }
+    val lowMana by obj(LowManaTitleSettings()) {
+        name = Literal("Low Mana Alert")
+        description = Literal("Alerts when your mana goes below a configured percentage. Toggle and edit the title, subtitle, duration, and preview.")
+        searchTerms = listOf("low mana", "lowmana", "mana", "flare", "flux", "threshold", "fishing", "title", "subtitle", "duration", "sound", "volume")
     }
 
     init {
@@ -285,23 +246,23 @@ object OtherSettings : Category("Other") {
         }
     }
 
-    var dyeDisplay by boolean(false) {
+    var dyeDisplay by bool(false) {
         name = Literal("Dye Display")
         description = Literal("Shows the currently boosted dyes")
         condition = { BackendSettings.backendAccepted }
     }
 
-    var bestiaryDisplay by boolean(true) {
+    var bestiaryDisplay by bool(true) {
         name = Literal("Bestiary Display")
         description = Literal("Shows the bestiary progress from the tablist. Requires the Bestiary Tablist to work.")
     }
 
-    var tpsDisplay by boolean(false) {
+    var tpsDisplay by bool(false) {
         name = Literal("TPS Display")
         description = Literal("Displays the server's current TPS.")
     }
 
-    var outdatedCake by boolean(true) {
+    var outdatedCake by bool(true) {
         name = Literal("Outdated cake alert")
         description = Literal("Sends a message when a cake expires")
     }
@@ -323,7 +284,7 @@ object OtherSettings : Category("Other") {
         condition = { hideMessages }
     }
 
-    var walkthroughAcknowledged by boolean(false) {
+    var walkthroughAcknowledged by bool(false) {
         name = Literal("Walkthrough Acknowledged")
         description = Literal("Whether the user has acknowledged the mod's walkthrough.")
         condition = { false }
@@ -340,19 +301,19 @@ object OtherSettings : Category("Other") {
         description = Literal("Automatically accept resource/texture packs sent by the server if you are on Hypixel.")
     }
 
-    var saveResourcePacks by boolean(true) {
+    var saveResourcePacks by bool(true) {
         name = Literal("Save for future use")
         description = Literal("Saves server-sent resource packs to your local resource packs folder to load them on startup and avoid reloads.")
         condition = { autoAcceptResourcePacks }
     }
 
-    var autoLoadResourcePacks by boolean(true) {
+    var autoLoadResourcePacks by bool(true) {
         name = Literal("Auto Load Resource Packs")
         description = Literal("Automatically loads the server-sent resource packs. If disabled, packs are still accepted and saved but not loaded into the game.")
         condition = { autoAcceptResourcePacks }
     }
 
-    var deleteOldResourcePacks by boolean(true) {
+    var deleteOldResourcePacks by bool(true) {
         name = Literal("Delete Old Resource Packs")
         description = Literal("Deletes older versions of server resource packs when their hash changes to save disk space.")
         condition = { autoAcceptResourcePacks && saveResourcePacks }
@@ -364,22 +325,22 @@ object OtherSettings : Category("Other") {
         }
     }
 
-    var patchElementaMemoryLeaks by boolean(true) {
+    var patchElementaMemoryLeaks by bool(true) {
         name = Literal("Patch Elementa Memory Leaks")
         description = Literal("Patches memory leaks in Elementa")
     }
 
-    var patchSkyOceanTextWidth by boolean(true) {
+    var patchSkyOceanTextWidth by bool(true) {
         name = Literal("Patch SkyOcean Text Width")
         description = Literal("Prevents text from being cut off in RFU HUDs, windows and chat suggestions when SkyOcean Text Replacements is enabled.")
     }
 
-    var patchElementaTextBleed by boolean(true) {
+    var patchElementaTextBleed by bool(true) {
         name = Literal("Patch Elementa Text Bleed")
         description = Literal("Fix for thin fragments of other text appearing in HUDs and windows.")
     }
 
-    var fixFailedCasts by boolean(false) {
+    var fixFailedCasts by bool(false) {
         name = Literal("Fix failed casts")
         description = Literal("Fixes failed casts caused by duplicate interaction packets when holding a fishing rod.\n${LIGHT_RED}Use at your own risk!")
     }
@@ -395,7 +356,7 @@ object OtherSettings : Category("Other") {
         description = Literal("Enables the rfu cosmetics.")
     }
 
-    var cosmeticsNameEmojis by boolean(true) {
+    var cosmeticsNameEmojis by bool(true) {
         name = Literal("Cosmetic Name Emojis")
         description = Literal("Displays cosmetic emojis and badges next to player names.")
         searchTerms = listOf("cosmetics", "emoji", "emojis", "badge", "badges", "name")
@@ -441,6 +402,43 @@ object OtherSettings : Category("Other") {
             description = Literal("The minimum level for the alert to trigger.")
             range = 1..200
             slider = true
+            condition = { enabled }
+        }
+    }
+
+    class LowManaTitleSettings : SoundTitleSettings(
+        title = "&b&lLOW MANA!",
+        subtitle = "&6&lUse your flare!",
+        duration = 20,
+        enabledByDefault = false,
+        placeholders = "{percent}, {current}, {max}",
+        previews = mapOf("Preview" to listOf("percent" to "15", "current" to "375", "max" to "2,500")),
+        soundId = "rfu:low_mana"
+    ) {
+        init {
+            separator {
+                title = "Trigger Options"
+                condition = { enabled }
+            }
+        }
+
+        var threshold by int(50) {
+            name = Literal("Mana Threshold (%)")
+            description = Literal("Trigger the alert when your mana goes below this percentage.")
+            range = 1..99
+            slider = true
+            condition = { enabled }
+        }
+
+        var onlyWithoutFlareOrFlux by bool(true) {
+            name = Literal("Only Without Flare/Flux")
+            description = Literal("Only trigger the alert when you are not in range of an active Flare or Flux.")
+            condition = { enabled }
+        }
+
+        var onlyWhenFishing by bool(true) {
+            name = Literal("Only When Fishing")
+            description = Literal("Only trigger the alert while fishing.")
             condition = { enabled }
         }
     }

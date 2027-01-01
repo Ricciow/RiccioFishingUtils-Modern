@@ -86,7 +86,7 @@ object DailyStreakHUD : AbstractTextHudElement("dailyStreakDisplay") {
             width = BoundingBoxConstraint()
             height = ChildBasedMaxSizeConstraint()
         }
-        UIEmoji(Emoji.icon("fire"), scale) childOf streakHeader
+        UIEmoji(Emoji.icon("fire"), scale, includeSpacing = true) childOf streakHeader
         UIText("${GOLD}${BOLD}Daily Streak: ${YELLOW}${data.currentStreak} Days").constrain {
             x = SiblingConstraint()
             y = 0.pixels()

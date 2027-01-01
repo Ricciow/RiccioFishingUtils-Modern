@@ -1,4 +1,4 @@
-﻿package cloud.glitchdev.rfu.party
+package cloud.glitchdev.rfu.party
 
 import cloud.glitchdev.rfu.events.EventScope
 import cloud.glitchdev.rfu.events.managers.chat.registerGameEvent
@@ -80,13 +80,13 @@ object WarpKickManager : RegisteredEvent {
     }
 
     override fun register(scope: EventScope) {
-        scope.registerGameEvent("""You have been kicked from the party by ($PLAYER_REGEX)\s*""".toExactRegex()) { _, _, matches ->
+        scope.registerGameEvent("""You have been kicked from the party by ($PLAYER_REGEX)\s*""".toExactRegex()) { _, _, _, matches ->
             val kicker = matches?.groupValues?.getOrNull(1)?.removeRankTag() ?: return@registerGameEvent
             lastKicker = kicker
             lastKickTime = System.currentTimeMillis()
         }
 
-        scope.registerGameEvent("""-----------------------------------------------------\n($PLAYER_REGEX) has invited you to join their party!\nYou have 60 seconds to accept\. Click here to join!\n-----------------------------------------------------""".toExactRegex()) { _, _, matches ->
+        scope.registerGameEvent("""-----------------------------------------------------\n($PLAYER_REGEX) has invited you to join their party!\nYou have 60 seconds to accept\. Click here to join!\n-----------------------------------------------------""".toExactRegex()) { _, _, _, matches ->
             val inviter = matches?.groupValues?.getOrNull(1)?.removeRankTag() ?: return@registerGameEvent
             val now = System.currentTimeMillis()
             if (inviter == lastKicker && now - lastKickTime < 30000) {

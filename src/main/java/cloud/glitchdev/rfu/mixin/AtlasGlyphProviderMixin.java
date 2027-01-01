@@ -2,6 +2,7 @@ package cloud.glitchdev.rfu.mixin;
 
 import cloud.glitchdev.rfu.constants.text.Emoji;
 import cloud.glitchdev.rfu.constants.text.EmojiData;
+import cloud.glitchdev.rfu.constants.text.EmojiSpriteMetrics;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -18,7 +19,6 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(AtlasGlyphProvider.class)
@@ -36,26 +36,18 @@ public class AtlasGlyphProviderMixin {
         EmojiData emoji = Emoji.getSprite(contents.name());
         if (emoji == null) return original.call(glyph);
 
+        EmojiSpriteMetrics metrics = EmojiSpriteMetrics.of(contents);
         float height = emoji.getHeight();
-        float width = contents.width() * height / contents.height();
-        int advance = Math.round(rfu$opaqueWidth(contents) * width / contents.width()) + 1;
+        float width = metrics.visibleWidth(emoji);
+        int advance = metrics.advance(emoji);
+        float left = metrics.offsetX(emoji);
         float top = 7f - emoji.getAscent();
         return original.call(new BakedSheetGlyph(
             //~ if >=26.4 'atlas.getTextureView()' -> 'atlas.getTexture().textureView()' {
             GlyphInfo.simple(advance), this.renderTypes, this.atlas.getTexture().textureView(),
             //~}
-            sprite.getU0(), sprite.getU1(), sprite.getV0(), sprite.getV1(),
-            0f, width, top, top + height
+            metrics.u0(sprite), metrics.u1(sprite), sprite.getV0(), sprite.getV1(),
+            left, left + width, top, top + height
         ));
-    }
-
-    @Unique
-    private static int rfu$opaqueWidth(SpriteContents contents) {
-        for (int x = contents.width() - 1; x >= 0; x--) {
-            for (int y = 0; y < contents.height(); y++) {
-                if (!contents.isTransparent(0, x, y)) return x + 1;
-            }
-        }
-        return 0;
     }
 }

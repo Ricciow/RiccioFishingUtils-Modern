@@ -2,7 +2,7 @@ package cloud.glitchdev.rfu.gui.window
 
 import cloud.glitchdev.rfu.RiccioFishingUtils.mc
 import cloud.glitchdev.rfu.config.categories.BackendSettings
-import cloud.glitchdev.rfu.config.categories.OtherSettings
+import cloud.glitchdev.rfu.config.categories.PartySettings
 import cloud.glitchdev.rfu.constants.skyblock.SkillType
 import cloud.glitchdev.rfu.constants.text.TextColor
 import cloud.glitchdev.rfu.events.EventScope
@@ -88,6 +88,7 @@ object PartyFinderWindow : BaseWindow(false), Feature {
     private var parties : List<FishingParty> = PartyFinderManager.parties
     private var partyCards : MutableList<UIPartyCard> = mutableListOf()
     private var isPeeking = false
+    private var filteringDirty = false
     private var pendingInfoMessage: Pair<String, Boolean>? = null
     private lateinit var peekHoverBlocker: UIContainer
 
@@ -109,10 +110,23 @@ object PartyFinderWindow : BaseWindow(false), Feature {
     private lateinit var emptyFilteredContainer : UIContainer
     private lateinit var emptyFilteredSubtext : RFUWrappedText
 
+    private fun isWindowVisible(): Boolean = isPeeking || mc.gui.screen() === this
+
+    private fun requestFiltering() {
+        if (isWindowVisible()) {
+            updateFiltering()
+        } else {
+            filteringDirty = true
+        }
+    }
+
     override fun onOpenWindow() {
         super.onOpenWindow()
         updateSeasonalComponents()
-        newGuiScale = OtherSettings.partyFinderGuiScale.scaleValue
+        newGuiScale = PartySettings.partyFinderGuiScale.scaleValue
+        if (filteringDirty) {
+            updateFiltering()
+        }
         PartyWebSocket.requestPlayerRequisites()
         pendingInfoMessage?.let { [message, isWarning] ->
             showInfoMessage(message, isWarning)
@@ -166,7 +180,7 @@ object PartyFinderWindow : BaseWindow(false), Feature {
         creationArea.initialize(scope)
         scope.registerErrorMessageEvent { message, origin ->
             if (origin == "/app/party/join" || origin == "/app/party/report" || origin == "/app/party/delete") {
-                popup.showWarning(message)
+                popup.showWarning(PartyRequirementsManager.formatServerErrorMessage(message))
             }
         }
     }
@@ -178,10 +192,10 @@ object PartyFinderWindow : BaseWindow(false), Feature {
 
         scope.registerPartyListChangedEvent { parties ->
             this.parties = parties
-            updateFiltering()
+            requestFiltering()
         }
 
-        scope.registerSkillXpUpdateEvent(SkillType.FISHING) { _, _ -> updateFiltering() }
+        scope.registerSkillXpUpdateEvent(SkillType.FISHING) { _, _ -> requestFiltering() }
 
         scope.registerPartyCreatedEvent { party ->
             if (party.user == User.getUsername()) {
@@ -206,7 +220,7 @@ object PartyFinderWindow : BaseWindow(false), Feature {
         }
 
         scope.registerKeybind {
-            key = { OtherSettings.peekPartyFinderKeybind }
+            key = { PartySettings.peekPartyFinderKeybind }
             onPress {
                 if (!BackendSettings.backendAccepted) {
                     Chat.sendMessage(TextUtils.backendAcceptMessage())
@@ -215,6 +229,9 @@ object PartyFinderWindow : BaseWindow(false), Feature {
 
                 if (!World.isOnAlpha) {
                     isPeeking = true
+                    if (filteringDirty) {
+                        updateFiltering()
+                    }
                     peekHoverBlocker.unhide()
                 }
                 if(creationOpen) {
@@ -549,6 +566,7 @@ object PartyFinderWindow : BaseWindow(false), Feature {
 
     fun updateFiltering() {
         if (!::scrollArea.isInitialized) return
+        filteringDirty = false
 
         val currentFilteredParties = filterContainer.applyFilter(parties)
         val showNoRequirements = currentFilteredParties.any { party ->
@@ -600,6 +618,7 @@ object PartyFinderWindow : BaseWindow(false), Feature {
                 wasFilterOpen = true
             }
             creationArea.unhide()
+            creationArea.setFormVisible(true)
             creationArea.animate {
                 setHeightAnimation(Animations.OUT_EXP, 0.5f, 100.percent)
                 onComplete {
@@ -611,6 +630,7 @@ object PartyFinderWindow : BaseWindow(false), Feature {
                 filtersOpen = true
                 wasFilterOpen = false
             }
+            creationArea.setFormVisible(false)
             partiesContainer.unhide()
             creationArea.animate {
                 setHeightAnimation(Animations.OUT_EXP, 0.5f, 0.pixels)

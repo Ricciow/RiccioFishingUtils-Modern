@@ -9,7 +9,7 @@ import cloud.glitchdev.rfu.data.other.data.StringEntry
 import cloud.glitchdev.rfu.events.AutoRegister
 import cloud.glitchdev.rfu.events.RegisteredEvent
 import cloud.glitchdev.rfu.utils.Coroutines
-import gg.essential.universal.utils.toUnformattedString
+import cloud.glitchdev.rfu.utils.dsl.toUnformattedString
 import kotlinx.coroutines.Job
 import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.BuiltInRegistries

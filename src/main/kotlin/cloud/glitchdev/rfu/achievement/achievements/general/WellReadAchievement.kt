@@ -33,7 +33,7 @@ object WellReadAchievement : NumericStageAchievement() {
     }
 
     override fun setupListeners(scope: EventScope) {
-        scope.registerAnyChatEvent(MobyDuckFeature.mobyDuckRegex) { _, match ->
+        scope.registerAnyChatEvent(MobyDuckFeature.mobyDuckRegex) { _, _, match ->
             if (World.isInSkyblock && match?.groupValues?.getOrNull(1) == "Collector's Edition") {
                 addProgress()
             }

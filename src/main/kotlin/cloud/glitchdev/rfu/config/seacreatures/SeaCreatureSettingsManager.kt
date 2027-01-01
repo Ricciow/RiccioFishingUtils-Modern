@@ -16,15 +16,21 @@ import net.minecraft.world.phys.Vec3
 import cloud.glitchdev.rfu.RiccioFishingUtils
 import cloud.glitchdev.rfu.RiccioFishingUtils.mc
 import cloud.glitchdev.rfu.utils.RFULogger
+import cloud.glitchdev.rfu.utils.network.CachePolicy
 import cloud.glitchdev.rfu.utils.network.Network
 import cloud.glitchdev.rfu.config.categories.BackendSettings
 import cloud.glitchdev.rfu.config.migration.SeaCreatureSettingsMigration
 import com.google.gson.Gson
 import java.lang.reflect.Field
+import java.nio.file.Files
 
 @InstantRegister
 @AutoRegister
 object SeaCreatureSettingsManager : InstantRegisteredEvent, RegisteredEvent {
+    private val scConfigUrl get() = "${RiccioFishingUtils.API_URL}/config/sc-config"
+    private val configFilePath get() = RiccioFishingUtils.CONFIG_DIR.resolve("rfu/repo/sc-config.json")
+    private val configExistedBeforeInit = Files.isRegularFile(configFilePath)
+
     val seaCreatureConfigFile = JsonFile(
         directory = "repo",
         filename = "sc-config.json",
@@ -33,8 +39,11 @@ object SeaCreatureSettingsManager : InstantRegisteredEvent, RegisteredEvent {
     )
 
     init {
+        if (!configExistedBeforeInit) {
+            Network.clearCache(scConfigUrl)
+        }
         // JsonFile recovers backups before migration so recovered settings are upgraded too.
-        if (SeaCreatureSettingsMigration.runMigrations(RiccioFishingUtils.CONFIG_DIR.resolve("rfu/repo/sc-config.json"))) {
+        if (SeaCreatureSettingsMigration.runMigrations(configFilePath)) {
             seaCreatureConfigFile.load(triggerOnReload = false)
         }
     }
@@ -56,6 +65,7 @@ object SeaCreatureSettingsManager : InstantRegisteredEvent, RegisteredEvent {
     }
 
     fun reloadFromResources(): Int {
+        Network.clearCache(scConfigUrl)
         val newDefaults = loadDefaults()
         defaultConfig = newDefaults
 
@@ -192,21 +202,35 @@ object SeaCreatureSettingsManager : InstantRegisteredEvent, RegisteredEvent {
     }
 
     fun updateFromBackend() {
-        Network.getRequest("${RiccioFishingUtils.API_URL}/config/sc-config") { response ->
+        val url = scConfigUrl
+        if (!Files.isRegularFile(configFilePath)) {
+            Network.clearCache(url)
+        }
+
+        Network.getRequest(url, cache = CachePolicy.Persistent(storeBody = false)) { response ->
+            if (response.isNotModified()) {
+                RFULogger.dev("Backend SC config is up to date (304 Not Modified)")
+                return@getRequest
+            }
             if (!response.isSuccessful()) return@getRequest
 
             val backendConfig = try {
                 Gson().fromJson(response.body, SeaCreatureSettings::class.java)
             } catch (e: Exception) {
                 RFULogger.error("Failed to parse backend Sea Creature settings", e)
+                Network.clearCache(url)
                 null
             } ?: return@getRequest
 
-            mc.execute { applyBackendConfig(backendConfig) }
+            mc.execute {
+                if (!applyBackendConfig(backendConfig)) {
+                    Network.clearCache(url)
+                }
+            }
         }
     }
 
-    private fun applyBackendConfig(backendConfig: SeaCreatureSettings) {
+    private fun applyBackendConfig(backendConfig: SeaCreatureSettings): Boolean {
         val currentConfig = scConfig
         val mergedCreatures = currentConfig.creatures.toMutableMap()
         val backendCategories = backendConfig.categories ?: currentConfig.categories
@@ -216,7 +240,7 @@ object SeaCreatureSettingsManager : InstantRegisteredEvent, RegisteredEvent {
         val backendCreatures: Map<String, SeaCreatureSetting>? = backendConfig.creatures
         if (backendCreatures == null) {
             RFULogger.error("Backend Sea Creature settings are missing the creatures map")
-            return
+            return false
         }
 
         backendCreatures.forEach { (scName, backendSc) ->
@@ -260,10 +284,10 @@ object SeaCreatureSettingsManager : InstantRegisteredEvent, RegisteredEvent {
         }
 
         val categoriesChanged = backendCategories != currentConfig.categories
-        if (addedCount == 0 && updatedCount == 0 && deleted.isEmpty() && !categoriesChanged) return
+        if (addedCount == 0 && updatedCount == 0 && deleted.isEmpty() && !categoriesChanged) return true
 
         val newSettings = currentConfig.copy(creatures = mergedCreatures, categories = backendCategories)
-        try {
+        return try {
             val field: Field = JsonFile::class.java.getDeclaredField("data")
             field.isAccessible = true
             field.set(seaCreatureConfigFile, newSettings)
@@ -272,8 +296,10 @@ object SeaCreatureSettingsManager : InstantRegisteredEvent, RegisteredEvent {
             SeaCreatures.clear()
             instantRegister()
             RFULogger.info("Backend SC sync complete: $addedCount added, $updatedCount updated, ${deleted.size} deleted, categories changed: $categoriesChanged")
+            true
         } catch (e: Exception) {
             RFULogger.error("Failed to apply backend Sea Creature settings", e)
+            false
         }
     }
 

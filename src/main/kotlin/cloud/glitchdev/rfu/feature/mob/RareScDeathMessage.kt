@@ -43,7 +43,7 @@ object RareScDeathMessage : Feature {
         val entities: MutableSet<SkyblockEntity> = mutableSetOf(),
         var hasOwn: Boolean = false,
         var hasNormalDeath: Boolean = false,
-        var lastBobbinBonus: Double? = null,
+        var lastBobbinSnapshot: BobbinTime.BobbinTimeSnapshot? = null,
     ) {
         val count: Int get() = entities.size
     }
@@ -68,8 +68,8 @@ object RareScDeathMessage : Feature {
                 if (level != null && entity.modelEntity.level() !== level) return@forEach
                 if (player.distanceTo(entity.modelEntity) > 40f) return@forEach
 
-                val bobbinBonus = if (SeaCreatureConfig.bobbinTimeDeathMessage) {
-                    BobbinTime.calculateCurrentBuffPercentage(player)
+                val bobbinSnapshot = if (SeaCreatureConfig.bobbinTimeDeathMessage) {
+                    BobbinTime.captureCurrentSnapshot(player)
                 } else {
                     null
                 }
@@ -90,7 +90,7 @@ object RareScDeathMessage : Feature {
                     }
                     if (entity.isOwn()) group.hasOwn = true
                     if (!isDisposal) group.hasNormalDeath = true
-                    group.lastBobbinBonus = bobbinBonus
+                    group.lastBobbinSnapshot = bobbinSnapshot
                     ticksWithoutAliveScuttlers = 0
 
                     if (group.count >= SCUTTLERS_PER_GROUP) {
@@ -106,7 +106,7 @@ object RareScDeathMessage : Feature {
                     name = entity.sbName,
                     duration = duration,
                     allowPersonalBest = !isDisposal && entity.isOwn(),
-                    bobbinBonus = bobbinBonus,
+                    bobbinSnapshot = bobbinSnapshot,
                 )
             }
         }
@@ -147,7 +147,7 @@ object RareScDeathMessage : Feature {
             name = group.sc.scName,
             duration = duration,
             allowPersonalBest = allowPersonalBest,
-            bobbinBonus = group.lastBobbinBonus,
+            bobbinSnapshot = group.lastBobbinSnapshot,
         )
     }
 
@@ -156,7 +156,7 @@ object RareScDeathMessage : Feature {
         name: String,
         duration: Duration,
         allowPersonalBest: Boolean,
-        bobbinBonus: Double?,
+        bobbinSnapshot: BobbinTime.BobbinTimeSnapshot?,
     ) {
         val isPersonalBest = allowPersonalBest &&
             CatchTracker.catchHistory.registerKillTime(sc, duration.inWholeMilliseconds)
@@ -172,20 +172,35 @@ object RareScDeathMessage : Feature {
         val text = when {
             showPersonalBest -> "${TextColor.YELLOW}${encouragements.random()}! ${TextColor.GOLD}New ${TextColor.YELLOW}$name ${TextColor.GOLD}Personal Best! ${TextColor.YELLOW}${duration.toReadableString(true)}"
             SeaCreatureConfig.timeToKill -> "${TextColor.YELLOW}$name ${TextColor.GOLD}took ${TextColor.YELLOW}${duration.toReadableString(true)} ${TextColor.GOLD}to kill!"
-            bobbinBonus != null -> "${TextColor.YELLOW}$name ${TextColor.GOLD}died!"
+            bobbinSnapshot != null -> "${TextColor.YELLOW}$name ${TextColor.GOLD}died!"
             else -> return
         }
 
         val message = TextUtils.rfuLiteral(text)
-        if (bobbinBonus != null) {
-            val amount = BobbinTimeBonus.formatAmount(bobbinBonus)
+        if (bobbinSnapshot != null) {
+            val amount = BobbinTimeBonus.formatAmount(bobbinSnapshot.buffPercentage)
             message.append(
                 Component.literal(" ${TextColor.AQUAMARINE}(+$amount${BobbinTimeBonus.MAGIC_FIND.suffix})")
-                    .withStyle(Style.EMPTY.withHoverEvent(HoverEvent.ShowText(Component.literal("${TextColor.AQUAMARINE}Bobbin' Time Bonus"))))
+                    .withStyle(Style.EMPTY.withHoverEvent(HoverEvent.ShowText(buildBobbinHoverText(bobbinSnapshot))))
             )
         }
 
         Chat.sendMessage(message)
+    }
+
+    private fun buildBobbinHoverText(snapshot: BobbinTime.BobbinTimeSnapshot): Component {
+        val text = buildString {
+            append("${TextColor.AQUAMARINE}Bobbin' Time Bonus")
+            if (snapshot.partyBobbers.isNotEmpty()) {
+                val castCount = snapshot.partyBobbers.count { it.hasBobberCast }
+                append("\n\n${TextColor.GOLD}Party Bobbers ${TextColor.GRAY}($castCount/${snapshot.partyBobbers.size}):")
+                for ((val username, val hasBobberCast) in snapshot.partyBobbers) {
+                    val color = if (hasBobberCast) TextColor.LIGHT_GREEN else TextColor.GRAY
+                    append("\n${TextColor.DARK_GRAY}- $color$username")
+                }
+            }
+        }
+        return Component.literal(text)
     }
 
     private fun isFieryScuttler(entity: SkyblockEntity): Boolean = entity.sbName == FIERY_SCUTTLER

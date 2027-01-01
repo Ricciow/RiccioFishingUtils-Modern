@@ -99,9 +99,12 @@ object CosmeticsManager : Feature {
     fun setRemoteEntry(uuid: UUID, entry: ActiveCosmetic) {
         val prevStyle = activeStylesByUuid[uuid]
         val prevName = uuidToNameLower[uuid]
+        val prevDisplayName = prevName?.let { activeStylesByNameLower[it]?.first }
         val newStyle = resolveEntryStyle(entry)
-        val newName = if (newStyle != null && !entry.username.isNullOrBlank()) entry.username.lowercase() else null
+        val newDisplayName = if (newStyle != null && entry.username.isNotBlank()) entry.username else null
+        val newName = newDisplayName?.lowercase()
         remoteEntries[uuid] = entry
+        if (prevStyle == newStyle && prevName == newName && prevDisplayName == newDisplayName) return
         setPlayerStyle(uuid, entry.username, newStyle)
         val layoutChanged = prevName != newName || !hasSameChatLayout(prevStyle, newStyle)
         recomputeStateAndClearCaches(layoutChanged)
@@ -169,11 +172,18 @@ object CosmeticsManager : Feature {
 
         val profileId = playerInfo.profile.id
         val token = catalogToken
-        val sourceText = original.string
 
         val cached = tabCache[profileId]
-        if (cached != null && cached.token === token && cached.sourceKey == sourceText) {
-            return cached.getOrRender()
+        val sourceText = if (cached != null && cached.token === token) {
+            if (cached.sourceRef === original) return cached.getOrRender()
+            val text = original.string
+            if (cached.sourceKey == text) {
+                cached.sourceRef = original
+                return cached.getOrRender()
+            }
+            text
+        } else {
+            original.string
         }
 
         val directStyle = activeStylesByUuid[profileId]
@@ -203,15 +213,26 @@ object CosmeticsManager : Feature {
         if (uuidToNameLower[uuid] != lower) {
             uuidToNameLower[uuid] = lower
             activeStylesByNameLower[lower] = playerName to style
+            ItemLoreCosmetics.clearCaches()
         }
 
         val token = catalogToken
-        val sourceText = nameTag.string
 
         val cached = nameTagCache[uuid]
-        if (cached != null && cached.token === token && cached.sourceKey == sourceText) {
-            state.nameTag = cached.getOrRender()
-            return
+        val sourceText = if (cached != null && cached.token === token) {
+            if (cached.sourceRef === nameTag) {
+                state.nameTag = cached.getOrRender()
+                return
+            }
+            val text = nameTag.string
+            if (cached.sourceKey == text) {
+                cached.sourceRef = nameTag
+                state.nameTag = cached.getOrRender()
+                return
+            }
+            text
+        } else {
+            nameTag.string
         }
 
         val prepared = NameStyleFormatter.prepareNameTag(nameTag, playerName, style)
@@ -227,9 +248,9 @@ object CosmeticsManager : Feature {
         fallback: Component,
         prepared: NameStyleFormatter.PreparedComponent?
     ): AnimatedRenderEntry<Component> = when {
-        prepared == null -> AnimatedRenderEntry.static(token, fallback, sourceText)
-        prepared.isAnimated -> AnimatedRenderEntry.animated(token, sourceText) { nowMs -> prepared.render(nowMs) }
-        else -> AnimatedRenderEntry.static(token, prepared.render(System.currentTimeMillis()), sourceText)
+        prepared == null -> AnimatedRenderEntry.static(token, fallback, sourceText, fallback)
+        prepared.isAnimated -> AnimatedRenderEntry.animated(token, sourceText, fallback) { nowMs -> prepared.render(nowMs) }
+        else -> AnimatedRenderEntry.static(token, prepared.render(System.currentTimeMillis()), sourceText, fallback)
     }
 
     private fun refreshPresetStyles(changedIds: Set<String>) {
@@ -303,5 +324,6 @@ object CosmeticsManager : Feature {
         tabCache.clear()
         componentTabCache.clear()
         ChatCosmetics.clearCaches()
+        ItemLoreCosmetics.clearCaches()
     }
 }
